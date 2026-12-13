@@ -4,7 +4,43 @@
 	do Workspace, entao tambem da para mudar na mao pelo Explorer.
 ]]
 
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local worldConfig = require(ReplicatedStorage.Shared.Config).World
+
+-- O cliente calcula a hora a partir da mesma origem, inclusive ao entrar no meio do ciclo.
+Workspace:SetAttribute("WorldDayEpoch", Workspace:GetServerTimeNow() - worldConfig.StartHour / 24 * worldConfig.DayLengthSeconds)
+Lighting.ClockTime = worldConfig.StartHour
+Lighting.GlobalShadows = true
+Lighting.ShadowSoftness = 0.28
+Lighting.EnvironmentSpecularScale = 0.2
+
+local function setCityShadow(instance)
+	if instance:IsA("BasePart") and instance.Anchored and instance.CanCollide and instance.Transparency == 0 then
+		local size = instance.Size
+		if size.Y >= 4 and math.max(size.X, size.Z) >= 4 then
+			instance.CastShadow = true
+		end
+	end
+end
+
+local function lightCity(city)
+	city.DescendantAdded:Connect(setCityShadow)
+	for _, instance in ipairs(city:GetDescendants()) do
+		setCityShadow(instance)
+	end
+end
+
+Workspace.ChildAdded:Connect(function(child)
+	if child.Name == "City" then
+		lightCity(child)
+	end
+end)
+local city = Workspace:FindFirstChild("City")
+if city then
+	lightCity(city)
+end
 
 local SEASONS = { "Spring", "Summer", "Autumn", "Winter" }
 local WEATHERS = {

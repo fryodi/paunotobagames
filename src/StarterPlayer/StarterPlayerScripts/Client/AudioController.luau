@@ -52,6 +52,7 @@ function AudioController.new(config, player)
 		Output = nil,
 		Ambient = nil,
 		AmbientLevel = 0,
+		RainTimer = 0,
 		Chirps = {},
 		ChirpTimer = 0,
 		Steps = {},
@@ -87,6 +88,15 @@ function AudioController:Start()
 	self.Output = output
 
 	self.Ambient = createPlayer(folder, output, "Ambient", cfg.Ambient.BedAsset, 0, true)
+	self.RainDrop = Instance.new("Sound")
+	self.RainDrop.Name = "RainDrop"
+	self.RainDrop.SoundId = cfg.WaterAsset
+	self.RainDrop.Volume = 0.10
+	self.RainDrop.Parent = folder
+	self.CombatCues = {}
+	for kind, cue in pairs(cfg.Combat) do
+		self.CombatCues[kind] = createPool(folder, output, "Combat" .. kind, cue.Asset, cue.Volume, 2)
+	end
 	for i = 1, 2 do
 		self.Chirps[i] = createPlayer(folder, output, "BirdChirp" .. i, cfg.Ambient.BirdAsset, 0, false)
 	end
@@ -103,7 +113,6 @@ function AudioController:Start()
 	self.SwordLight = createPool(folder, output, "SwordLight", sword.SwingLightAsset, sword.SwingLightVolume, 3)
 	self.SwordHeavy = createPool(folder, output, "SwordHeavy", sword.SwingHeavyAsset, sword.SwingHeavyVolume, 2)
 	self.SwordDash = createPool(folder, output, "SwordDash", sword.DashAsset, sword.DashVolume, 2)
-	self.SwordImpact = createPool(folder, output, "SwordImpact", sword.ImpactAsset, sword.ImpactVolume, 3)
 	self.SwordDraw = createPool(folder, output, "SwordDraw", sword.DrawAsset, sword.DrawVolume, 1)
 	local pickup = cfg.Pickup
 	self.PickupSparkle = createPlayer(folder, output, "PickupSparkle", pickup.SparkleAsset, pickup.SparkleVolume, false)
@@ -183,8 +192,12 @@ function AudioController:PlaySwordRelease()
 	self:_playFromPool(self.SwordDash, 1.18)
 end
 
-function AudioController:PlaySwordImpact()
-	self:_playFromPool(self.SwordImpact, 0.92 + math.random() * 0.16)
+function AudioController:PlayCombatCue(kind, heavy)
+	local pool = self.CombatCues[kind]
+	if pool then
+		local pitch = self.Config.Combat[kind].Pitch or (heavy and 0.82 or 1)
+		self:_playFromPool(pool, pitch * (0.96 + math.random() * 0.08))
+	end
 end
 
 function AudioController:PlaySwordDraw()
@@ -209,22 +222,33 @@ function AudioController:PlayItemReceived()
 end
 
 -- Chame todo frame, depois de StaminaController:Update (usa state e stamina já atualizados).
-function AudioController:Update(dt, state, stamina)
+function AudioController:Update(dt, state, stamina, daylight, weather)
 	if not self.Started then
 		return
 	end
 
 	local cfg = self.Config
 
-	-- ambiente sobe de volume suavemente ao entrar
-	if self.AmbientLevel < 1 then
-		self.AmbientLevel = math.min(1, self.AmbientLevel + dt / cfg.Ambient.FadeIn)
-		self.Ambient.Volume = cfg.Ambient.BedVolume * self.AmbientLevel
+	local raining = weather == "Rain"
+	local birdsActive = daylight > 0.45 and weather == "Clear"
+	local ambienceTarget = (0.45 + daylight * 0.55) * (raining and 0.5 or 1)
+	self.AmbientLevel += (ambienceTarget - self.AmbientLevel) * (1 - math.exp(-dt * 3 / cfg.Ambient.FadeIn))
+	self.Ambient.Volume = cfg.Ambient.BedVolume * self.AmbientLevel
+
+	if raining then
+		self.RainTimer -= dt
+		if self.RainTimer <= 0 then
+			self.RainTimer = 0.65 + math.random() * 0.9
+			self.RainDrop.PlaybackSpeed = 1.18 + math.random() * 0.5
+			self.RainDrop:Play()
+		end
+	else
+		self.RainTimer = 0
 	end
 
 	-- pássaros de vez em quando
 	self.ChirpTimer -= dt
-	if self.ChirpTimer <= 0 then
+	if birdsActive and self.ChirpTimer <= 0 then
 		self.ChirpTimer = cfg.Ambient.BirdMinDelay + math.random() * (cfg.Ambient.BirdMaxDelay - cfg.Ambient.BirdMinDelay)
 		local chirp = self.Chirps[math.random(#self.Chirps)]
 		chirp.Volume = cfg.Ambient.BirdVolume * (0.7 + math.random() * 0.5)

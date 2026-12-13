@@ -12,6 +12,8 @@ local Config = {}
 Config.StudsPerPixel = 1 / 8
 
 Config.World = {
+	DayLengthSeconds = 24 * 60,
+	StartHour = 8,
 	FieldName = "GrassField",   -- Part do campo no Workspace
 	GroundY = 0,                -- altura da superfície do campo
 	GrassTilePixels = 64,       -- a textura repete a cada 64 px (= 8 studs)
@@ -93,6 +95,17 @@ Config.Roll = {
 }
 
 Config.Audio = {
+	Combat = {
+		Hit = { Asset = "rbxassetid://101309544882556", Volume = 0.38 },
+		Damaged = { Asset = "rbxassetid://129956418693357", Volume = 0.42, Pitch = 0.65 },
+		GuardHit = { Asset = "rbxassetid://101309544882556", Volume = 0.30, Pitch = 1.22 },
+		GuardBroken = { Asset = "rbxassetid://125914564702009", Volume = 0.48, Pitch = 0.72 },
+		Parried = { Asset = "rbxassetid://135162567109750", Volume = 0.42, Pitch = 1.45 },
+		Dodged = { Asset = "rbxassetid://120777847710409", Volume = 0.22, Pitch = 1.6 },
+		BossPhase = { Asset = "rbxassetid://93360393539898", Volume = 0.32, Pitch = 0.65 },
+		Shockwave = { Asset = "rbxassetid://120777847710409", Volume = 0.48, Pitch = 0.55 },
+	},
+	WaterAsset = "rbxasset://sounds/impact_water.mp3",
 	Ambient = {
 		-- "Convict Lake 1": ar calmo com pássaros distantes, 36 s, em loop
 		BedAsset = "rbxassetid://9112761455",
@@ -143,8 +156,6 @@ Config.Audio = {
 		SwingHeavyVolume = 0.40,
 		DashAsset = "rbxassetid://137628815514180",
 		DashVolume = 0.40,
-		ImpactAsset = "rbxassetid://101309544882556",
-		ImpactVolume = 0.35,
 		DrawAsset = "rbxassetid://118405531547893",
 		DrawVolume = 0.35,
 	},

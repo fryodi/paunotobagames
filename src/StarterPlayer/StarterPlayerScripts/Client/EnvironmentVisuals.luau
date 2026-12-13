@@ -12,18 +12,21 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local PixelCanvas = require(ReplicatedStorage.Shared.Pixel.PixelCanvas)
 
 local EnvironmentVisuals = {}
 EnvironmentVisuals.__index = EnvironmentVisuals
 
-local SPLASH_SOUND = "rbxassetid://129956418693357"
+local NIGHT_AMBIENT = Color3.fromRGB(77, 83, 119)
+local NIGHT_OUTDOOR = Color3.fromRGB(82, 94, 133)
+local NIGHT_TINT = Color3.fromRGB(174, 186, 234)
 
 local SEASONS = {
-	Spring = { ClockTime = 10, Brightness = 2.3, Ambient = Color3.fromRGB(150, 160, 150), Outdoor = Color3.fromRGB(160, 170, 158), Tint = Color3.fromRGB(255, 250, 238), Saturation = 0.12, Contrast = 0.1, Haze = 1.6, Density = 0.32, AtmosphereColor = Color3.fromRGB(190, 215, 235), Foliage = Color3.fromRGB(74, 158, 64), FoliageLight = Color3.fromRGB(110, 190, 80) },
-	Summer = { ClockTime = 12.5, Brightness = 2.6, Ambient = Color3.fromRGB(160, 158, 148), Outdoor = Color3.fromRGB(170, 168, 155), Tint = Color3.fromRGB(255, 243, 214), Saturation = 0.18, Contrast = 0.12, Haze = 1.0, Density = 0.25, AtmosphereColor = Color3.fromRGB(210, 228, 245), Foliage = Color3.fromRGB(60, 140, 52), FoliageLight = Color3.fromRGB(96, 178, 64) },
-	Autumn = { ClockTime = 16.5, Brightness = 2.0, Ambient = Color3.fromRGB(158, 146, 130), Outdoor = Color3.fromRGB(168, 150, 130), Tint = Color3.fromRGB(255, 224, 192), Saturation = 0.2, Contrast = 0.14, Haze = 2.2, Density = 0.38, AtmosphereColor = Color3.fromRGB(228, 208, 180), Foliage = Color3.fromRGB(190, 110, 40), FoliageLight = Color3.fromRGB(220, 160, 60) },
-	Winter = { ClockTime = 8.5, Brightness = 1.8, Ambient = Color3.fromRGB(140, 150, 165), Outdoor = Color3.fromRGB(150, 160, 175), Tint = Color3.fromRGB(220, 235, 255), Saturation = 0.06, Contrast = 0.08, Haze = 2.6, Density = 0.42, AtmosphereColor = Color3.fromRGB(210, 222, 238), Foliage = Color3.fromRGB(220, 228, 232), FoliageLight = Color3.fromRGB(240, 244, 248) },
+	Spring = { Brightness = 2.3, Ambient = Color3.fromRGB(150, 160, 150), Outdoor = Color3.fromRGB(160, 170, 158), Tint = Color3.fromRGB(255, 250, 238), Saturation = 0.12, Contrast = 0.1, Haze = 1.6, Density = 0.32, AtmosphereColor = Color3.fromRGB(190, 215, 235), Foliage = Color3.fromRGB(74, 158, 64), FoliageLight = Color3.fromRGB(110, 190, 80) },
+	Summer = { Brightness = 2.6, Ambient = Color3.fromRGB(160, 158, 148), Outdoor = Color3.fromRGB(170, 168, 155), Tint = Color3.fromRGB(255, 243, 214), Saturation = 0.18, Contrast = 0.12, Haze = 1.0, Density = 0.25, AtmosphereColor = Color3.fromRGB(210, 228, 245), Foliage = Color3.fromRGB(60, 140, 52), FoliageLight = Color3.fromRGB(96, 178, 64) },
+	Autumn = { Brightness = 2.0, Ambient = Color3.fromRGB(158, 146, 130), Outdoor = Color3.fromRGB(168, 150, 130), Tint = Color3.fromRGB(255, 224, 192), Saturation = 0.2, Contrast = 0.14, Haze = 2.2, Density = 0.38, AtmosphereColor = Color3.fromRGB(228, 208, 180), Foliage = Color3.fromRGB(190, 110, 40), FoliageLight = Color3.fromRGB(220, 160, 60) },
+	Winter = { Brightness = 1.8, Ambient = Color3.fromRGB(140, 150, 165), Outdoor = Color3.fromRGB(150, 160, 175), Tint = Color3.fromRGB(220, 235, 255), Saturation = 0.06, Contrast = 0.08, Haze = 2.6, Density = 0.42, AtmosphereColor = Color3.fromRGB(210, 222, 238), Foliage = Color3.fromRGB(220, 228, 232), FoliageLight = Color3.fromRGB(240, 244, 248) },
 }
 
 local WEATHERS = {
@@ -162,7 +165,6 @@ function EnvironmentVisuals.new()
 	end
 
 	self.LightState = {
-		ClockTime = Lighting.ClockTime,
 		Brightness = Lighting.Brightness,
 		Ambient = Lighting.Ambient,
 		Outdoor = Lighting.OutdoorAmbient,
@@ -295,7 +297,7 @@ function EnvironmentVisuals:_footInPuddle(footPosition)
 end
 
 function EnvironmentVisuals:_splash(footPosition)
-	self:_sound(SPLASH_SOUND, 1.7, 0.28)
+	self:_sound(Config.Audio.WaterAsset, 1.45, 0.16)
 	for i = 1, 4 do
 		local drop = Instance.new("Part")
 		drop.Anchored = true
@@ -349,31 +351,35 @@ function EnvironmentVisuals:Update(dt, state)
 		self.SnowLayer.Visible = weather.Snow > 0
 	end
 
-	local dim = 1 - weather.Dim
-	local target = {
-		ClockTime = season.ClockTime,
-		Brightness = season.Brightness * dim,
-		Ambient = season.Ambient,
-		Outdoor = season.Outdoor,
-	}
-	local s = self.LightState
-	local blend = math.min(1, dt * 1.5)
-	s.ClockTime = lerp(s.ClockTime, target.ClockTime, blend)
-	s.Brightness = lerp(s.Brightness, target.Brightness, blend)
-	s.Ambient = lerpColor(s.Ambient, target.Ambient, blend)
-	s.Outdoor = lerpColor(s.Outdoor, target.Outdoor, blend)
+	local epoch = Workspace:GetAttribute("WorldDayEpoch")
+	local worldConfig = Config.World
+	local hour = worldConfig.StartHour
+	if epoch then
+		hour = ((Workspace:GetServerTimeNow() - epoch) * 24 / worldConfig.DayLengthSeconds) % 24
+	end
+	local sun = math.sin((hour - 6) * math.pi / 12)
+	local daylight = math.clamp((sun + 0.12) / 0.4, 0, 1)
+	daylight = daylight * daylight * (3 - 2 * daylight)
+	local twilight = math.max(0, 1 - math.abs(sun) * 5)
+	self.Daylight = daylight
 
-	Lighting.ClockTime = s.ClockTime
+	local s = self.LightState
+	local blend = 1 - math.exp(-dt * 1.5)
+	local dayOutdoor = season.Outdoor:Lerp(Color3.fromRGB(183, 130, 110), twilight * 0.45)
+	s.Brightness = lerp(s.Brightness, lerp(0.65, season.Brightness, daylight) * (1 - weather.Dim), blend)
+	s.Ambient = lerpColor(s.Ambient, NIGHT_AMBIENT:Lerp(season.Ambient, daylight), blend)
+	s.Outdoor = lerpColor(s.Outdoor, NIGHT_OUTDOOR:Lerp(dayOutdoor, daylight), blend)
+
+	Lighting.ClockTime = hour
 	Lighting.Brightness = s.Brightness
 	Lighting.Ambient = s.Ambient
 	Lighting.OutdoorAmbient = s.Outdoor
-	Lighting.EnvironmentSpecularScale = 0.4
 
 	self.Atmosphere.Color = lerpColor(self.Atmosphere.Color, season.AtmosphereColor, blend)
 	self.Atmosphere.Haze = lerp(self.Atmosphere.Haze, season.Haze + weather.Fog, blend)
 	self.Atmosphere.Density = lerp(self.Atmosphere.Density, season.Density, blend)
 
-	self.Grade.TintColor = lerpColor(self.Grade.TintColor, season.Tint, blend)
+	self.Grade.TintColor = lerpColor(self.Grade.TintColor, NIGHT_TINT:Lerp(season.Tint, daylight), blend)
 	self.Grade.Saturation = lerp(self.Grade.Saturation, season.Saturation, blend)
 	self.Grade.Contrast = lerp(self.Grade.Contrast, season.Contrast, blend)
 

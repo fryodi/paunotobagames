@@ -126,9 +126,7 @@ local environment = EnvironmentVisuals.new()
 local remotes = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Remotes")
 remotes.Feedback.OnClientEvent:Connect(function(kind, data)
 	hitFeedback:Handle(kind, data)
-	if kind == "Hit" and armed then
-		audio:PlaySwordImpact()
-	end
+	audio:PlayCombatCue(kind, data and data.Heavy)
 	if kind == "Parried" then
 		combatHud:ShowBanner("PARRY!", 1)
 	elseif kind == "GuardBroken" then
@@ -137,6 +135,10 @@ remotes.Feedback.OnClientEvent:Connect(function(kind, data)
 end)
 remotes.RunState.OnClientEvent:Connect(function(kind, data)
 	combatHud:HandleRunState(kind, data)
+	if kind == "BossPhase" or kind == "Shockwave" then
+		hitFeedback:Handle(kind, data)
+		audio:PlayCombatCue(kind)
+	end
 end)
 
 -- Confirmação de coleta vinda do servidor: mostra o nome do item.
@@ -301,7 +303,7 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 	combatHud:Update(dt, stamina, combatState)
 	staminaHud:Update(stamina, dt)
 	worldItems:Update(dt)
-	audio:Update(dt, state, stamina)
+	audio:Update(dt, state, stamina, environment.Daylight, environment.Weather)
 
 	if not state then
 		if spriteRenderer then

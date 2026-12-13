@@ -169,7 +169,7 @@ local function onDeath(enemy)
 end
 
 local function onBossPhase(enemy)
-	broadcast("BossPhase", { Phase = 2, Name = enemy.Def.DisplayName })
+	broadcast("BossPhase", { Phase = 2, Name = enemy.Def.DisplayName, Position = enemy.Part.Position })
 end
 
 local function onBossShockwave(enemy)
