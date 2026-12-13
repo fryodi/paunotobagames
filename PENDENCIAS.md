@@ -16,7 +16,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 5 | Balanceamento do boss e curva de dificuldade | Gameplay | aberto | - |
 | 6 | Mais variedade de inimigos, salas e eventos roguelike | Gameplay | aberto | - |
 | 7 | Teste em celular real e revisao de UI responsiva | QA | aberto | - |
-| 8 | Aspecto 3:4 e adaptacao da interface a outras resolucoes | UI | aberto | - |
+| 8 | Aspecto 3:4 e adaptacao da interface a outras resolucoes | UI | fazendo | opencode |
 | 9 | Zoom dedicado ao "pegar a espada" (evento de equipar) | Camera | aberto | - |
 | 10 | Reflexo realista na agua (hoje Glass + Reflectance) | Mundo/clima | aberto | - |
 | 11 | Rodar `luau-analyze`/testes de sintaxe no CI | QA | aberto | - |
@@ -67,3 +67,9 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Chuva/neve/estacoes, pocas, ondulacoes e respingos.
 - Zoom dinamico de camera no combate.
 - Exportacao dos scripts para o repo + git configurado.
+
+- #8 (parcial): `UIScale` responsivo adicionado ao painel da skill tree e ao menu de loot
+  (`clamp(min(largura/1280, altura/720), 0.55, 1.35)`). Validado em Play com viewport
+  1713x816 (escala 1.133). Falta a HUD de cantos (stamina/inventario/combate), que usa
+  offsets ancorados e precisa de compensacao antes de escalar.
+- Ajuda de controles: `HelpOverlay` (teclado/controle/toque) aberto com H, Y ou "?".

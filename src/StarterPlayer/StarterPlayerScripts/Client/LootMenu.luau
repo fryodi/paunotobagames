@@ -143,6 +143,19 @@ function LootMenu:_build()
 		self.Slots[index] = { Frame = slot, Plate = plate, Icon = icon, Selected = selected, Button = button }
 	end
 
+	-- escala o menu conforme a tela (celular, 3:4, monitor grande)
+	local uiScale = Instance.new("UIScale")
+	uiScale.Parent = gui
+	local function updateScale()
+		local camera = workspace.CurrentCamera
+		local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		uiScale.Scale = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.55, 1.35)
+	end
+	updateScale()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+	end
+
 	gui.Parent = self.Player:WaitForChild("PlayerGui")
 	self.Gui = gui
 	self.Panel = panel
