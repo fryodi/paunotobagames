@@ -215,7 +215,7 @@ function EnemyRenderer:_createEntry(enemyPart)
 	ring.Position = Vector3.new(enemyPart.Position.X, 0.1, enemyPart.Position.Z)
 	local ringGui = Instance.new("SurfaceGui")
 	ringGui.Face = Enum.NormalId.Top
-	ringGui.AlwaysOnTop = true
+	ringGui.Enabled = false
 	ringGui.Adornee = ring
 	ringGui.Parent = ring
 	local ringImageLabel = Instance.new("ImageLabel")
@@ -233,6 +233,7 @@ function EnemyRenderer:_createEntry(enemyPart)
 		Bar = bar,
 		BarFill = fill,
 		Ring = ring,
+		RingGui = ringGui,
 		RingLabel = ringImageLabel,
 		DeathTime = nil,
 		Type = typeName,
@@ -318,9 +319,11 @@ function EnemyRenderer:Update()
 			end
 
 			entry.Label.ImageColor3 = tint
-			local ringTransparency = ringOn and (0.25 + 0.2 * math.sin(now * 14)) or 1
-			entry.Ring.Transparency = ringTransparency
-			entry.Ring.Size = Vector3.new(ringScale, 0.1, ringScale)
+			entry.RingGui.Enabled = ringOn
+			if ringOn then
+				entry.RingLabel.ImageTransparency = 0.25 + 0.2 * math.sin(now * 14)
+				entry.Ring.Size = Vector3.new(ringScale, 0.1, ringScale)
+			end
 
 			if state == "Dead" then
 				if not entry.DeathTime then
@@ -329,7 +332,6 @@ function EnemyRenderer:Update()
 				local fade = math.clamp((now - entry.DeathTime) / 0.8, 0, 1)
 				entry.Label.ImageTransparency = fade
 				entry.Bar.Enabled = false
-				entry.Ring.Transparency = 1
 			end
 		end
 	end

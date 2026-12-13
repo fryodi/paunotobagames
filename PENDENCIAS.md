@@ -9,8 +9,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 | # | Item | Area | Status | Dono |
 |---|------|------|--------|------|
-| 1 | SFX dedicados (impacto, parry, chuva, musica) - hoje se reutilizam IDs existentes | Audiovisual | aberto | - |
-| 2 | Som ambiente de chuva | Audiovisual | aberto | - |
+| 1 | Produzir SFX originais e música dedicada para exploração, combate e boss | Audiovisual | aberto | - |
+| 2 | Integrar um fundo contínuo de chuva com asset dedicado | Audiovisual | aberto | - |
 | 3 | Neve acumulando no chao | Mundo/clima | aberto | - |
 | 4 | Progressao permanente (DataStore) de skill points e metaprogredito | Servidor | aberto | - |
 | 5 | Balanceamento do boss e curva de dificuldade | Gameplay | aberto | - |
@@ -38,6 +38,14 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Combate: as ondas estão desligadas e o boss na configuração atual tem 650 de HP. O teste de mudança de fase usou uma instância isolada da IA, sem ativar as ondas do lugar.
 - Árvore de habilidades: segurar D moveu um único nó, a seta navegou para o próximo e E confirmou apenas o selecionado. Tab encerrou o painel. A confirmação pelo gamepad usa `Activated`; a injeção de D-pad do MCP não mudou a seleção em Play, então falta teste físico.
 - Persistência e áudio: a API de DataStore está indisponível neste Studio, e o código só contém persistência da stamina da conta. Áudio dedicado, persistência de habilidades e as demais pendências da tabela ainda precisam de trabalho.
+
+### Primeira entrega de áudio, efeitos e luz
+
+- Relógio compartilhado por servidor, 24 minutos por ciclo completo. Em Play, a passagem pela meia-noite avançou cerca de 0,034 hora do jogo em 2,05 segundos reais. A luz aquece no amanhecer e entardecer e mantém contraste à noite. Estações e clima continuam modulando a paleta.
+- Sombras ativadas para estruturas grandes da cidade. No teste, 312 peças projetavam sombra. As demais peças e os planos dos sprites continuam com suas definições próprias.
+- Áudio de combate usa uma biblioteca reutilizável do jogo, acionada pelos eventos de impacto, guarda, parry, esquiva, fase do boss e onda. A ambiência baixa na chuva e à noite, com pássaros em tempo limpo diurno. Gotas e respingos usam a amostra de água fornecida pelo Roblox. O carregamento dos sons de água, fase e onda foi confirmado em Play.
+- Guarda, parry, transição e onda têm anéis com cores distintas. Validado em Play que os anéis de guarda, fase e onda aparecem e são removidos. Em `Chase` e `Dead`, o aviso do inimigo fica oculto. Em `Windup` e `PhaseTransition`, só o anel aparece.
+- O passe seguinte cobre os assets dedicados de áudio, a variedade de efeitos por criatura e área e a validação visual em celular.
 
 ## Concluido
 

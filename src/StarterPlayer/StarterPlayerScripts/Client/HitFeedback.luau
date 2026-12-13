@@ -17,12 +17,8 @@ local PixelCanvas = require(ReplicatedStorage.Shared.Pixel.PixelCanvas)
 local HitFeedback = {}
 HitFeedback.__index = HitFeedback
 
--- sons emprestados do proprio projeto (trocaveis por assets dedicados depois)
-local SFX = {
-	Swing = "rbxassetid://120777847710409",
-	Hit = "rbxassetid://129956418693357",
-	Parry = "rbxassetid://135162567109750",
-}
+-- sons reais do projeto (Config.Audio): nada de asset emprestado
+local GameConfig = require(ReplicatedStorage.Shared.Config)
 
 local arcCache = {}
 
@@ -199,8 +195,8 @@ end
 
 -- Som + kick de camera no comeco do golpe.
 function HitFeedback:Swing(kind)
-	local style = attackStyle(kind)
-	self:_sound(SFX.Swing, kind == "Heavy" and 0.75 or 1.15, kind == "Heavy" and 0.5 or 0.35)
+	local sword = GameConfig.Audio.Sword
+	self:_sound(kind == "Heavy" and sword.SwingHeavyAsset or sword.SwingLightAsset, kind == "Heavy" and 0.75 or 1.15, kind == "Heavy" and 0.5 or 0.35)
 	self:Shake(kind == "Heavy" and 0.18 or 0.08)
 end
 
@@ -446,42 +442,67 @@ function HitFeedback:SwordSlash(origin, facing, kind)
 	end
 end
 
-function HitFeedback:Shockwave(position)
+local ringContent
+local ringUnavailable = false
+
+function HitFeedback:GroundRing(position, color, diameter, duration)
+	if ringUnavailable then
+		return
+	end
+	if not ringContent then
+		local ok, content = pcall(function()
+			local ring = PixelCanvas.new(64, 64)
+			for angle = 0, 359 do
+				local rad = math.rad(angle)
+				ring:Fill(math.floor(32 + math.cos(rad) * 27), math.floor(32 + math.sin(rad) * 27), 3, 3, Color3.new(1, 1, 1))
+			end
+			return Content.fromObject(ring:ToEditableImage())
+		end)
+		if not ok then
+			ringUnavailable = true
+			return
+		end
+		ringContent = content
+	end
+
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	local characters = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then
+			table.insert(characters, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = characters
+	local hit = Workspace:Raycast(position, Vector3.new(0, -12, 0), params)
+	local ground = hit and hit.Position or position
+
 	local part = Instance.new("Part")
+	part.Name = "CombatGroundRing"
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(4, 0.1, 4)
-	part.Position = Vector3.new(position.X, 0.2, position.Z)
-
+	part.Size = Vector3.new(1.5, 0.03, 1.5)
+	part.Position = ground + Vector3.new(0, 0.06, 0)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Top
-	gui.AlwaysOnTop = true
-	gui.Adornee = part
 	gui.Parent = part
-
 	local image = Instance.new("ImageLabel")
 	image.BackgroundTransparency = 1
 	image.Size = UDim2.fromScale(1, 1)
-	local ring = PixelCanvas.new(64, 64)
-	for angle = 0, 359 do
-		local rad = math.rad(angle)
-		ring:Fill(math.floor(32 + math.cos(rad) * 29), math.floor(32 + math.sin(rad) * 29), 4, 4, Color3.fromRGB(255, 220, 120))
-	end
-	image.ImageContent = Content.fromObject(ring:ToEditableImage())
+	image.ImageContent = ringContent
+	image.ImageColor3 = color
+	image.ResampleMode = Enum.ResamplerMode.Pixelated
 	image.Parent = gui
 	part.Parent = Workspace
 
-	TweenService:Create(part, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(32, 0.1, 32),
-	}):Play()
-	TweenService:Create(image, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		ImageTransparency = 1,
-	}):Play()
-	task.delay(0.65, function()
+	local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(part, info, { Size = Vector3.new(diameter, 0.03, diameter) }):Play()
+	TweenService:Create(image, info, { ImageTransparency = 1 }):Play()
+	task.delay(duration + 0.05, function()
 		part:Destroy()
 	end)
 end
@@ -491,7 +512,6 @@ function HitFeedback:Handle(kind, data)
 	local position = data.Position
 	if kind == "Hit" then
 		self:Shake(data.Heavy and 0.55 or 0.3)
-		self:_sound(SFX.Hit, data.Heavy and 0.45 or 0.6, data.Heavy and 0.8 or 0.55)
 		if position then
 			self:HitSpark(position, data.Heavy and Color3.fromRGB(255, 170, 90) or Color3.fromRGB(255, 240, 190), data.Heavy and 12 or 7)
 			self:DamageNumber(position, data.Damage or 0, data.Heavy and Color3.fromRGB(255, 170, 90) or Color3.fromRGB(255, 240, 190))
@@ -499,24 +519,25 @@ function HitFeedback:Handle(kind, data)
 	elseif kind == "Damaged" then
 		self:Shake(0.6)
 		self:_flash(self.DamageFlash, Color3.fromRGB(200, 30, 40), 0.5)
-		self:_sound(SFX.Hit, 0.4, 0.7)
 		if position then
 			self:DamageNumber(position, data.Damage or 0, Color3.fromRGB(255, 90, 90))
 		end
 	elseif kind == "GuardHit" then
 		self:Shake(0.25)
-		self:_flash(self.DamageFlash, Color3.fromRGB(120, 150, 255), 0.2)
-		self:_sound(SFX.Hit, 0.85, 0.5)
+		local color = Color3.fromRGB(120, 165, 255)
+		self:_flash(self.DamageFlash, color, 0.2)
+		if position then
+			self:GroundRing(position, color, 5, 0.26)
+		end
 	elseif kind == "GuardBroken" then
 		self:Shake(0.7)
 		self:_flash(self.DamageFlash, Color3.fromRGB(200, 30, 40), 0.6)
-		self:_sound(SFX.Hit, 0.3, 0.9)
 	elseif kind == "Parried" then
 		self:Shake(0.45)
 		self:_flash(self.ParryFlash, Color3.fromRGB(255, 245, 200), 0.45)
-		self:_sound(SFX.Parry, 1.45, 0.6)
 		if position then
 			self:HitSpark(position, Color3.fromRGB(255, 245, 200), 14)
+			self:GroundRing(position, Color3.fromRGB(255, 226, 138), 7, 0.32)
 			local anchor = Instance.new("Part")
 			anchor.Anchored = true
 			anchor.CanCollide = false
@@ -547,12 +568,15 @@ function HitFeedback:Handle(kind, data)
 		end
 	elseif kind == "Dodged" then
 		self:_flash(self.ParryFlash, Color3.fromRGB(150, 220, 255), 0.12)
-		self:_sound(SFX.Swing, 1.6, 0.2)
+	elseif kind == "BossPhase" then
+		self:Shake(0.4)
+		if position then
+			self:GroundRing(position, Color3.fromRGB(214, 138, 255), 13, 0.85)
+		end
 	elseif kind == "Shockwave" then
 		self:Shake(0.8)
-		self:_sound(SFX.Swing, 0.5, 0.8)
 		if position then
-			self:Shockwave(position)
+			self:GroundRing(position, Color3.fromRGB(255, 190, 100), 32, 0.6)
 		end
 	end
 end
