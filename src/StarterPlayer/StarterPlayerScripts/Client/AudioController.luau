@@ -155,6 +155,9 @@ function AudioController:Start()
 	local search = cfg.Search
 	self.SearchOpen = createPool(folder, output, "SearchOpen", search.OpenAsset, search.OpenVolume, 2)
 	self.SearchRummage = createPlayer(folder, output, "SearchRummage", search.RummageAsset, search.RummageVolume, true)
+	local punch = cfg.Punch
+	self.PunchSwing = createPool(folder, output, "PunchSwing", punch.SwingAsset, punch.SwingVolume, 2)
+	self.PunchHit = createPool(folder, output, "PunchHit", punch.HitAsset, punch.HitVolume, 2)
 	local sword = cfg.Sword
 	self.SwordLight = createPool(folder, output, "SwordLight", original.SwingLight or sword.SwingLightAsset, sword.SwingLightVolume, 3)
 	self.SwordHeavy = createPool(folder, output, "SwordHeavy", original.SwingHeavy or sword.SwingHeavyAsset, sword.SwingHeavyVolume, 2)
@@ -238,6 +241,14 @@ function AudioController:_playFromPool(pool, pitch)
 		player.PlaybackSpeed = pitch
 	end
 	player:Play()
+end
+
+function AudioController:PlayPunchSwing()
+	self:_playFromPool(self.PunchSwing, 0.92 + math.random() * 0.16)
+end
+
+function AudioController:PlayPunchHit()
+	self:_playFromPool(self.PunchHit, 0.9 + math.random() * 0.2)
 end
 
 function AudioController:PlaySwordSwing(kind)

@@ -46,7 +46,7 @@ local TEXTURES = {
 	cobble = "rbxassetid://73509012022482",
 	brick = "rbxassetid://134993279863392",
 	roof = "rbxassetid://74660392777025",
-	plaster = "rbxassetid://90614688651378",
+	plaster = "rbxassetid://126369636956264",
 	wood = "rbxassetid://121453186686906",
 	stone = "rbxassetid://92831671888712",
 	leaf = "rbxassetid://89615511106622",
@@ -86,16 +86,13 @@ local function faceArea(size, face)
 	return size.X * size.Y
 end
 
--- Aplica a textura pixel art nas duas maiores faces visíveis da peça.
+-- Aplica a textura pixel art em TODAS as faces visíveis (menos a de baixo),
+-- para o bloco ficar texturizado visto de qualquer ângulo.
 local function applyPixelTexture(part, kind)
 	local studs = TEXTURE_STUDS[kind] or 6
 	local faces = { Enum.NormalId.Top, Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
-	local added = 0
 	for _, face in ipairs(faces) do
-		if added >= 2 then
-			break
-		end
-		if faceArea(part.Size, face) >= 8 then
+		if faceArea(part.Size, face) >= 1 then
 			local texture = Instance.new("Texture")
 			texture.Name = "Pixel" .. kind
 			texture.Face = face
@@ -104,9 +101,13 @@ local function applyPixelTexture(part, kind)
 			texture.StudsPerTileV = studs
 			texture.ResampleMode = Enum.ResamplerMode.Pixelated
 			texture.Parent = part
-			added += 1
 		end
 	end
+end
+
+-- Só peças com alguma face grande recebem textura (evita milhares de detalhes minúsculos).
+local function isTexturable(size)
+	return math.max(faceArea(size, Enum.NormalId.Top), faceArea(size, Enum.NormalId.Front), faceArea(size, Enum.NormalId.Left)) >= 8
 end
 
 local function facingCFrame(position, facing)
@@ -123,7 +124,7 @@ local function newPart(parent, cframe, size, color, material, shape)
 	local baseMaterial = material or Enum.Material.SmoothPlastic
 	part.Material = baseMaterial
 	local kind = textureKind(baseMaterial, color)
-	if kind then
+	if kind and isTexturable(size) then
 		applyPixelTexture(part, kind)
 	end
 	part.CastShadow = false
@@ -139,6 +140,25 @@ end
 -- Caixa com y = base (parte de baixo), coordenadas locais ao cframe.
 local function box(parent, cframe, x, y, z, w, h, d, color, material, shape)
 	return newPart(parent, cframe * CFrame.new(x, y + h / 2, z), Vector3.new(w, h, d), color, material, shape)
+end
+
+-- Parede invisível: colisão sólida sem nada aparecendo na tela.
+local function invisibleWall(parent, cf, x, y, z, w, h, d)
+	local part = box(parent, cf, x, y, z, w, h, d, Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+	part.Transparency = 1
+	part.CanCollide = true
+	part.CanQuery = true
+	part.CanTouch = false
+	part.CastShadow = false
+	return part
+end
+
+-- Organiza o Explorer: pasta filha com nome de classe.
+local function subfolder(parent, name)
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = parent
+	return folder
 end
 
 local function blockAt(parent, position, size, color, material, shape)
@@ -356,41 +376,49 @@ function CityBuilder.Build()
 	local rng = Random.new(20261213)
 
 	-- chao de pedra da cidade
-	blockAt(streetsFolder, Vector3.new(0, 0.05, 0), Vector3.new(330, 0.1, 330), PALETTE.cobble, Enum.Material.Cobblestone)
+	local streetFloor = subfolder(streetsFolder, "Floor")
+	local streetRoads = subfolder(streetsFolder, "Roads")
+	blockAt(streetFloor, Vector3.new(0, 0.05, 0), Vector3.new(330, 0.1, 330), PALETTE.cobble, Enum.Material.Cobblestone)
 	for _, x in ipairs(STREET_X) do
-		blockAt(streetsFolder, Vector3.new(x, 0.12, 0), Vector3.new(14, 0.1, 330), PALETTE.cobbleDark, Enum.Material.Cobblestone)
+		blockAt(streetRoads, Vector3.new(x, 0.12, 0), Vector3.new(14, 0.1, 330), PALETTE.cobbleDark, Enum.Material.Cobblestone)
 	end
 	for _, z in ipairs(STREET_Z) do
-		blockAt(streetsFolder, Vector3.new(0, 0.12, z), Vector3.new(330, 0.1, 14), PALETTE.cobbleDark, Enum.Material.Cobblestone)
+		blockAt(streetRoads, Vector3.new(0, 0.12, z), Vector3.new(330, 0.1, 14), PALETTE.cobbleDark, Enum.Material.Cobblestone)
 	end
 
 	-- praca central
-	blockAt(plazaFolder, Vector3.new(0, 0.16, 0), Vector3.new(68, 0.1, 68), PALETTE.stone, Enum.Material.Cobblestone)
+	local plazaFloor = subfolder(plazaFolder, "Floor")
+	local plazaProps = subfolder(plazaFolder, "Props")
+	local plazaTrees = subfolder(plazaFolder, "Trees")
+	blockAt(plazaFloor, Vector3.new(0, 0.16, 0), Vector3.new(68, 0.1, 68), PALETTE.stone, Enum.Material.Cobblestone)
 	for _, offset in ipairs({ Vector3.new(0, 0.2, -33), Vector3.new(0, 0.2, 33), Vector3.new(-33, 0.2, 0), Vector3.new(33, 0.2, 0) }) do
 		local horizontal = offset.Z ~= 0
-		blockAt(plazaFolder, offset, horizontal and Vector3.new(68, 0.1, 1.2) or Vector3.new(1.2, 0.1, 68), PALETTE.stoneDark, Enum.Material.Cobblestone)
+		blockAt(plazaFloor, offset, horizontal and Vector3.new(68, 0.1, 1.2) or Vector3.new(1.2, 0.1, 68), PALETTE.stoneDark, Enum.Material.Cobblestone)
 	end
 
-	well(plazaFolder, Vector3.new(-16, 0.2, -14))
-	stall(plazaFolder, Vector3.new(20, 0.2, -16), "West", PALETTE.clothRed)
-	stall(plazaFolder, Vector3.new(20, 0.2, -6), "West", PALETTE.clothBlue)
-	stall(plazaFolder, Vector3.new(-20, 0.2, 16), "East", PALETTE.clothRed)
-	tree(plazaFolder, Vector3.new(-25, 0.2, -26), rng)
-	tree(plazaFolder, Vector3.new(25, 0.2, 26), rng)
-	tree(plazaFolder, Vector3.new(-25, 0.2, 26), rng)
-	crate(plazaFolder, Vector3.new(12, 0.2, 20))
-	crate(plazaFolder, Vector3.new(13.6, 0.2, 20.6), 1.2)
-	barrel(plazaFolder, Vector3.new(24, 0.2, 10))
-	barrel(plazaFolder, Vector3.new(26, 0.2, 11))
+	well(plazaProps, Vector3.new(-16, 0.2, -14))
+	stall(plazaProps, Vector3.new(20, 0.2, -16), "West", PALETTE.clothRed)
+	stall(plazaProps, Vector3.new(20, 0.2, -6), "West", PALETTE.clothBlue)
+	stall(plazaProps, Vector3.new(-20, 0.2, 16), "East", PALETTE.clothRed)
+	tree(plazaTrees, Vector3.new(-25, 0.2, -26), rng)
+	tree(plazaTrees, Vector3.new(25, 0.2, 26), rng)
+	tree(plazaTrees, Vector3.new(-25, 0.2, 26), rng)
+	crate(plazaProps, Vector3.new(12, 0.2, 20))
+	crate(plazaProps, Vector3.new(13.6, 0.2, 20.6), 1.2)
+	barrel(plazaProps, Vector3.new(24, 0.2, 10))
+	barrel(plazaProps, Vector3.new(26, 0.2, 11))
 
 	-- postes ao longo das avenidas
+	local propLamps = subfolder(propsFolder, "Lamps")
+	local propTrees = subfolder(propsFolder, "Trees")
+	local propFences = subfolder(propsFolder, "Fences")
 	for _, z in ipairs({ -120, -85, -50, 50, 85, 120 }) do
-		lampPost(propsFolder, Vector3.new(-10, 0.2, z))
-		lampPost(propsFolder, Vector3.new(10, 0.2, z))
+		lampPost(propLamps, Vector3.new(-10, 0.2, z))
+		lampPost(propLamps, Vector3.new(10, 0.2, z))
 	end
 	for _, x in ipairs({ -120, -85, -50, 50, 85, 120 }) do
-		lampPost(propsFolder, Vector3.new(x, 0.2, -10))
-		lampPost(propsFolder, Vector3.new(x, 0.2, 10))
+		lampPost(propLamps, Vector3.new(x, 0.2, -10))
+		lampPost(propLamps, Vector3.new(x, 0.2, 10))
 	end
 
 	-- muralha da cidade com portoes ao norte e ao sul
@@ -426,7 +454,7 @@ function CityBuilder.Build()
 	for i = 1, 26 do
 		local angle = rng:NextNumber() * math.pi * 2
 		local radius = 190 + rng:NextNumber() * 120
-		tree(propsFolder, Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius), rng)
+		tree(propTrees, Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius), rng)
 	end
 
 	-- casas em volta dos quarteiroes
@@ -466,8 +494,9 @@ function CityBuilder.Build()
 					local halfW = (edge.facing == "North" or edge.facing == "South") and width / 2 or depth / 2
 					local halfD = (edge.facing == "North" or edge.facing == "South") and depth / 2 or width / 2
 					if not overlapsReserved(center.X, center.Z, halfW, halfD) then
-						buildHouse(housesFolder, facingCFrame(center, edge.facing), width, depth, rng:NextInteger(1, 2), rng)
 						houseCount += 1
+						local houseFolder = subfolder(housesFolder, ("House_%03d"):format(houseCount))
+						buildHouse(houseFolder, facingCFrame(center, edge.facing), width, depth, rng:NextInteger(1, 2), rng)
 					end
 					cursor += width + rng:NextInteger(1, 3)
 				end
@@ -476,8 +505,8 @@ function CityBuilder.Build()
 			-- quintal no meio do quarteirao
 			local mid = Vector3.new((x0 + x1) / 2, 0, (z0 + z1) / 2)
 			if not overlapsReserved(mid.X, mid.Z, 6, 6) and rng:NextNumber() < 0.7 then
-				tree(propsFolder, mid + Vector3.new(rng:NextInteger(-6, 6), 0, rng:NextInteger(-6, 6)), rng)
-				fence(propsFolder, CFrame.new(mid + Vector3.new(0, 0, 8)), 14)
+				tree(propTrees, mid + Vector3.new(rng:NextInteger(-6, 6), 0, rng:NextInteger(-6, 6)), rng)
+				fence(propFences, CFrame.new(mid + Vector3.new(0, 0, 8)), 14)
 			end
 		end
 	end
@@ -618,6 +647,8 @@ local function storyBuilding(parent, cf, opts)
 	box(parent, cf, 0, height + 0.5, -depth / 2 - 0.4, width + 2, 0.9, 2, roofColor, Enum.Material.Slate)
 	box(parent, cf, width / 2 + 0.4, height + 0.5, 0, 2, 0.9, depth + 2, roofColor, Enum.Material.Slate)
 	box(parent, cf, -width / 2 - 0.4, height + 0.5, 0, 2, 0.9, depth + 2, roofColor, Enum.Material.Slate)
+	-- teto fechado: o WallFade deixa ele transparente quando o jogador está embaixo
+	box(parent, cf, 0, height + 0.5, 0, width + 0.4, 0.9, depth + 0.4, roofColor, Enum.Material.Slate)
 
 	-- placa sobre a porta
 	local sign = box(parent, cf, 0, 10.8, depth / 2 + 0.45, 7, 2.2, 0.3, PALETTE.woodDark, Enum.Material.Wood)
@@ -635,7 +666,8 @@ local function storyBuilding(parent, cf, opts)
 	text.Parent = sg
 
 	if opts.Interior then
-		opts.Interior(parent)
+		local interior = subfolder(parent, "Interior")
+		opts.Interior(interior)
 	end
 
 	return {
@@ -648,6 +680,7 @@ end
 ------------------------------------------------------------------------------ predios essenciais
 
 local function buildChurch(parent, position)
+	parent = subfolder(parent, "Igreja")
 	local cf = facingCFrame(position, "South")
 	storyBuilding(parent, cf, {
 		Width = 28, Depth = 26, Height = 17, DoorWidth = 7,
@@ -660,6 +693,10 @@ local function buildChurch(parent, position)
 			box(inner, cf, 0, 3.3, -9, 9, 0.4, 3.6, PALETTE.stoneDark, Enum.Material.Marble)
 			box(inner, cf, 0, 3.7, -9, 0.5, 4.2, 0.5, PALETTE.gold, Enum.Material.Metal)
 			box(inner, cf, 0, 5.2, -9, 2.6, 0.5, 0.5, PALETTE.gold, Enum.Material.Metal)
+			-- sem espaço atrás/embaixo do altar: paredes invisíveis fecham o vão até a parede
+			invisibleWall(inner, cf, 0, 0.7, -11.9, 11, 8, 3.8)
+			invisibleWall(inner, cf, -5.6, 0.7, -9.9, 1.2, 8, 7.8)
+			invisibleWall(inner, cf, 5.6, 0.7, -9.9, 1.2, 8, 7.8)
 			candle(inner, cf, -3.6, -9)
 			candle(inner, cf, 3.6, -9)
 			-- bancos
@@ -685,6 +722,7 @@ local function buildChurch(parent, position)
 end
 
 local function buildTownHall(parent, position)
+	parent = subfolder(parent, "Casa do Conselho")
 	local cf = facingCFrame(position, "East")
 	storyBuilding(parent, cf, {
 		Width = 26, Depth = 24, Height = 14, DoorWidth = 6,
@@ -706,6 +744,7 @@ local function buildTownHall(parent, position)
 end
 
 local function buildTavern(parent, position)
+	parent = subfolder(parent, "Taverna")
 	local cf = facingCFrame(position, "West")
 	storyBuilding(parent, cf, {
 		Width = 24, Depth = 22, Height = 13, DoorWidth = 6,
@@ -730,6 +769,7 @@ local function buildTavern(parent, position)
 end
 
 local function buildBlacksmith(parent, position)
+	parent = subfolder(parent, "Ferraria")
 	local cf = facingCFrame(position, "West")
 	storyBuilding(parent, cf, {
 		Width = 22, Depth = 22, Height = 12, DoorWidth = 7,
@@ -762,6 +802,7 @@ local function buildBlacksmith(parent, position)
 end
 
 local function buildApothecary(parent, position)
+	parent = subfolder(parent, "Boticario")
 	local cf = facingCFrame(position, "East")
 	storyBuilding(parent, cf, {
 		Width = 22, Depth = 22, Height = 12, DoorWidth = 6,
@@ -785,6 +826,7 @@ local function buildApothecary(parent, position)
 end
 
 local function buildInn(parent, position)
+	parent = subfolder(parent, "Estalagem")
 	local cf = facingCFrame(position, "North")
 	storyBuilding(parent, cf, {
 		Width = 24, Depth = 22, Height = 13, DoorWidth = 6,

@@ -18,15 +18,17 @@ local PixelCanvas = require(ReplicatedStorage.Shared.Pixel.PixelCanvas)
 local EnvironmentVisuals = {}
 EnvironmentVisuals.__index = EnvironmentVisuals
 
-local NIGHT_AMBIENT = Color3.fromRGB(77, 83, 119)
-local NIGHT_OUTDOOR = Color3.fromRGB(82, 94, 133)
-local NIGHT_TINT = Color3.fromRGB(174, 186, 234)
+-- Noite soturna: quase preto com roxo.
+local NIGHT_AMBIENT = Color3.fromRGB(44, 40, 58)
+local NIGHT_OUTDOOR = Color3.fromRGB(56, 52, 72)
+local NIGHT_TINT = Color3.fromRGB(168, 160, 196)
 
+-- Atmosfera soturna (estilo Dark Souls): sem vida, cinza com roxo.
 local SEASONS = {
-	Spring = { Brightness = 2.3, Ambient = Color3.fromRGB(150, 160, 150), Outdoor = Color3.fromRGB(160, 170, 158), Tint = Color3.fromRGB(255, 250, 238), Saturation = 0.12, Contrast = 0.1, Haze = 1.6, Density = 0.32, AtmosphereColor = Color3.fromRGB(190, 215, 235), Foliage = Color3.fromRGB(74, 158, 64), FoliageLight = Color3.fromRGB(110, 190, 80) },
-	Summer = { Brightness = 2.6, Ambient = Color3.fromRGB(160, 158, 148), Outdoor = Color3.fromRGB(170, 168, 155), Tint = Color3.fromRGB(255, 243, 214), Saturation = 0.18, Contrast = 0.12, Haze = 1.0, Density = 0.25, AtmosphereColor = Color3.fromRGB(210, 228, 245), Foliage = Color3.fromRGB(60, 140, 52), FoliageLight = Color3.fromRGB(96, 178, 64) },
-	Autumn = { Brightness = 2.0, Ambient = Color3.fromRGB(158, 146, 130), Outdoor = Color3.fromRGB(168, 150, 130), Tint = Color3.fromRGB(255, 224, 192), Saturation = 0.2, Contrast = 0.14, Haze = 2.2, Density = 0.38, AtmosphereColor = Color3.fromRGB(228, 208, 180), Foliage = Color3.fromRGB(190, 110, 40), FoliageLight = Color3.fromRGB(220, 160, 60) },
-	Winter = { Brightness = 1.8, Ambient = Color3.fromRGB(140, 150, 165), Outdoor = Color3.fromRGB(150, 160, 175), Tint = Color3.fromRGB(220, 235, 255), Saturation = 0.06, Contrast = 0.08, Haze = 2.6, Density = 0.42, AtmosphereColor = Color3.fromRGB(210, 222, 238), Foliage = Color3.fromRGB(220, 228, 232), FoliageLight = Color3.fromRGB(240, 244, 248) },
+	Spring = { Brightness = 1.35, Ambient = Color3.fromRGB(58, 52, 66), Outdoor = Color3.fromRGB(92, 86, 102), Tint = Color3.fromRGB(228, 220, 238), Saturation = -0.45, Contrast = 0.16, Haze = 2.6, Density = 0.44, AtmosphereColor = Color3.fromRGB(126, 120, 138), Foliage = Color3.fromRGB(56, 74, 52), FoliageLight = Color3.fromRGB(80, 102, 72) },
+	Summer = { Brightness = 1.45, Ambient = Color3.fromRGB(60, 54, 68), Outdoor = Color3.fromRGB(96, 90, 106), Tint = Color3.fromRGB(232, 224, 240), Saturation = -0.42, Contrast = 0.18, Haze = 2.3, Density = 0.4, AtmosphereColor = Color3.fromRGB(132, 126, 144), Foliage = Color3.fromRGB(52, 70, 48), FoliageLight = Color3.fromRGB(74, 96, 66) },
+	Autumn = { Brightness = 1.25, Ambient = Color3.fromRGB(56, 48, 62), Outdoor = Color3.fromRGB(88, 80, 98), Tint = Color3.fromRGB(226, 214, 232), Saturation = -0.48, Contrast = 0.18, Haze = 2.9, Density = 0.48, AtmosphereColor = Color3.fromRGB(122, 112, 134), Foliage = Color3.fromRGB(92, 62, 38), FoliageLight = Color3.fromRGB(116, 82, 50) },
+	Winter = { Brightness = 1.15, Ambient = Color3.fromRGB(54, 50, 64), Outdoor = Color3.fromRGB(84, 80, 96), Tint = Color3.fromRGB(224, 220, 238), Saturation = -0.5, Contrast = 0.14, Haze = 3.2, Density = 0.5, AtmosphereColor = Color3.fromRGB(120, 116, 132), Foliage = Color3.fromRGB(178, 180, 190), FoliageLight = Color3.fromRGB(204, 206, 214) },
 }
 
 local WEATHERS = {
@@ -227,7 +229,11 @@ function EnvironmentVisuals:_trySpawnPuddle()
 	params.FilterDescendantsInstances = { character }
 	local hit = Workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -14, 0), params)
 	if hit and hit.Normal.Y > 0.95 then
-		self:_spawnPuddle(hit.Position, 1.6 + math.random() * 1.8)
+		-- não forma poça embaixo de telhado (interior de casas)
+		local above = Workspace:Raycast(hit.Position + Vector3.new(0, 0.5, 0), Vector3.new(0, 40, 0), params)
+		if not above then
+			self:_spawnPuddle(hit.Position, 1.6 + math.random() * 1.8)
+		end
 	end
 end
 
@@ -285,10 +291,20 @@ function EnvironmentVisuals:_spawnRipple()
 end
 
 function EnvironmentVisuals:_footInPuddle(footPosition)
+	-- altura real do chão sob o pé (pode ser calçada, igreja etc., não só y = 0)
+	local character = Players.LocalPlayer.Character
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = character and { character } or {}
+	local hit = Workspace:Raycast(footPosition + Vector3.new(0, 6, 0), Vector3.new(0, -12, 0), params)
+	local floorY = hit and hit.Position.Y or footPosition.Y
+	local foot = Vector3.new(footPosition.X, floorY, footPosition.Z)
+
 	for _, puddle in ipairs(self.Puddles) do
 		if puddle.Part.Parent then
-			local delta = puddle.Part.Position - footPosition
-			if math.abs(delta.Y) < 0.35 and Vector2.new(delta.X, delta.Z).Magnitude < puddle.Part.Size.Y * 0.45 then
+			local delta = puddle.Part.Position - foot
+			-- só conta se o pé estiver realmente dentro da poça (mesmo nível e raio)
+			if math.abs(delta.Y) < 0.4 and Vector2.new(delta.X, delta.Z).Magnitude < puddle.Part.Size.Y * 0.42 then
 				return true
 			end
 		end
@@ -443,12 +459,14 @@ function EnvironmentVisuals:Update(dt, state)
 		end
 	end
 
-	if state and state.Moving and state.FootPosition then
+	if state and state.Moving and state.Speed > 1 and state.FootPosition then
 		self.SplashTimer += dt
-		if self.SplashTimer > 0.32 and self:_footInPuddle(state.FootPosition) then
+		if self.SplashTimer > 0.38 and self:_footInPuddle(state.FootPosition) then
 			self.SplashTimer = 0
 			self:_splash(state.FootPosition)
 		end
+	else
+		self.SplashTimer = 0
 	end
 end
 

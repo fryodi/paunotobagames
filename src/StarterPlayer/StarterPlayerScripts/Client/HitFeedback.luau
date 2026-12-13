@@ -358,6 +358,32 @@ end
 -- VFX do ataque de espada: arco na tela, girado para o lado que o personagem encara.
 -- Como a câmera é fixa (norte para cima), a rotação é determinística: 0 = direita,
 -- 90 = baixo, -90 = cima, 180 = esquerda.
+-- Poeira + respingos pequenos no ponto em que o soco encostou.
+function HitFeedback:ImpactDust(position)
+	self:Dust(position, 1.1)
+	for i = 1, 5 do
+		local drop = Instance.new("Part")
+		drop.Anchored = true
+		drop.CanCollide = false
+		drop.CanQuery = false
+		drop.CanTouch = false
+		drop.CastShadow = false
+		drop.Color = (i % 2 == 0) and Color3.fromRGB(212, 202, 186) or Color3.fromRGB(162, 152, 138)
+		drop.Size = Vector3.one * (0.10 + math.random() * 0.10)
+		drop.Position = position + Vector3.new(0, 1.2, 0)
+		drop.Parent = Workspace
+		local direction = Vector3.new(math.random() - 0.5, math.random() * 0.8 + 0.2, math.random() - 0.5).Unit
+		TweenService:Create(drop, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = drop.Position + direction * (1 + math.random()),
+			Transparency = 1,
+			Size = Vector3.zero,
+		}):Play()
+		task.delay(0.35, function()
+			drop:Destroy()
+		end)
+	end
+end
+
 function HitFeedback:SwordSlash(origin, facing, kind)
 	local style = SWORD_STYLES[kind] or SWORD_STYLES.Light
 	local image = swordImages[kind]

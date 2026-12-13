@@ -146,7 +146,10 @@ function PlayerController:Update(dt)
 
 	local characterConfig = self.Config.Character
 	local groundY = self.Config.World.GroundY
-	local foot = Vector3.new(root.Position.X, groundY, root.Position.Z)
+	-- Altura real dos pés: a cidade tem prédios, muralhas e pisos elevados, então o
+	-- GroundY fixo só vale no campo plano. Sem isso o sprite "flutua" nos andares.
+	local footY = self.FeetOffset and (root.Position.Y - self.FeetOffset) or groundY
+	local foot = Vector3.new(root.Position.X, footY, root.Position.Z)
 	local velocity = root.AssemblyLinearVelocity
 	local planarSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 

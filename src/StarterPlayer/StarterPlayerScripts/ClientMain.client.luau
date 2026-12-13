@@ -41,6 +41,7 @@ local SkillTreeUI = require(Client:WaitForChild("SkillTreeUI"))
 local EnvironmentVisuals = require(Client:WaitForChild("EnvironmentVisuals"))
 local InventoryHud = require(Client:WaitForChild("InventoryHud"))
 local LootMenu = require(Client:WaitForChild("LootMenu"))
+local WallFade = require(Client:WaitForChild("WallFade"))
 local WorldItems = require(Client:WaitForChild("WorldItems"))
 local CharacterCustomizer = require(Client:WaitForChild("CharacterCustomizer"))
 
@@ -100,6 +101,7 @@ local cameraController = CameraController.new(Config.Camera, Config.StudsPerPixe
 local stamina = StaminaController.new(Config, player)
 local inventoryHud = InventoryHud.new(Config, player)
 local lootMenu = LootMenu.new(Config, player)
+local wallFade = WallFade.new()
 local worldItems = WorldItems.new(Config, inputContext)
 local playerController = PlayerController.new(Config, inputContext, stamina)
 local audio = AudioController.new(Config, player)
@@ -134,7 +136,15 @@ local environment = EnvironmentVisuals.new()
 local remotes = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Remotes")
 remotes.Feedback.OnClientEvent:Connect(function(kind, data)
 	hitFeedback:Handle(kind, data)
-	audio:PlayCombatCue(kind, data and data.Heavy)
+	if kind == "Hit" and not armed then
+		-- soco: som de mão + poeira no ponto do impacto (só quando acerta)
+		audio:PlayPunchHit()
+		if data and data.Position then
+			hitFeedback:ImpactDust(data.Position)
+		end
+	else
+		audio:PlayCombatCue(kind, data and data.Heavy)
+	end
 	if kind == "Parried" then
 		combatHud:ShowBanner("PARRY!", 1)
 	elseif kind == "GuardBroken" then
@@ -161,9 +171,10 @@ ReplicatedStorage:WaitForChild("Items"):WaitForChild("Remotes").Pickup.OnClientE
 end)
 
 combat.OnAttack = function(kind)
-	audio:PlaySwordSwing(kind)
-	if not armed then
-		hitFeedback:Swing(kind)
+	if armed then
+		audio:PlaySwordSwing(kind)
+	else
+		audio:PlayPunchSwing()
 	end
 end
 
@@ -178,9 +189,8 @@ combat.OnAttackActive = function(kind, state)
 			if kind == "Heavy" then
 				audio:PlaySwordRelease() -- whoosh da soltura, junto com o vfx
 			end
-		else
-			hitFeedback:Slash(origin, facing, kind)
 		end
+		-- sem espada: nenhum vfx no ar; a poeira só sai quando o soco acerta (evento Hit)
 	end
 end
 
@@ -351,6 +361,9 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 	wasRolling = state.Rolling
 	wasPickup = state.Animation == "Pickup"
 	wasLunging = state.Lunging
+
+	-- paredes/telhados entre a câmera e o personagem ficam semitransparentes
+	wallFade:Update(dt)
 
 	local zoomTarget = 1
 	if combatState.Phase ~= "Idle" then

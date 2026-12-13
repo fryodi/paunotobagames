@@ -59,12 +59,12 @@ local function buildBillboard(part, def)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 0 -- 0 = sem limite (a câmera do jogo fica a 150 studs)
 
-	-- esqueleto deitado no chão (a espada fica em cima dele)
+	-- esqueleto deitado no chão (a espada é a surpresa do menu de espólio)
 	local skeleton = Instance.new("ImageLabel")
 	skeleton.Name = "Skeleton"
 	skeleton.AnchorPoint = Vector2.new(0.5, 1)
 	skeleton.Position = UDim2.fromScale(0.5, 1)
-	skeleton.Size = UDim2.fromScale(1.1, 0.4)
+	skeleton.Size = UDim2.fromScale(1.15, 0.62)
 	skeleton.BackgroundTransparency = 1
 	skeleton.Image = Items.SkeletonAsset
 	skeleton.ScaleType = Enum.ScaleType.Fit
@@ -72,22 +72,10 @@ local function buildBillboard(part, def)
 	skeleton.ZIndex = 1
 	skeleton.Parent = gui
 
-	local sprite = Instance.new("ImageLabel")
-	sprite.Name = "Sprite"
-	sprite.AnchorPoint = Vector2.new(0.5, 1)
-	sprite.Position = UDim2.fromScale(0.5, 0.9)
-	sprite.Size = UDim2.fromScale(0.33, 0.4) -- 1 x 1,8 studs: menor, sem poluir a tela
-	sprite.BackgroundTransparency = 1
-	sprite.Image = def.Icon
-	sprite.ScaleType = Enum.ScaleType.Fit
-	sprite.ResampleMode = Enum.ResamplerMode.Pixelated
-	sprite.ZIndex = 2
-	sprite.Parent = gui
-
 	local prompt = Instance.new("Frame")
 	prompt.Name = "Prompt"
 	prompt.AnchorPoint = Vector2.new(0.5, 1)
-	prompt.Position = UDim2.fromScale(0.5, 0.44)
+	prompt.Position = UDim2.fromScale(0.5, 0.34)
 	prompt.Size = UDim2.fromScale(1, 0.27)
 	prompt.BackgroundColor3 = BORDER
 	prompt.BackgroundTransparency = 0.08

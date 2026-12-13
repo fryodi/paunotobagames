@@ -147,27 +147,37 @@ local BALL_BOTTOM = {
 
 ---------------------------------------------------------------- peças do corpo
 
-local function drawLegFront(c, x, top, bottom)
-	for y = top, bottom do
+-- Perna em 2 partes: coxa e canela+bota (kneeDX articula o joelho).
+local function drawLegFront(c, x, top, bottom, kneeDX)
+	kneeDX = kneeDX or 0
+	local mid = math.floor((top + bottom) / 2)
+	for y = top, mid - 1 do
+		for dx = 0, 2 do
+			c:Set(x + dx, y, dx == 2 and PAL.p or PAL.P)
+		end
+	end
+	for y = mid, bottom do
 		local isBoot = y >= bottom - 1
 		for dx = 0, 2 do
 			local color
 			if isBoot then
-				color = (dx == 0) and PAL.k or PAL.K
+				color = dx == 0 and PAL.k or PAL.K
 			else
-				color = (dx == 2) and PAL.p or PAL.P
+				color = dx == 2 and PAL.p or PAL.P
 			end
-			c:Set(x + dx, y, color)
+			c:Set(x + kneeDX + dx, y, color)
 		end
 	end
 end
 
-local function drawLegSide(c, hx, top, bottom, footOffset, far)
+local function drawLegSide(c, hx, top, bottom, footOffset, far, kneeDX)
+	kneeDX = kneeDX or 0
 	local rows = bottom - top + 1
+	local mid = top + math.floor(rows / 2)
 	for i = 0, rows - 1 do
 		local y = top + i
 		local frac = (rows > 1) and (i / (rows - 1)) or 0
-		local ox = math.round(footOffset * frac)
+		local ox = math.round(footOffset * frac) + (y >= mid and kneeDX or 0)
 		local isBoot = y >= bottom - 1
 		for dx = 0, 2 do
 			local color
@@ -201,9 +211,21 @@ local function drawTorso(c, x0, x1, top, bottom)
 	end
 end
 
-local function drawArmFront(c, x, top, rows, outerIsLeft)
-	for i = 0, rows - 1 do
-		local isHand = i >= rows - 2
+-- Braço em 2 partes (braço + antebraço/mão). elbowX/elbowY articulam o cotovelo.
+-- Devolve a posição da mão (onde a espada é segurada).
+local function drawArmFront(c, x, top, rows, outerIsLeft, elbowX, elbowY)
+	local upper = math.max(2, math.floor(rows / 2))
+	local lower = rows - upper
+	for i = 0, upper - 1 do
+		for dx = 0, 1 do
+			local outer = (outerIsLeft and dx == 0) or (not outerIsLeft and dx == 1)
+			c:Set(x + dx, top + i, outer and PAL.T or PAL.U)
+		end
+	end
+	local ex = x + (elbowX or 0)
+	local ey = top + upper + (elbowY or 0)
+	for i = 0, lower - 1 do
+		local isHand = i >= lower - 2
 		for dx = 0, 1 do
 			local outer = (outerIsLeft and dx == 0) or (not outerIsLeft and dx == 1)
 			local color
@@ -212,16 +234,25 @@ local function drawArmFront(c, x, top, rows, outerIsLeft)
 			else
 				color = outer and PAL.T or PAL.U
 			end
-			c:Set(x + dx, top + i, color)
+			c:Set(ex + dx, ey + i, color)
 		end
 	end
+	return ex, ey + lower - 1
 end
 
-local function drawArmSide(c, x, top, rows, handOffset, far)
-	for i = 0, rows - 1 do
-		local frac = (rows > 1) and (i / (rows - 1)) or 0
-		local ox = math.round(handOffset * frac)
-		local isHand = i >= rows - 2
+local function drawArmSide(c, x, top, rows, handOffset, far, elbowY)
+	local upper = math.max(2, math.floor(rows / 2))
+	local lower = rows - upper
+	for i = 0, upper - 1 do
+		for dx = 0, 1 do
+			c:Set(x + dx, top + i, far and PAL.t or ((dx == 0) and PAL.U or PAL.T))
+		end
+	end
+	local ex = x + math.round(handOffset * 0.6)
+	local ey = top + upper + (elbowY or 0)
+	for i = 0, lower - 1 do
+		local ox = math.round(handOffset * 0.6 + handOffset * 0.4 * (i / math.max(1, lower - 1)))
+		local isHand = i >= lower - 2
 		for dx = 0, 1 do
 			local color
 			if isHand then
@@ -231,9 +262,10 @@ local function drawArmSide(c, x, top, rows, handOffset, far)
 			else
 				color = (dx == 0) and PAL.U or PAL.T
 			end
-			c:Set(x + ox + dx, top + i, color)
+			c:Set(ex + ox + dx, ey + i, color)
 		end
 	end
+	return ex + math.round(handOffset), ey + lower - 1
 end
 
 -- Braço levantado (comemoração): sobe reto a partir do ombro, punho no alto.
@@ -291,6 +323,8 @@ local function poseFor(anim, index, frames)
 	local bobAmp = isRun and 3 or 1
 	return {
 		swing = math.round(s * swingAmp), -- passada (pernas/braços)
+		knee = math.round(s * (isRun and 2 or 1)), -- joelho dobra na passada
+		elbowY = math.round(s * (isRun and 2 or 1)), -- cotovelo acompanha o braço
 		bob = math.floor((1 - math.abs(s)) * bobAmp + 0.5), -- corpo sobe quando as pernas passam juntas
 		drop = 0,
 		lean = isRun and 2 or 0, -- inclinação à frente na corrida (vista lateral)
@@ -330,43 +364,49 @@ local PICKUP_POSES = {
 
 -- Ataque leve com a espada: corte rápido na diagonal.
 local ATTACK_SWORD_POSES = {
-	[0] = { crouch = 0, arm = 1, sword = true, swordX = 0.8, swordY = -0.6 },
-	[1] = { crouch = 1, arm = 2, sword = true, swordX = 0.95, swordY = -0.3 },
-	[2] = { crouch = 0, lean = 1, arm = -1, sword = true, swordX = 0.1, swordY = 1 },
-	[3] = { crouch = 2, lean = 2, arm = -2, sword = true, swordX = -0.8, swordY = 0.6 },
-	[4] = { crouch = 1, lean = 1, arm = -1, sword = true, swordX = -0.5, swordY = 0.85 },
-	[5] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
+	[0] = { crouch = 0, arm = 1, elbowY = -1, sword = true, swordX = 0.8, swordY = -0.6 },
+	[1] = { crouch = 1, arm = 2, elbowY = -2, knee = -1, sword = true, swordX = 0.95, swordY = -0.3 },
+	[2] = { crouch = 1, arm = 2, elbowY = -2, knee = -1, sword = true, swordX = 1, swordY = -0.1 },
+	[3] = { crouch = 0, lean = 1, arm = 0, elbowY = 2, elbowX = -1, knee = 1, sword = true, swordX = 0.3, swordY = 0.95 },
+	[4] = { crouch = 1, lean = 2, arm = -2, elbowY = 3, elbowX = -2, knee = 2, sword = true, swordX = -0.5, swordY = 0.85 },
+	[5] = { crouch = 2, lean = 2, arm = -3, elbowY = 2, elbowX = -2, knee = 1, sword = true, swordX = -0.9, swordY = 0.4 },
+	[6] = { crouch = 1, lean = 1, arm = -1, elbowY = 1, sword = true, swordX = -0.4, swordY = 0.9 },
+	[7] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
 }
 
 -- Ataque pesado: levanta a espada com o corpo e desce com força.
 local ATTACK_SWORD_HEAVY_POSES = {
-	[0] = { crouch = 1, arm = 1, sword = true, swordX = 0.5, swordY = -0.85 },
-	[1] = { crouch = 2, arm = 2, sword = true, swordX = 0.35, swordY = -0.93 },
-	[2] = { crouch = 2, lean = -1, arm = 3, sword = true, swordX = 0.15, swordY = -0.99 },
-	[3] = { crouch = 1, lean = -1, arm = 3, sword = true, swordX = 0, swordY = -1 },
-	[4] = { crouch = 0, arm = 2, sword = true, swordX = 0.1, swordY = -0.99 },
-	[5] = { crouch = 0, lean = 1, arm = 0, sword = true, swordX = 0.25, swordY = 0.97 },
-	[6] = { crouch = 2, lean = 2, arm = -2, sword = true, swordX = 0.4, swordY = 0.9 },
-	[7] = { crouch = 3, lean = 2, arm = -3, sword = true, swordX = -0.2, swordY = 0.98 },
-	[8] = { crouch = 3, lean = 2, arm = -3, sword = true, swordX = -0.7, swordY = 0.7 },
-	[9] = { crouch = 2, lean = 1, arm = -2, sword = true, swordX = -0.5, swordY = 0.85 },
-	[10] = { crouch = 2, arm = -2, sword = true, swordX = -0.2, swordY = 0.98 },
-	[11] = { crouch = 1, arm = -1, sword = true, swordX = 0, swordY = 1 },
-	[12] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
-	[13] = { crouch = 0, sword = true, swordX = 0, swordY = 1 },
+	[0] = { crouch = 1, arm = 1, elbowY = -1, sword = true, swordX = 0.5, swordY = -0.85 },
+	[1] = { crouch = 2, arm = 2, elbowY = -2, sword = true, swordX = 0.35, swordY = -0.93 },
+	[2] = { crouch = 2, lean = -1, arm = 3, elbowY = -3, sword = true, swordX = 0.15, swordY = -0.99 },
+	[3] = { crouch = 1, lean = -1, arm = 3, elbowY = -3, sword = true, swordX = 0, swordY = -1 },
+	[4] = { crouch = 1, lean = -1, arm = 3, elbowY = -3, sword = true, swordX = -0.1, swordY = -1 },
+	[5] = { crouch = 0, arm = 2, elbowY = -1, sword = true, swordX = 0.1, swordY = -0.99 },
+	[6] = { crouch = 0, lean = 1, arm = 1, elbowY = 1, sword = true, swordX = 0.25, swordY = 0.97 },
+	[7] = { crouch = 1, lean = 2, arm = 0, elbowY = 2, knee = 1, sword = true, swordX = 0.35, swordY = 0.94 },
+	[8] = { crouch = 2, lean = 2, arm = -2, elbowY = 3, elbowX = -1, knee = 2, sword = true, swordX = 0.3, swordY = 0.95 },
+	[9] = { crouch = 3, lean = 2, arm = -3, elbowY = 3, elbowX = -2, knee = 2, sword = true, swordX = -0.2, swordY = 0.98 },
+	[10] = { crouch = 3, lean = 2, arm = -3, elbowY = 2, elbowX = -2, knee = 1, sword = true, swordX = -0.7, swordY = 0.7 },
+	[11] = { crouch = 2, lean = 1, arm = -2, elbowY = 1, sword = true, swordX = -0.5, swordY = 0.85 },
+	[12] = { crouch = 2, arm = -2, elbowY = 1, sword = true, swordX = -0.2, swordY = 0.98 },
+	[13] = { crouch = 1, arm = -1, sword = true, swordX = 0, swordY = 1 },
+	[14] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
+	[15] = { crouch = 0, sword = true, swordX = 0, swordY = 1 },
 }
 
 -- Investida: recua, avança o corpo e empala com a espada à frente.
 local ATTACK_SWORD_DASH_POSES = {
-	[0] = { crouch = 2, arm = 1, sword = true, swordX = 0.3, swordY = 0.95 },
-	[1] = { crouch = 4, arm = 2, sword = true, swordX = 0.2, swordY = 0.98 },
+	[0] = { crouch = 2, arm = 1, elbowY = -1, sword = true, swordX = 0.3, swordY = 0.95 },
+	[1] = { crouch = 4, arm = 2, elbowY = -2, sword = true, swordX = 0.2, swordY = 0.98 },
+	[2] = { crouch = 3, arm = 2, elbowY = -1, sword = true, swordX = 0.1, swordY = 0.99 },
 	-- estocada: pernas esticadas, corpo jogado para frente e braço reto com a espada à frente
-	[2] = { crouch = 1, lean = 2, arm = -4, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 6 },
-	[3] = { crouch = 0, lean = 2, arm = -5, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 7 },
+	[3] = { crouch = 1, lean = 2, arm = -4, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 6 },
 	[4] = { crouch = 0, lean = 2, arm = -5, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 7 },
-	[5] = { crouch = 1, lean = 2, arm = -4, swing = 3, shiftX = 2, sword = true, thrust = true, swordLength = 6 },
-	[6] = { crouch = 2, arm = -2, sword = true, swordX = 0.2, swordY = 0.98 },
-	[7] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
+	[5] = { crouch = 0, lean = 2, arm = -5, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 7 },
+	[6] = { crouch = 0, lean = 2, arm = -5, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 7 },
+	[7] = { crouch = 1, lean = 2, arm = -4, swing = 3, shiftX = 2, sword = true, thrust = true, swordLength = 6 },
+	[8] = { crouch = 2, arm = -2, sword = true, swordX = 0.2, swordY = 0.98 },
+	[9] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
 }
 
 -- Brilho em estrela atrás do corpo (conquista).
@@ -416,6 +456,9 @@ local function renderFrame(dir, pose)
 	local armSwing = pose.arm or swing
 	local lift = pose.lift or 0
 	local sway = pose.sway or 0
+	local knee = pose.knee or 0
+	local elbowX = pose.elbowX or 0
+	local elbowY = pose.elbowY or 0
 	-- deslocamento lateral só na vista de lado (dá espaço para a estocada sair do corpo)
 	local shift = (pose.shiftX and dir == "Left") and pose.shiftX or 0
 
@@ -427,42 +470,42 @@ local function renderFrame(dir, pose)
 	local handX, handY
 
 	if dir == "Down" or dir == "Up" then
-		drawLegFront(body, 5 + shift, hipY - lift, FOOT - math.max(0, swing) - lift)
-		drawLegFront(body, 8 + shift, hipY - lift, FOOT - math.max(0, -swing) - lift)
+		drawLegFront(body, 5 + shift, hipY - lift, FOOT - math.max(0, swing) - lift, math.round(knee * 0.6))
+		drawLegFront(body, 8 + shift, hipY - lift, FOOT - math.max(0, -swing) - lift, -math.round(knee * 0.6))
 		drawTorso(body, 4 + sway + shift, 11 + sway + shift, torsoTop, torsoBottom)
 		local armShift = math.clamp(armSwing, -1, 1)
 		local rightShift = pose.armSame and armShift or -armShift
+		local rightElbowY = elbowY
 		if pose.swordSteady then
 			rightShift = math.round(rightShift * 0.25) -- braço da espada quase firme ao andar
+			rightElbowY = math.round(rightElbowY * 0.25)
 		elseif pose.thrust then
 			rightShift = -math.round(armSwing) -- braço esticado de verdade na estocada
 		end
-		drawArmFront(body, 2 + sway + shift, torsoTop + 1 + armShift, armRows, true)
+		drawArmFront(body, 2 + sway + shift, torsoTop + 1 + armShift, armRows, true, math.round(elbowX * 0.4), math.round(elbowY * 0.4))
 		if not pose.raiseArm then
-			drawArmFront(body, 12 + sway + shift, torsoTop + 1 + rightShift, armRows, false)
+			handX, handY = drawArmFront(body, 12 + sway + shift, torsoTop + 1 + rightShift, armRows, false, elbowX, rightElbowY)
 		end
 		body:Stamp(dir == "Down" and HEAD_FRONT or HEAD_BACK, 3 + sway + shift, headTop, PAL)
 		if pose.raiseArm then
 			drawArmUp(body, 12 + sway + shift, torsoTop + 1)
+			handX, handY = 12 + sway + shift, torsoTop - 8
 		end
-		handX = 12 + sway + shift
-		handY = torsoTop + 5 + rightShift
 	else -- "Left" (Right é gerado espelhando)
 		local farArm = pose.armSame and armSwing or -armSwing
 		local nearArm = pose.swordSteady and math.round(armSwing * 0.25) or armSwing
-		drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, farArm, true)
-		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, swing, true)
-		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, -swing, false)
+		drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, farArm, true, elbowY)
+		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, swing, true, math.round(knee * 0.6))
+		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, -swing, false, -math.round(knee * 0.6))
 		drawTorso(body, 5 - lean + sway + shift, 10 - lean + sway + shift, torsoTop, torsoBottom)
 		if not pose.raiseArm then
-			drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, nearArm, false)
+			handX, handY = drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, nearArm, false, elbowY)
 		end
 		body:Stamp(HEAD_SIDE, 3 - lean + sway + shift, headTop, PAL)
 		if pose.raiseArm then
 			drawArmUp(body, 9 - lean + sway + shift, torsoTop + 1)
+			handX, handY = 9 - lean + sway + shift, torsoTop - 8
 		end
-		handX = 7 - lean + sway + shift + nearArm
-		handY = torsoTop + 5
 	end
 
 	if pose.sword then

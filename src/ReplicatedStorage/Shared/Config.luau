@@ -58,9 +58,9 @@ Config.Character = {
 		IdleSword = { Frames = 2, Fps = 1.5 },
 		WalkSword = { Frames = 60, Fps = 60 },
 		RunSword = { Frames = 30, Fps = 60 },
-		AttackSword = { Frames = 6, Durations = { 0.04, 0.05, 0.06, 0.07, 0.07, 0.07 } },
-		AttackSwordHeavy = { Frames = 14, Durations = { 0.07, 0.07, 0.08, 0.08, 0.05, 0.05, 0.06, 0.06, 0.06, 0.07, 0.07, 0.07, 0.06, 0.03 } },
-		AttackSwordDash = { Frames = 8, Durations = { 0.05, 0.05, 0.06, 0.08, 0.10, 0.10, 0.08, 0.06 } },
+		AttackSword = { Frames = 8, Durations = { 0.03, 0.04, 0.04, 0.04, 0.05, 0.05, 0.05, 0.06 } },
+		AttackSwordHeavy = { Frames = 16, Durations = { 0.05, 0.05, 0.05, 0.05, 0.06, 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.05, 0.06, 0.06, 0.06, 0.07 } },
+		AttackSwordDash = { Frames = 10, Durations = { 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06, 0.05, 0.08 } },
 	},
 }
 
@@ -174,6 +174,13 @@ Config.Audio = {
 	IdleFatigue = {
 		MaxSpeedMul = 2.3,        -- animação de idle acelera até 2,3x com stamina zerada
 	},
+	Punch = {
+		-- sons do soco sem espada
+		SwingAsset = "rbxassetid://132176641904643",
+		SwingVolume = 0.35,
+		HitAsset = "rbxassetid://132504023010884",
+		HitVolume = 0.45,
+	},
 	Sword = {
 		-- sons dos ataques com a espada
 		SwingLightAsset = "rbxassetid://125132253621935",
@@ -211,7 +218,7 @@ Config.Items = {
 	PickupRadius = 8,             -- studs (distância horizontal) para o prompt e para pegar
 	PickupHeight = 5,             -- diferença vertical máxima entre item e HumanoidRootPart
 	SearchHoldTime = 3,          -- segundos segurando E para vasculhar
-	SkeletonAsset = "rbxassetid://76069295951983", -- esqueleto pixel art deitado no chão
+	SkeletonAsset = "rbxassetid://134365376671147", -- esqueleto pixel art deitado no chão
 	SpawnPosition = Vector3.new(3, 0, 6), -- ponto fixo da espada inicial (X, chão, Z)
 	PickupCooldown = 0.35,        -- trava no cliente/servidor entre tentativas
 	DropFolder = "DroppedItems",  -- pasta no Workspace com os itens no chão
