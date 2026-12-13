@@ -86,3 +86,10 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
   1713x816 (escala 1.133). Falta a HUD de cantos (stamina/inventario/combate), que usa
   offsets ancorados e precisa de compensacao antes de escalar.
 - Ajuda de controles: `HelpOverlay` (teclado/controle/toque) aberto com H, Y ou "?".
+- Tela inicial de personalizacao (2 slots, sem genero) criada em `Client/CharacterCustomizer`
+  com layout de HUD medieval, previa ao vivo e acoes Aleatorio/Cancelar/Confirmar.
+  `CharacterSprites.Build(paleta)` aceita a paleta escolhida. Validado em Play: GUI criada,
+  17 botoes, previa renderizando, sem erros.
+- Sincronizacao: o texto de `CharacterCustomizer` no Studio difere do repo em detalhes
+  cosmeticos (comentarios/estrutura), porque o MCP nao permite copiar arquivos exatos.
+  Funcionalmente identicos; reconciliar quando houver um canal de arquivo (Rojo).

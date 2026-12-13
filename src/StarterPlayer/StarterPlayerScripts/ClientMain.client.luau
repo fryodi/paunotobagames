@@ -42,6 +42,7 @@ local EnvironmentVisuals = require(Client:WaitForChild("EnvironmentVisuals"))
 local InventoryHud = require(Client:WaitForChild("InventoryHud"))
 local LootMenu = require(Client:WaitForChild("LootMenu"))
 local WorldItems = require(Client:WaitForChild("WorldItems"))
+local CharacterCustomizer = require(Client:WaitForChild("CharacterCustomizer"))
 
 -- Interface padrao do Roblox atrapalha a identidade visual (lista de jogadores, vida, mochila)
 for _, coreGui in ipairs({ Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu }) do
@@ -82,6 +83,10 @@ end
 local inputContext = ReplicatedStorage:WaitForChild("Input"):WaitForChild("GameplayContext")
 inputContext.Enabled = true
 
+-- Tela inicial: monta o personagem (2 slots, sem genero) antes de entrar no mundo.
+local customizer = CharacterCustomizer.new(Client, inputContext)
+local appearance = customizer:Run()
+
 local slot1Action = inputContext:WaitForChild("Slot1")
 local armed = false              -- espada na mão (botão 1)
 local slot1WasDown = false
@@ -103,7 +108,7 @@ audio:Start()
 local spriteRenderer, animator, grassImage
 local built = pcall(function()
 	grassImage = WorldVisuals.Apply(Config)
-	local sheet = CharacterSprites.Build()
+	local sheet = CharacterSprites.Build(appearance)
 	spriteRenderer = SpriteRenderer.new(sheet, Config.Character, Config.StudsPerPixel)
 	animator = SpriteAnimator.new(Config.Character.Clips)
 end)

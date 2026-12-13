@@ -517,7 +517,15 @@ local CharacterSprites = {}
 CharacterSprites.Animations = ANIMATIONS
 CharacterSprites.Directions = DIRECTIONS
 
-function CharacterSprites.Build()
+function CharacterSprites.Build(paletteOverrides)
+	-- personalizacao: sobrescreve cores da paleta durante a geracao e restaura no final
+	local previous = {}
+	if paletteOverrides then
+		for key, value in pairs(paletteOverrides) do
+			previous[key] = PAL[key]
+			PAL[key] = value
+		end
+	end
 	local clips = Config.Character.Clips
 
 	local animIndex, dirIndex, armedIndex = {}, {}, {}
@@ -578,6 +586,12 @@ function CharacterSprites.Build()
 				end
 				armedSheet:Blit(renderFrame(drawDir, pose), f * FRAME_W, row * FRAME_H, mirrored)
 			end
+		end
+	end
+
+	if paletteOverrides then
+		for key in pairs(paletteOverrides) do
+			PAL[key] = previous[key]
 		end
 	end
 
