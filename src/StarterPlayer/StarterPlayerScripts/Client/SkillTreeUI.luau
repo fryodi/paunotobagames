@@ -249,7 +249,8 @@ function SkillTreeUI:_activate(id)
 end
 
 function SkillTreeUI:_selectNeighbor(dx, dy)
-	local current = self.SelectedButton and self.SelectedButton.Name or self.Order[1]
+	local selected = GuiService.SelectedObject
+	local current = selected and self.Buttons[selected.Name] == selected and selected.Name or self.Order[1]
 	local currentNode = SkillTreeConfig.GetNode(current)
 	local bestId, bestScore = nil, math.huge
 	for _, id in ipairs(self.Order) do
@@ -297,26 +298,7 @@ function SkillTreeUI:Toggle()
 	self:SetOpen(not self.Open)
 end
 
--- Chame todo frame. So trata o teclado; no gamepad a selecao nativa do Roblox cuida do D-pad/A.
-function SkillTreeUI:Update(dt)
-	if not self.Open then
-		return
-	end
-	local nav = UserInputService:GetKeysPressed()
-	for _, input in ipairs(nav) do
-		local key = input.KeyCode
-		if key == Enum.KeyCode.W or key == Enum.KeyCode.Up then
-			self:_selectNeighbor(0, -1)
-		elseif key == Enum.KeyCode.S or key == Enum.KeyCode.Down then
-			self:_selectNeighbor(0, 1)
-		elseif key == Enum.KeyCode.A or key == Enum.KeyCode.Left then
-			self:_selectNeighbor(-1, 0)
-		elseif key == Enum.KeyCode.D or key == Enum.KeyCode.Right then
-			self:_selectNeighbor(1, 0)
-		end
-	end
-end
-
+-- O botão selecionado recebe a confirmação do gamepad pelo evento Activated.
 function SkillTreeUI:BindInputs()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local key = input.KeyCode
@@ -331,9 +313,20 @@ function SkillTreeUI:BindInputs()
 		end
 		if key == Enum.KeyCode.Escape or key == Enum.KeyCode.ButtonB then
 			self:SetOpen(false)
-		elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonA then
-			if self.SelectedButton then
-				self:_activate(self.SelectedButton.Name)
+		elseif not processed then
+			if key == Enum.KeyCode.W or key == Enum.KeyCode.Up then
+				self:_selectNeighbor(0, -1)
+			elseif key == Enum.KeyCode.S or key == Enum.KeyCode.Down then
+				self:_selectNeighbor(0, 1)
+			elseif key == Enum.KeyCode.A or key == Enum.KeyCode.Left then
+				self:_selectNeighbor(-1, 0)
+			elseif key == Enum.KeyCode.D or key == Enum.KeyCode.Right then
+				self:_selectNeighbor(1, 0)
+			elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.E then
+				local selected = GuiService.SelectedObject
+				if selected and self.Buttons[selected.Name] == selected then
+					self:_activate(selected.Name)
+				end
 			end
 		end
 	end)
