@@ -53,6 +53,13 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Roteamento aplicado em Edit e validado em Play com assets de referência já acessíveis: exploração → boss com chuva → exploração, desligamento dos canais após o fade e acionamento dos pools de golpe e impacto. Os passos por material da edição paralela no Studio foram preservados.
 - As permissões `asset:read` e `asset:write` responderam no Open Cloud. O upload ainda recusou a pasta `assets/audio` após a liberação informada, então os arquivos originais ainda não têm IDs Roblox. Próximo passo: aprovar a pasta pelo seletor do Studio ou importar os Ogg pelo Asset Manager, preencher `Config.Audio.Original` e repetir o teste com os assets originais. O lugar não foi publicado.
 
+### HUD e interfaces com a arte fornecida
+
+- A segunda imagem enviada é a fonte de arte. Os PNGs em `assets/ui/` preservam os pixels e a transparência da referência. O HUD principal, boss, inventário, atalhos, avisos, ícones de habilidades e título de morte usam os recortes da imagem. Vida, stamina, parry, itens e fase recebem os dados reais do jogo.
+- A bolsa abre pelo botão ou `I` e mostra os quatro slots reais, nome e estado do item. A árvore de habilidades e o espólio têm botões para fechar. Os textos de exemplo e os itens fictícios da referência não foram ligados a dados do jogo.
+- A versão com os recortes foi testada apenas em desktop no Studio, conforme solicitado. O teste verificou os recortes carregados, vida, stamina, fase do boss, item na bolsa, abertura/fechamento de habilidades e remoção da tela de morte no respawn.
+- Os recortes de minimapa, moedas, diálogo, pausa e menu inicial estão na pasta de arte. Essas telas ainda dependem de integração com os sistemas do jogo.
+
 ## Concluido
 
 - #19 — O cálculo de vida preserva a recompensa da run ao desbloquear Vigor. Play confirmou 145 de vida máxima com 100 de base, +25 da run simulada e +20 de Vigor. A cura manteve o dano já sofrido.

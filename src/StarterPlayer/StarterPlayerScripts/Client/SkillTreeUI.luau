@@ -12,6 +12,13 @@ local SoundService = game:GetService("SoundService")
 
 local SkillTreeConfig = require(ReplicatedStorage.Shared.SkillTreeConfig)
 
+local Theme = require(script.Parent.HudTheme)
+local SKILL_ART = {
+	Furia = "Sword", Lamina = "Sword", Mestre = "Sword",
+	Vigor = "Shield", Guardiao = "Shield", Vitalidade = "Shield",
+	Folego = "Flask", Reflexo = "Flask", Vampiro = "Flame",
+}
+
 local SkillTreeUI = {}
 SkillTreeUI.__index = SkillTreeUI
 
@@ -83,24 +90,31 @@ function SkillTreeUI.new(inputContext)
 	panel.BorderSizePixel = 4
 	panel.BorderColor3 = Color3.fromRGB(90, 74, 56)
 	panel.Parent = gui
+	panel.BackgroundColor3 = Theme.Panel
+	panel.BorderSizePixel = 0
+	Theme.trim(panel, true)
+	local close = Theme.button(panel, "CloseSkills", "×", UDim2.fromOffset(30, 26), UDim2.new(1, -39, 0, 12))
+	close.Activated:Connect(function()
+		self:SetOpen(false)
+	end)
 
 	local title = Instance.new("TextLabel")
 	title.Position = UDim2.fromOffset(20, 12)
 	title.Size = UDim2.new(1, -40, 0, 30)
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.Arcade
+	title.Font = Theme.Font
 	title.TextSize = 26
-	title.TextColor3 = Color3.fromRGB(230, 200, 120)
+	title.TextColor3 = Theme.Gold
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Text = "ARVORE DE HABILIDADES"
+	title.Text = "Árvore de habilidades"
 	title.Parent = panel
 
 	local points = Instance.new("TextLabel")
 	points.AnchorPoint = Vector2.new(1, 0)
-	points.Position = UDim2.new(1, -20, 0, 16)
+	points.Position = UDim2.new(1, -48, 0, 16)
 	points.Size = UDim2.fromOffset(200, 22)
 	points.BackgroundTransparency = 1
-	points.Font = Enum.Font.Arcade
+	points.Font = Theme.Font
 	points.TextSize = 18
 	points.TextColor3 = Color3.fromRGB(200, 230, 190)
 	points.TextXAlignment = Enum.TextXAlignment.Right
@@ -160,10 +174,12 @@ function SkillTreeUI.new(inputContext)
 		button.ZIndex = 2
 		button.Selectable = true
 		button.Parent = board
+		local icon = Theme.art(button, SKILL_ART[node.Id], UDim2.fromOffset(30, 32), UDim2.fromOffset(5, 28))
+		icon.ZIndex = button.ZIndex + 1
 
 		local description = Instance.new("TextLabel")
-		description.Position = UDim2.fromOffset(4, 28)
-		description.Size = UDim2.new(1, -8, 1, -32)
+		description.Position = UDim2.fromOffset(38, 28)
+		description.Size = UDim2.new(1, -40, 1, -43)
 		description.BackgroundTransparency = 1
 		description.Font = Enum.Font.Arcade
 		description.TextSize = 11
@@ -308,7 +324,10 @@ function SkillTreeUI:SetOpen(open)
 end
 
 function SkillTreeUI:Toggle()
-	self:SetOpen(not self.Open)
+	local loot = self.Gui.Parent:FindFirstChild("LootMenu")
+	if self.Open or not loot or not loot.Enabled then
+		self:SetOpen(not self.Open)
+	end
 end
 
 -- O botão selecionado recebe a confirmação do gamepad pelo evento Activated.

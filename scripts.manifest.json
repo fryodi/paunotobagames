@@ -92,7 +92,7 @@
   "StarterPlayer.StarterPlayerScripts.Client.CombatHud": {
     "class": "ModuleScript",
     "path": "src/StarterPlayer/StarterPlayerScripts/Client/CombatHud.luau",
-    "chars": 10410
+    "chars": 11693
   },
   "StarterPlayer.StarterPlayerScripts.Client.EnemyRenderer": {
     "class": "ModuleScript",
@@ -109,15 +109,270 @@
     "path": "src/StarterPlayer/StarterPlayerScripts/Client/HitFeedback.luau",
     "chars": 18817
   },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Boss": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Boss.luau",
+    "chars": 103
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Boss_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Boss_1.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Boss_2": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Boss_2.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Boss_3": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Boss_3.luau",
+    "chars": 34646
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Death": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Death.luau",
+    "chars": 103
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Death_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Death_1.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Death_2": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Death_2.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Death_3": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Death_3.luau",
+    "chars": 13654
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Flame": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Flame.luau",
+    "chars": 102
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Flame_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Flame_1.luau",
+    "chars": 39994
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Flask": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Flask.luau",
+    "chars": 103
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Flask_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Flask_1.luau",
+    "chars": 43114
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory.luau",
+    "chars": 104
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_1.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_10": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_10.luau",
+    "chars": 44562
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_2": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_2.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_3": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_3.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_4": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_4.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_5": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_5.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_6": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_6.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_7": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_7.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_8": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_8.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Inventory_9": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Inventory_9.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Notice": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Notice.luau",
+    "chars": 102
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Notice_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Notice_1.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Notice_2": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Notice_2.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Notice_3": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Notice_3.luau",
+    "chars": 10842
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Quick1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Quick1.luau",
+    "chars": 101
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Quick1_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Quick1_1.luau",
+    "chars": 12538
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Quick2": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Quick2.luau",
+    "chars": 101
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Quick2_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Quick2_1.luau",
+    "chars": 14014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Quick3": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Quick3.luau",
+    "chars": 101
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Quick3_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Quick3_1.luau",
+    "chars": 13986
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Quick4": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Quick4.luau",
+    "chars": 101
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Quick4_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Quick4_1.luau",
+    "chars": 13226
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Shield": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Shield.luau",
+    "chars": 102
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Shield_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Shield_1.luau",
+    "chars": 37602
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Sword": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Sword.luau",
+    "chars": 103
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.SwordItem": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/SwordItem.luau",
+    "chars": 101
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.SwordItem_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/SwordItem_1.luau",
+    "chars": 10122
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Sword_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Sword_1.luau",
+    "chars": 45342
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals.luau",
+    "chars": 103
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals_1": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals_1.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals_2": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals_2.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals_3": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals_3.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals_4": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals_4.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals_5": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals_5.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals_6": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals_6.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals_7": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals_7.luau",
+    "chars": 48014
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudRaster.Vitals_8": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudRaster/Vitals_8.luau",
+    "chars": 11654
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HudTheme": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HudTheme.luau",
+    "chars": 4574
+  },
   "StarterPlayer.StarterPlayerScripts.Client.InventoryHud": {
     "class": "ModuleScript",
     "path": "src/StarterPlayer/StarterPlayerScripts/Client/InventoryHud.luau",
-    "chars": 9168
+    "chars": 12671
   },
   "StarterPlayer.StarterPlayerScripts.Client.LootMenu": {
     "class": "ModuleScript",
     "path": "src/StarterPlayer/StarterPlayerScripts/Client/LootMenu.luau",
-    "chars": 7350
+    "chars": 8514
   },
   "StarterPlayer.StarterPlayerScripts.Client.PlayerController": {
     "class": "ModuleScript",
@@ -132,7 +387,7 @@
   "StarterPlayer.StarterPlayerScripts.Client.SkillTreeUI": {
     "class": "ModuleScript",
     "path": "src/StarterPlayer/StarterPlayerScripts/Client/SkillTreeUI.luau",
-    "chars": 10638
+    "chars": 11826
   },
   "StarterPlayer.StarterPlayerScripts.Client.SpriteAnimator": {
     "class": "ModuleScript",
@@ -152,7 +407,7 @@
   "StarterPlayer.StarterPlayerScripts.Client.StaminaHud": {
     "class": "ModuleScript",
     "path": "src/StarterPlayer/StarterPlayerScripts/Client/StaminaHud.luau",
-    "chars": 3848
+    "chars": 1273
   },
   "StarterPlayer.StarterPlayerScripts.Client.WorldItems": {
     "class": "ModuleScript",
@@ -167,6 +422,6 @@
   "StarterPlayer.StarterPlayerScripts.ClientMain": {
     "class": "LocalScript",
     "path": "src/StarterPlayer/StarterPlayerScripts/ClientMain.client.luau",
-    "chars": 13908
+    "chars": 14178
   }
 }

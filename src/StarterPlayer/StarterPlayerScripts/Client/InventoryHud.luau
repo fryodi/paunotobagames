@@ -1,6 +1,6 @@
 --[[
 	InventoryHud — inventário RPG em pixel art, no canto inferior esquerdo,
-	logo acima da barra de stamina. Quatro slots em cruz:
+	com quatro slots em cruz:
 
 	    [1]
 	  [2] [3]
@@ -13,6 +13,9 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Theme = require(script.Parent.HudTheme)
 
 local InventoryHud = {}
 InventoryHud.__index = InventoryHud
@@ -25,8 +28,6 @@ local SLOT_LAYOUT = {
 	[4] = { Col = 0, Row = 1 }, -- esquerda
 }
 
-local CENTER_COLOR = Color3.fromRGB(30, 21, 28)
-local CENTER_EDGE = Color3.fromRGB(58, 42, 54)
 
 function InventoryHud.new(config, player)
 	local self = setmetatable({
@@ -44,12 +45,11 @@ function InventoryHud.new(config, player)
 end
 
 function InventoryHud:_build()
-	local staminaUI = self.UI.Stamina
 	local inventoryUI = self.UI.Inventory
 	local slotSize = inventoryUI.SlotSize or 48
 	local gap = inventoryUI.SlotGap or 4
-	local left = inventoryUI.Left or staminaUI.Left or 20
-	local bottomOffset = (staminaUI.Bottom or 20) + (staminaUI.Height or 32) + (inventoryUI.GapAboveStamina or 14)
+	local left = inventoryUI.Left or 20
+	local bottomOffset = 54
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "InventoryHud"
@@ -70,7 +70,7 @@ function InventoryHud:_build()
 	center.Name = "CenterPlate"
 	center.Position = UDim2.fromOffset(slotSize + gap, slotSize + gap)
 	center.Size = UDim2.fromOffset(slotSize, slotSize)
-	center.BackgroundColor3 = CENTER_COLOR
+	center.BackgroundColor3 = Theme.Ink
 	center.BorderSizePixel = 0
 	center.Parent = container
 
@@ -78,9 +78,10 @@ function InventoryHud:_build()
 	centerEdge.Name = "Edge"
 	centerEdge.Position = UDim2.fromOffset(3, 3)
 	centerEdge.Size = UDim2.new(1, -6, 1, -6)
-	centerEdge.BackgroundColor3 = CENTER_EDGE
+	centerEdge.BackgroundColor3 = Theme.Panel
 	centerEdge.BorderSizePixel = 0
 	centerEdge.Parent = center
+	Theme.trim(center, false)
 
 	for index = 1, self.SlotCount do
 		local layout = SLOT_LAYOUT[index]
@@ -92,6 +93,116 @@ function InventoryHud:_build()
 
 	gui.Parent = self.Player:WaitForChild("PlayerGui")
 	self.Gui = gui
+	Theme.fit(gui, container, 270, 305)
+	self:_buildBag()
+end
+
+function InventoryHud:_buildBag()
+	local toggle = Theme.button(self.Gui, "OpenBag", "Bolsa  [I]", UDim2.fromOffset(100, 29), UDim2.new(0, 20, 1, -42))
+	Theme.trim(toggle, false)
+	local panel = Theme.block(self.Gui, UDim2.fromOffset(288, 251), UDim2.new(0, 20, 1, -254), Theme.Panel)
+	panel.Name = "Bag"
+	panel.AnchorPoint = Vector2.new(0, 1)
+	panel.Visible = false
+	panel.BackgroundTransparency = 1
+	Theme.art(panel, "Inventory")
+	local surface = Theme.block(panel, UDim2.fromScale(0.84, 0.81), UDim2.fromScale(0.09, 0.095), Theme.Panel)
+	Theme.fit(self.Gui, panel, 288, 510)
+	local title = Theme.label(surface, "Inventário", UDim2.fromOffset(194, 29), UDim2.fromOffset(10, 8), 22)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = Theme.Gold
+	local close = Theme.button(surface, "CloseBag", "×", UDim2.fromOffset(28, 26), UDim2.fromOffset(203, 10))
+	local details = Theme.label(surface, "", UDim2.fromOffset(218, 54), UDim2.fromOffset(10, 113), 20)
+	details.Name = "ItemDetails"
+	details.TextWrapped = true
+	details.TextXAlignment = Enum.TextXAlignment.Left
+	self.Bag = panel
+	self.BagDetails = details
+	self.BagButtons = {}
+	self.SelectedSlot = 1
+
+	for index = 1, self.SlotCount do
+		local slot = Theme.button(surface, "BagSlot" .. index, "", UDim2.fromOffset(53, 62), UDim2.fromOffset(8 + (index - 1) * 58, 43))
+		Theme.art(slot, "Quick" .. index)
+		Theme.trim(slot, false)
+		local art = Instance.new("ImageLabel")
+		art.BackgroundTransparency = 1
+		art.Size = UDim2.fromOffset(38, 34)
+		art.Position = UDim2.fromOffset(10, 4)
+		art.ResampleMode = Enum.ResamplerMode.Pixelated
+		art.ScaleType = Enum.ScaleType.Fit
+		art.Parent = slot
+		self.BagButtons[index] = { Button = slot, Icon = art }
+		slot.Activated:Connect(function()
+			self.SelectedSlot = index
+			self:_refreshBag()
+		end)
+	end
+
+	local function toggleBag()
+		local playerGui = self.Gui.Parent
+		local loot = playerGui:FindFirstChild("LootMenu")
+		local skills = playerGui:FindFirstChild("SkillTree")
+		if (loot and loot.Enabled) or (skills and skills.Enabled) then
+			return
+		end
+		panel.Visible = not panel.Visible
+		if panel.Visible then
+			self:_refreshBag()
+		end
+	end
+	toggle.Activated:Connect(toggleBag)
+	close.Activated:Connect(function()
+		panel.Visible = false
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == Enum.KeyCode.I then
+			toggleBag()
+		end
+	end)
+
+	local function layout()
+		local viewport = self.Gui.AbsoluteSize
+		if viewport.Y > 0 and viewport.Y < 450 then
+			panel.AnchorPoint = Vector2.new(0.5, 0.5)
+			panel.Position = UDim2.fromScale(0.5, 0.58)
+		else
+			panel.AnchorPoint = Vector2.new(0, 1)
+			panel.Position = UDim2.new(0, 20, 1, -254)
+		end
+	end
+	self.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
+end
+
+function InventoryHud:BindSkills(toggle)
+	local shortcut = Theme.button(self.Gui, "SkillsShortcut", "Habilidades", UDim2.fromOffset(104, 29), UDim2.new(0, 130, 1, -42))
+	Theme.trim(shortcut, false)
+	shortcut.Activated:Connect(function()
+		self.Bag.Visible = false
+		toggle()
+	end)
+end
+
+function InventoryHud:_refreshBag()
+	if not self.Bag.Visible then
+		return
+	end
+	for index, entry in ipairs(self.BagButtons) do
+		local slot = self.Slots[index]
+		local def = slot.Key and self.Items.Defs[slot.Key]
+		if slot.Key == "StarterSword" then
+			Theme.useArt(entry.Icon, "SwordItem")
+		else
+			entry.Icon.Image = def and def.Icon or ""
+		end
+		entry.Button.BackgroundColor3 = index == self.SelectedSlot and Theme.Stone or Theme.Ink
+		entry.Button.TextColor3 = slot.Equipped.Enabled and Theme.Gold or Theme.Muted
+	end
+	local slot = self.Slots[self.SelectedSlot]
+	local def = slot.Key and self.Items.Defs[slot.Key]
+	local status = slot.Equipped.Enabled and "Equipada" or "Guardada"
+	self.BagDetails.Text = def and (def.Name .. "\n" .. status) or "Espaço vazio"
 end
 
 function InventoryHud:_buildSlot(parent, index, layout, slotSize, gap, inventoryUI)
@@ -108,7 +219,7 @@ function InventoryHud:_buildSlot(parent, index, layout, slotSize, gap, inventory
 	plate.Name = "Plate"
 	plate.Size = UDim2.fromScale(1, 1)
 	plate.BackgroundTransparency = 1
-	plate.Image = inventoryUI.SlotAsset
+	Theme.useArt(plate, "Quick" .. index)
 	plate.ScaleType = Enum.ScaleType.Stretch
 	plate.ResampleMode = Enum.ResamplerMode.Pixelated
 	plate.Parent = slot
@@ -124,20 +235,6 @@ function InventoryHud:_buildSlot(parent, index, layout, slotSize, gap, inventory
 	icon.ResampleMode = Enum.ResamplerMode.Pixelated
 	icon.Parent = slot
 
-	-- número do slot (1 em cima, 2 à direita, 3 embaixo, 4 à esquerda)
-	local number = Instance.new("TextLabel")
-	number.Name = "Number"
-	number.Position = UDim2.fromOffset(5, 2)
-	number.Size = UDim2.fromOffset(14, 14)
-	number.BackgroundTransparency = 1
-	number.Font = Enum.Font.Arcade
-	number.Text = tostring(index)
-	number.TextSize = 13
-	number.TextColor3 = Color3.fromRGB(238, 226, 196)
-	number.TextStrokeColor3 = Color3.fromRGB(26, 20, 28)
-	number.ZIndex = 3
-	number.Parent = slot
-
 	-- aro dourado quando o item do slot está equipado
 	local equipped = Instance.new("UIStroke")
 	equipped.Name = "Equipped"
@@ -147,7 +244,7 @@ function InventoryHud:_buildSlot(parent, index, layout, slotSize, gap, inventory
 	equipped.Enabled = false
 	equipped.Parent = plate
 
-	return { Frame = slot, Plate = plate, Icon = icon, Number = number, Equipped = equipped, Key = nil }
+	return { Frame = slot, Plate = plate, Icon = icon, Equipped = equipped, Key = nil }
 end
 
 function InventoryHud:SetItem(index, key)
@@ -156,6 +253,7 @@ function InventoryHud:SetItem(index, key)
 		return
 	end
 	slot.Key = key
+	self:_refreshBag()
 
 	local def = key and self.Items.Defs[key]
 	if not def then
@@ -164,7 +262,11 @@ function InventoryHud:SetItem(index, key)
 		return
 	end
 
-	slot.Icon.Image = def.Icon
+	if key == "StarterSword" then
+		Theme.useArt(slot.Icon, "SwordItem")
+	else
+		slot.Icon.Image = def.Icon
+	end
 	slot.Icon.ImageTransparency = 0
 	slot.Icon.Size = UDim2.fromScale(0.5, 0.56)
 	TweenService:Create(slot.Icon, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
@@ -192,6 +294,7 @@ function InventoryHud:SetEquipped(index, equipped)
 		return
 	end
 	slot.Equipped.Enabled = equipped
+	self:_refreshBag()
 	if equipped then
 		slot.Plate.ImageColor3 = Color3.fromRGB(255, 240, 190)
 		TweenService:Create(slot.Plate, TweenInfo.new(0.4), { ImageColor3 = Color3.new(1, 1, 1) }):Play()
@@ -222,7 +325,11 @@ function InventoryHud:PlayFly(key, fromScreen, onArrive)
 	icon.Name = "FlyingItem"
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.BackgroundTransparency = 1
-	icon.Image = def.Icon
+	if key == "StarterSword" then
+		Theme.useArt(icon, "SwordItem")
+	else
+		icon.Image = def.Icon
+	end
 	icon.ScaleType = Enum.ScaleType.Fit
 	icon.ResampleMode = Enum.ResamplerMode.Pixelated
 	icon.Size = UDim2.fromOffset(58, 87)

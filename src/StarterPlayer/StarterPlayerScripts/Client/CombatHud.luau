@@ -12,168 +12,153 @@ local Workspace = game:GetService("Workspace")
 local CombatHud = {}
 CombatHud.__index = CombatHud
 
-local FONT = Enum.Font.Arcade
-local BORDER = Color3.fromRGB(26, 18, 26)
-local PANEL = Color3.fromRGB(32, 24, 34)
-local HP = Color3.fromRGB(200, 50, 55)
-local HP_BACK = Color3.fromRGB(70, 24, 30)
-local GOLD = Color3.fromRGB(230, 200, 120)
+local Theme = require(script.Parent.HudTheme)
+local FONT = Theme.Font
+local GOLD = Theme.Gold
+local parry = require(ReplicatedStorage.Shared.CombatConfig).Player.Parry
+local HUD_WIDTH, HUD_HEIGHT = 410, 157
+
+local function artworkRegion(parent, atlasWidth, atlasHeight, x, y, width, height)
+	local region = Theme.block(parent, UDim2.fromScale(width / atlasWidth, height / atlasHeight),
+		UDim2.fromScale(x / atlasWidth, y / atlasHeight), Theme.Ink)
+	region.BackgroundTransparency = 1
+	return region
+end
+
+local function notification(gui, name, position, anchor)
+	local panel = Instance.new("CanvasGroup")
+	panel.Name = name
+	panel.Size = UDim2.new(0.66, 0, 0, 34)
+	panel.Position = position
+	panel.AnchorPoint = anchor
+	panel.BackgroundColor3 = Theme.Panel
+	panel.BorderSizePixel = 0
+	panel.GroupTransparency = 1
+	panel.Visible = false
+	panel.Parent = gui
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(380, 34)
+	limit.Parent = panel
+	panel.BackgroundTransparency = 1
+	Theme.art(panel, "Notice")
+	local copy = Theme.block(panel, UDim2.new(1, -87, 0.46, 0), UDim2.new(0, 69, 0.34, 0), Theme.Panel)
+	local label = Theme.label(copy, "", UDim2.fromScale(1, 1), UDim2.new(), 19)
+	label.TextScaled = true
+	local textLimit = Instance.new("UITextSizeConstraint")
+	textLimit.MaxTextSize = 20
+	textLimit.Parent = label
+	return panel, label
+end
 
 function CombatHud.new()
-	local self = setmetatable({ BossPart = nil, BossLabel = nil, BossFill = nil, BossPhase = nil, Overlay = nil }, CombatHud)
-
+	local self = setmetatable({}, CombatHud)
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "CombatHud"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 4
+	gui.Parent = playerGui
 
-	-- vida do jogador (canto superior esquerdo)
-	local hpFrame = Instance.new("Frame")
-	hpFrame.Position = UDim2.fromOffset(20, 20)
-	hpFrame.Size = UDim2.fromOffset(300, 26)
-	hpFrame.BackgroundColor3 = BORDER
-	hpFrame.BorderSizePixel = 0
-	hpFrame.Parent = gui
+	local hud = Theme.block(gui, UDim2.fromOffset(HUD_WIDTH, HUD_HEIGHT), UDim2.fromOffset(10, 8), Theme.Ink)
+	hud.Name = "Vitals"
+	hud.BackgroundTransparency = 1
+	Theme.art(hud, "Vitals")
+	local scale = Theme.fit(gui, hud, HUD_WIDTH, HUD_HEIGHT)
+	local healthRegion = artworkRegion(hud, 597, 228, 232, 44, 326, 20)
+	local hpFill = Theme.cover(healthRegion)
+	local hpText = Theme.label(hud, "", UDim2.fromScale(.49, .105), UDim2.fromScale(.43, .18), 17)
+	hpText.Name = "HealthText"
+	hpText.TextStrokeTransparency = 0.2
+	hpText.TextStrokeColor3 = Theme.Ink
+	local parryRegion = artworkRegion(hud, 597, 228, 232, 89, 289, 20)
+	local parryFill = Theme.cover(parryRegion)
+	local parryText = Theme.label(hud, "Parry", UDim2.fromScale(.45, .105), UDim2.fromScale(.43, .38), 16)
+	parryText.TextStrokeTransparency = 0.2
+	parryText.TextStrokeColor3 = Theme.Ink
+	local staminaMount = artworkRegion(hud, 597, 228, 232, 134, 220, 21)
+	staminaMount.Name = "StaminaMount"
 
-	local hpBack = Instance.new("Frame")
-	hpBack.Position = UDim2.fromOffset(3, 3)
-	hpBack.Size = UDim2.new(1, -6, 1, -6)
-	hpBack.BackgroundColor3 = HP_BACK
-	hpBack.BorderSizePixel = 0
-	hpBack.Parent = hpFrame
+	local boss = Theme.block(gui, UDim2.new(0.68, 0, 0, 115), UDim2.new(0.5, 0, 1, -12), Theme.Ink)
+	boss.Name = "BossPlaque"
+	boss.AnchorPoint = Vector2.new(0.5, 1)
+	boss.BackgroundTransparency = 1
+	boss.Visible = false
+	local bossLimit = Instance.new("UISizeConstraint")
+	bossLimit.MaxSize = Vector2.new(465, 115)
+	bossLimit.Parent = boss
+	Theme.art(boss, "Boss")
+	local bossTrack = artworkRegion(boss, 465, 115, 110, 45, 319, 21)
+	local bossFill = Theme.cover(bossTrack)
+	local bossPhase = Theme.block(bossTrack, UDim2.new(0, 1, 1, 0), UDim2.fromScale(0.5, 0), GOLD)
+	local bossName = Theme.label(boss, "", UDim2.new(1, -80, 0, 20), UDim2.new(0, 64, 1, -16), 20)
+	bossName.TextTruncate = Enum.TextTruncate.AtEnd
+	bossName.TextStrokeTransparency = 0.15
+	bossName.TextStrokeColor3 = Theme.Ink
 
-	local hpFill = Instance.new("Frame")
-	hpFill.Size = UDim2.fromScale(1, 1)
-	hpFill.BackgroundColor3 = HP
-	hpFill.BorderSizePixel = 0
-	hpFill.Parent = hpBack
+	local bannerPanel, banner = notification(gui, "CombatNotice", UDim2.new(0.5, 0, 0, 114), Vector2.new(0.5, 0))
+	local hintPanel, hint = notification(gui, "RewardNotice", UDim2.new(0.5, 0, 1, -87), Vector2.new(0.5, 1))
 
-	local hpText = Instance.new("TextLabel")
-	hpText.BackgroundTransparency = 1
-	hpText.Size = UDim2.fromScale(1, 1)
-	hpText.Font = FONT
-	hpText.TextSize = 15
-	hpText.TextColor3 = Color3.new(1, 1, 1)
-	hpText.TextStrokeTransparency = 0.3
-	hpText.Text = "100 / 100"
-	hpText.Parent = hpBack
-
-	-- barra do boss (rodape central)
-	local bossFrame = Instance.new("Frame")
-	bossFrame.AnchorPoint = Vector2.new(0.5, 1)
-	bossFrame.Position = UDim2.new(0.5, 0, 1, -40)
-	bossFrame.Size = UDim2.fromScale(0.55, 0)
-	bossFrame.Size = UDim2.new(0.55, 0, 0, 20)
-	bossFrame.BackgroundColor3 = BORDER
-	bossFrame.BorderSizePixel = 0
-	bossFrame.Visible = false
-	bossFrame.Parent = gui
-
-	local bossBack = Instance.new("Frame")
-	bossBack.Position = UDim2.fromOffset(3, 3)
-	bossBack.Size = UDim2.new(1, -6, 1, -6)
-	bossBack.BackgroundColor3 = Color3.fromRGB(50, 40, 30)
-	bossBack.BorderSizePixel = 0
-	bossBack.Parent = bossFrame
-
-	local bossFill = Instance.new("Frame")
-	bossFill.Size = UDim2.fromScale(1, 1)
-	bossFill.BackgroundColor3 = Color3.fromRGB(190, 150, 70)
-	bossFill.BorderSizePixel = 0
-	bossFill.Parent = bossBack
-
-	local bossPhase = Instance.new("Frame")
-	bossPhase.AnchorPoint = Vector2.new(0.5, 0)
-	bossPhase.Position = UDim2.fromScale(0.5, 0)
-	bossPhase.Size = UDim2.new(0, 2, 1, 0)
-	bossPhase.BackgroundColor3 = Color3.new(1, 1, 1)
-	bossPhase.BackgroundTransparency = 0.3
-	bossPhase.BorderSizePixel = 0
-	bossPhase.Parent = bossBack
-
-	local bossName = Instance.new("TextLabel")
-	bossName.AnchorPoint = Vector2.new(0.5, 1)
-	bossName.Position = UDim2.new(0.5, 0, 0, -2)
-	bossName.Size = UDim2.new(1, 0, 0, 22)
-	bossName.BackgroundTransparency = 1
-	bossName.Font = FONT
-	bossName.TextSize = 17
-	bossName.TextColor3 = GOLD
-	bossName.TextStrokeTransparency = 0.2
-	bossName.Text = ""
-	bossName.Parent = bossFrame
-
-	-- banner de sala
-	local banner = Instance.new("TextLabel")
-	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.new(0.5, 0, 0.14, 0)
-	banner.Size = UDim2.new(0.7, 0, 0, 44)
-	banner.BackgroundTransparency = 1
-	banner.Font = FONT
-	banner.TextSize = 30
-	banner.TextColor3 = GOLD
-	banner.TextStrokeTransparency = 0.2
-	banner.TextTransparency = 1
-	banner.Text = ""
-	banner.Parent = gui
-
-	-- aviso de recompensa
-	local hint = Instance.new("TextLabel")
-	hint.AnchorPoint = Vector2.new(0.5, 1)
-	hint.Position = UDim2.new(0.5, 0, 1, -90)
-	hint.Size = UDim2.new(0.7, 0, 0, 26)
-	hint.BackgroundTransparency = 1
-	hint.Font = FONT
-	hint.TextSize = 18
-	hint.TextColor3 = Color3.new(1, 1, 1)
-	hint.TextStrokeTransparency = 0.3
-	hint.TextTransparency = 1
-	hint.Text = ""
-	hint.Parent = gui
-
-	-- indicador de parry
-	local parryFrame = Instance.new("Frame")
-	parryFrame.AnchorPoint = Vector2.new(0, 1)
-	parryFrame.Position = UDim2.new(0, 20, 1, -56)
-	parryFrame.Size = UDim2.fromOffset(120, 10)
-	parryFrame.BackgroundColor3 = BORDER
-	parryFrame.BorderSizePixel = 0
-	parryFrame.Parent = gui
-
-	local parryFill = Instance.new("Frame")
-	parryFill.Size = UDim2.fromScale(1, 1)
-	parryFill.BackgroundColor3 = Color3.fromRGB(240, 220, 140)
-	parryFill.BorderSizePixel = 0
-	parryFill.Parent = parryFrame
-
-	-- overlay de morte/vitoria
-	local overlay = Instance.new("TextLabel")
+	local overlay = Instance.new("CanvasGroup")
+	overlay.Name = "RunResult"
 	overlay.Size = UDim2.fromScale(1, 1)
-	overlay.BackgroundTransparency = 1
-	overlay.Font = FONT
-	overlay.TextSize = 64
-	overlay.TextColor3 = Color3.fromRGB(190, 30, 40)
-	overlay.TextStrokeTransparency = 0.2
-	overlay.TextTransparency = 1
-	overlay.Text = ""
+	overlay.BackgroundColor3 = Theme.Ink
+	overlay.BackgroundTransparency = 0.30
+	overlay.GroupTransparency = 1
+	overlay.Visible = false
 	overlay.ZIndex = 10
 	overlay.Parent = gui
-
-	gui.Parent = playerGui
+	local resultPlate = Theme.block(overlay, UDim2.fromOffset(266, 188), UDim2.fromScale(0.5, 0.48), Theme.Panel)
+	resultPlate.AnchorPoint = Vector2.new(0.5, 0.5)
+	resultPlate.BackgroundTransparency = 1
+	Theme.fit(gui, resultPlate, 266, 188)
+	local resultArt = Theme.art(resultPlate, "Death", UDim2.fromOffset(266, 163))
+	local resultTitle = Theme.label(resultPlate, "", UDim2.new(1, -30, 0, 37), UDim2.fromOffset(15, 142), 24)
 
 	self.Gui = gui
 	self.HpFill = hpFill
 	self.HpText = hpText
-	self.BossFrame = bossFrame
+	self.StaminaMount = staminaMount
+	self.BossFrame = boss
 	self.BossFill = bossFill
 	self.BossName = bossName
 	self.BossPhaseMark = bossPhase
 	self.Banner = banner
+	self.BannerPanel = bannerPanel
 	self.Hint = hint
+	self.HintPanel = hintPanel
 	self.ParryFill = parryFill
 	self.Overlay = overlay
+	self.OverlayTitle = resultTitle
+	self.OverlayArt = resultArt
+	self.Tweens = {}
+
+	local function layout()
+		local viewport = gui.AbsoluteSize
+		if viewport.X <= 20 or viewport.Y <= 20 then
+			return
+		end
+		local narrow = viewport.X < 620
+		local short = viewport.Y < 450
+		scale.Scale = math.min(short and 0.9 or 1, (viewport.X - 20) / HUD_WIDTH)
+		local bossAtTop = narrow
+		if short and not narrow then
+			-- Deixa a bolsa à esquerda e os controles de combate à direita.
+			boss.AnchorPoint = Vector2.new(0, 1)
+			boss.Size = UDim2.fromOffset(viewport.X - 440, 83)
+			boss.Position = UDim2.new(0, 242, 1, -20)
+		else
+			boss.AnchorPoint = Vector2.new(0.5, bossAtTop and 0 or 1)
+			boss.Size = UDim2.new(0.68, 0, 0, 115)
+			boss.Position = bossAtTop and UDim2.new(0.5, 0, 0, 166) or UDim2.new(0.5, 0, 1, -20)
+		end
+		bannerPanel.Position = UDim2.new(0.5, 0, 0, bossAtTop and 226 or 174)
+		hintPanel.Position = UDim2.new(0.5, 0, 1, -87)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	if gui.AbsoluteSize.X > 20 then
+		layout()
+	end
 
 	self:_createTouchControls(gui, playerGui)
 	return self
@@ -227,44 +212,60 @@ function CombatHud:_createTouchControls(gui, playerGui)
 	end
 end
 
-function CombatHud:ShowBanner(text, duration)
-	local banner = self.Banner
-	banner.Text = text
-	banner.TextTransparency = 1
-	TweenService:Create(banner, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
-	task.delay(duration or 2.5, function()
-		if banner.Text == text then
-			TweenService:Create(banner, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+function CombatHud:_fade(panel, target, duration)
+	local current = self.Tweens[panel]
+	if current then
+		current:Cancel()
+	end
+	if target == 0 then
+		panel.Visible = true
+	end
+	local tween = TweenService:Create(panel, TweenInfo.new(duration), { GroupTransparency = target })
+	self.Tweens[panel] = tween
+	tween.Completed:Once(function(state)
+		if self.Tweens[panel] == tween and state == Enum.PlaybackState.Completed and target == 1 then
+			panel.Visible = false
 		end
 	end)
+	tween:Play()
+	return tween
+end
+
+function CombatHud:_notice(panel, label, text, duration)
+	label.Text = text
+	local show = self:_fade(panel, 0, 0.18)
+	task.delay(duration or 2.5, function()
+		if self.Tweens[panel] == show then
+			self:_fade(panel, 1, 0.38)
+		end
+	end)
+end
+
+function CombatHud:ShowBanner(text, duration)
+	self:_notice(self.BannerPanel, self.Banner, text, duration)
 end
 
 function CombatHud:ShowHint(text, duration)
-	local hint = self.Hint
-	hint.Text = text
-	TweenService:Create(hint, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
-	task.delay(duration or 2.5, function()
-		if hint.Text == text then
-			TweenService:Create(hint, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
-		end
-	end)
+	self:_notice(self.HintPanel, self.Hint, text, duration)
 end
 
 function CombatHud:ShowOverlay(text, color, duration)
-	local overlay = self.Overlay
-	overlay.Text = text
-	overlay.TextColor3 = color or Color3.fromRGB(190, 30, 40)
-	overlay.TextTransparency = 1
-	TweenService:Create(overlay, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
+	self.OverlayTitle.Text = text == "VOCÊ MORREU" and "" or text
+	self.OverlayArt.Visible = text == "VOCÊ MORREU"
+	self.OverlayKind = text
+	self.OverlayTitle.TextColor3 = color or Color3.fromRGB(203, 89, 70)
+	local show = self:_fade(self.Overlay, 0, 0.32)
 	if duration then
 		task.delay(duration, function()
-			TweenService:Create(overlay, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+			if self.Tweens[self.Overlay] == show then
+				self:HideOverlay()
+			end
 		end)
 	end
 end
 
 function CombatHud:HideOverlay()
-	TweenService:Create(self.Overlay, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+	self:_fade(self.Overlay, 1, 0.3)
 end
 
 function CombatHud:HandleRunState(kind, data)
@@ -284,9 +285,9 @@ function CombatHud:HandleRunState(kind, data)
 	elseif kind == "BossDefeated" then
 		self.BossFrame.Visible = false
 	elseif kind == "RunWon" then
-		self:ShowOverlay("VITORIA", GOLD)
+		self:ShowOverlay("VITÓRIA", GOLD)
 	elseif kind == "RunLost" then
-		self:ShowOverlay("VOCE MORREU", Color3.fromRGB(190, 30, 40))
+		self:ShowOverlay("VOCÊ MORREU", Color3.fromRGB(190, 30, 40))
 	end
 end
 
@@ -294,14 +295,24 @@ function CombatHud:Update(dt, stamina, combatState)
 	local character = Players.LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
+		if self.Humanoid ~= humanoid then
+			self.Humanoid = humanoid
+			if self.OverlayKind == "VOCÊ MORREU" then
+				self:HideOverlay()
+			end
+		end
+		if humanoid.Health <= 0 and self.DeadHumanoid ~= humanoid then
+			self.DeadHumanoid = humanoid
+			self:ShowOverlay("VOCÊ MORREU")
+		end
 		local ratio = humanoid.Health / math.max(humanoid.MaxHealth, 1)
-		self.HpFill.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
-		self.HpText.Text = string.format("%d / %d", math.floor(humanoid.Health + 0.5), math.floor(humanoid.MaxHealth + 0.5))
+		Theme.setCover(self.HpFill, ratio)
+		self.HpText.Text = string.format("Vida   %d / %d", math.floor(humanoid.Health + 0.5), math.floor(humanoid.MaxHealth + 0.5))
 	end
 
 	if combatState then
-		local p = 1 - math.clamp(combatState.ParryCooldown / 0.6, 0, 1)
-		self.ParryFill.Size = UDim2.fromScale(p, 1)
+		local p = 1 - math.clamp(combatState.ParryCooldown / (parry.Window + parry.Cooldown), 0, 1)
+		Theme.setCover(self.ParryFill, p)
 	end
 
 	-- barra do boss: procura o inimigo com IsBoss
@@ -321,7 +332,7 @@ function CombatHud:Update(dt, stamina, combatState)
 		local maxHp = boss:GetAttribute("MaxHP") or 1
 		local phase = boss:GetAttribute("Phase") or 1
 		self.BossFrame.Visible = true
-		self.BossFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
+		Theme.setCover(self.BossFill, hp / maxHp)
 		self.BossName.Text = (boss:GetAttribute("DisplayName") or "BOSS") .. (phase == 2 and "  -  FASE 2" or "")
 		self.BossPhaseMark.Visible = phase == 1
 	else

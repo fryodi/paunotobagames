@@ -93,7 +93,6 @@ local wasLunging = false
 
 local cameraController = CameraController.new(Config.Camera, Config.StudsPerPixel)
 local stamina = StaminaController.new(Config, player)
-local staminaHud = StaminaHud.new(Config.Roll.StaminaCost, Config.UI.Stamina)
 local inventoryHud = InventoryHud.new(Config, player)
 local lootMenu = LootMenu.new(Config, player)
 local worldItems = WorldItems.new(Config, inputContext)
@@ -116,11 +115,15 @@ end
 -- Combate ------------------------------------------------------------------
 local combat = CombatController.new(CombatConfig, inputContext, stamina)
 local combatHud = CombatHud.new()
+local staminaHud = StaminaHud.new(Config.Roll.StaminaCost, combatHud.StaminaMount)
 local hitFeedback = HitFeedback.new()
 local enemyRenderer = EnemyRenderer.new()
 enemyRenderer:Start()
 local skillTree = SkillTreeUI.new(inputContext)
 skillTree:BindInputs()
+inventoryHud:BindSkills(function()
+	skillTree:Toggle()
+end)
 local environment = EnvironmentVisuals.new()
 
 local remotes = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Remotes")

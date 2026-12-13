@@ -12,6 +12,8 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local Theme = require(script.Parent.HudTheme)
+
 local LootMenu = {}
 LootMenu.__index = LootMenu
 
@@ -57,18 +59,29 @@ function LootMenu:_build()
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(gridSize + padding * 2, gridSize + padding * 2 + 26)
+	panel.Size = UDim2.fromOffset(gridSize + padding * 2 + 20, gridSize + padding * 2 + 84)
 	panel.BackgroundColor3 = Color3.fromRGB(30, 21, 28)
 	panel.BorderSizePixel = 0
 	panel.Parent = gui
+	panel.BackgroundColor3 = Theme.Panel
+	panel.BorderSizePixel = 0
+	panel.BackgroundTransparency = 1
+	Theme.art(panel, "Inventory")
 
 	local inner = Instance.new("Frame")
 	inner.Name = "Inner"
-	inner.Position = UDim2.fromOffset(3, 3)
-	inner.Size = UDim2.new(1, -6, 1, -6)
-	inner.BackgroundColor3 = Color3.fromRGB(52, 36, 48)
+	inner.Position = UDim2.fromOffset(19, 22)
+	inner.Size = UDim2.new(1, -34, 1, -42)
+	inner.BackgroundColor3 = Theme.Ink
 	inner.BorderSizePixel = 0
 	inner.Parent = panel
+	local title = Theme.label(inner, "Espólio", UDim2.new(1, -50, 0, 24), UDim2.fromOffset(12, 5), 20)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = Theme.Gold
+	local close = Theme.button(inner, "CloseLoot", "×", UDim2.fromOffset(29, 25), UDim2.new(1, -35, 0, 5))
+	close.Activated:Connect(function()
+		self:_cancel()
+	end)
 
 	local hint = Instance.new("TextLabel")
 	hint.Name = "Hint"
@@ -76,7 +89,7 @@ function LootMenu:_build()
 	hint.Position = UDim2.new(0.5, 0, 1, -7)
 	hint.Size = UDim2.new(1, -16, 0, 16)
 	hint.BackgroundTransparency = 1
-	hint.Font = Enum.Font.Arcade
+	hint.Font = Theme.Font
 	hint.Text = "scroll: navegar  -  clique: pegar"
 	hint.TextColor3 = Color3.fromRGB(238, 226, 196)
 	hint.TextScaled = true
@@ -84,7 +97,7 @@ function LootMenu:_build()
 
 	local grid = Instance.new("Frame")
 	grid.Name = "Grid"
-	grid.Position = UDim2.fromOffset(padding, padding)
+	grid.Position = UDim2.fromOffset(padding - 3, padding + 24)
 	grid.Size = UDim2.fromOffset(gridSize, gridSize)
 	grid.BackgroundTransparency = 1
 	grid.Parent = inner
@@ -104,7 +117,7 @@ function LootMenu:_build()
 		plate.Name = "Plate"
 		plate.Size = UDim2.fromScale(1, 1)
 		plate.BackgroundTransparency = 1
-		plate.Image = self.Config.UI.Inventory.SlotAsset
+		Theme.useArt(plate, "Quick" .. ((index - 1) % 4 + 1))
 		plate.ScaleType = Enum.ScaleType.Stretch
 		plate.ResampleMode = Enum.ResamplerMode.Pixelated
 		plate.Parent = slot
@@ -178,7 +191,7 @@ function LootMenu:_build()
 			self:_select(self.Selection - 1)
 		elseif key == Enum.KeyCode.S or key == Enum.KeyCode.D then
 			self:_select(self.Selection + 1)
-		elseif key == Enum.KeyCode.Escape then
+		elseif key == Enum.KeyCode.Escape or key == Enum.KeyCode.ButtonB then
 			self:_cancel()
 		end
 	end)
@@ -250,7 +263,11 @@ function LootMenu:Open(contents, onChoose)
 		local slot = self.Slots[index]
 		local key = self.Contents[index]
 		local def = key and self.Items.Defs[key]
-		slot.Icon.Image = def and def.Icon or ""
+		if key == "StarterSword" then
+			Theme.useArt(slot.Icon, "SwordItem")
+		else
+			slot.Icon.Image = def and def.Icon or ""
+		end
 		slot.Icon.ImageTransparency = def and 0 or 1
 	end
 
