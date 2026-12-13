@@ -153,9 +153,8 @@ ReplicatedStorage:WaitForChild("Items"):WaitForChild("Remotes").Pickup.OnClientE
 end)
 
 combat.OnAttack = function(kind)
-	if armed then
-		audio:PlaySwordSwing(kind)
-	else
+	audio:PlaySwordSwing(kind)
+	if not armed then
 		hitFeedback:Swing(kind)
 	end
 end
@@ -300,10 +299,10 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 
 	local combatState = combat:Update(dt, state)
 	environment:Update(dt, state)
-	combatHud:Update(dt, stamina, combatState)
+	local bossActive = combatHud:Update(dt, stamina, combatState)
 	staminaHud:Update(stamina, dt)
 	worldItems:Update(dt)
-	audio:Update(dt, state, stamina, environment.Daylight, environment.Weather)
+	audio:Update(dt, state, stamina, environment.Daylight, environment.Weather, bossActive)
 
 	if not state then
 		if spriteRenderer then

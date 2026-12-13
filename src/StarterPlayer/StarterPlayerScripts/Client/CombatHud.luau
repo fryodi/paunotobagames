@@ -327,6 +327,7 @@ function CombatHud:Update(dt, stamina, combatState)
 	else
 		self.BossFrame.Visible = false
 	end
+	return boss ~= nil
 end
 
 return CombatHud

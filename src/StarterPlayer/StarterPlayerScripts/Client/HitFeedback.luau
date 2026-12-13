@@ -7,7 +7,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -18,8 +17,6 @@ local HitFeedback = {}
 HitFeedback.__index = HitFeedback
 
 -- sons reais do projeto (Config.Audio): nada de asset emprestado
-local GameConfig = require(ReplicatedStorage.Shared.Config)
-
 local arcCache = {}
 
 -- Arco do golpe desenhado com o MESMO angulo do hitbox do servidor.
@@ -111,20 +108,6 @@ function HitFeedback:_flash(frame, color, strength)
 	}):Play()
 end
 
-function HitFeedback:_sound(asset, pitch, volume)
-	local sound = Instance.new("Sound")
-	sound.SoundId = asset
-	sound.PlaybackSpeed = pitch
-	sound.Volume = volume
-	sound.Parent = SoundService
-	sound:Play()
-	task.delay(3, function()
-		if sound.Parent then
-			sound:Destroy()
-		end
-	end)
-end
-
 function HitFeedback:DamageNumber(position, amount, color)
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
@@ -193,10 +176,8 @@ function HitFeedback:HitSpark(position, color, count)
 	end
 end
 
--- Som + kick de camera no comeco do golpe.
+-- Kick de câmera no começo do golpe.
 function HitFeedback:Swing(kind)
-	local sword = GameConfig.Audio.Sword
-	self:_sound(kind == "Heavy" and sword.SwingHeavyAsset or sword.SwingLightAsset, kind == "Heavy" and 0.75 or 1.15, kind == "Heavy" and 0.5 or 0.35)
 	self:Shake(kind == "Heavy" and 0.18 or 0.08)
 end
 

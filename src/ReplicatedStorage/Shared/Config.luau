@@ -95,6 +95,15 @@ Config.Roll = {
 }
 
 Config.Audio = {
+	Original = {
+		-- IDs do áudio original importado para esta experiência.
+	},
+	Music = {
+		ExplorationVolume = 0.19,
+		BossVolume = 0.27,
+		RainVolume = 0.22,
+		FadeSpeed = 2.3,
+	},
 	Combat = {
 		Hit = { Asset = "rbxassetid://101309544882556", Volume = 0.38 },
 		Damaged = { Asset = "rbxassetid://129956418693357", Volume = 0.42, Pitch = 0.65 },
@@ -117,12 +126,29 @@ Config.Audio = {
 		BirdMaxDelay = 20,
 	},
 	Footstep = {
-		-- quatro variações de passo na grama
-		Assets = {
-			"rbxassetid://129956418693357",
-			"rbxassetid://78534941650081",
-			"rbxassetid://110522236020035",
-			"rbxassetid://135037154891351",
+		-- sons por material do chão (a grama/terra usa os passos de grama)
+		Sets = {
+			Grass = {
+				Assets = {
+					"rbxassetid://129956418693357",
+					"rbxassetid://78534941650081",
+					"rbxassetid://110522236020035",
+					"rbxassetid://135037154891351",
+				},
+				Volume = 0.40,
+			},
+			Wood = {
+				Assets = { "rbxassetid://139932856876296", "rbxassetid://135979575304551" },
+				Volume = 0.34,
+			},
+			Stone = {
+				Assets = { "rbxassetid://140594308250996", "rbxassetid://82615619091463" },
+				Volume = 0.32,
+			},
+			Concrete = {
+				Assets = { "rbxassetid://87061775498714", "rbxassetid://112240321395589" },
+				Volume = 0.32,
+			},
 		},
 		Volume = 0.40,
 		StepDistance = 3.4,       -- studs andados entre um passo e outro

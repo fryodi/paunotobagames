@@ -9,8 +9,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 | # | Item | Area | Status | Dono |
 |---|------|------|--------|------|
-| 1 | Produzir SFX originais e música dedicada para exploração, combate e boss | Audiovisual | aberto | - |
-| 2 | Integrar um fundo contínuo de chuva com asset dedicado | Audiovisual | aberto | - |
+| 1 | Importar e validar SFX originais de combate e trilhas de exploração e boss | Audiovisual | bloqueado (upload no Studio) | Codex |
+| 2 | Importar e validar o loop original de chuva | Audiovisual | bloqueado (upload no Studio) | Codex |
 | 3 | Neve acumulando no chao | Mundo/clima | aberto | - |
 | 4 | Progressao permanente (DataStore) de skill points e metaprogredito | Servidor | aberto | - |
 | 5 | Balanceamento do boss e curva de dificuldade | Gameplay | aberto | - |
@@ -46,6 +46,12 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Áudio de combate usa uma biblioteca reutilizável do jogo, acionada pelos eventos de impacto, guarda, parry, esquiva, fase do boss e onda. A ambiência baixa na chuva e à noite, com pássaros em tempo limpo diurno. Gotas e respingos usam a amostra de água fornecida pelo Roblox. O carregamento dos sons de água, fase e onda foi confirmado em Play.
 - Guarda, parry, transição e onda têm anéis com cores distintas. Validado em Play que os anéis de guarda, fase e onda aparecem e são removidos. Em `Chase` e `Dead`, o aviso do inimigo fica oculto. Em `Windup` e `PhaseTransition`, só o anel aparece.
 - O passe seguinte cobre os assets dedicados de áudio, a variedade de efeitos por criatura e área e a validação visual em celular.
+
+### Áudio original — importação pendente
+
+- Nove arquivos Ogg Vorbis originais em `assets/audio/`: seis SFX de combate, chuva contínua e duas trilhas. Todos decodificaram sem erros. O README da pasta mapeia arquivos e chaves de configuração.
+- Roteamento aplicado em Edit e validado em Play com assets de referência já acessíveis: exploração → boss com chuva → exploração, desligamento dos canais após o fade e acionamento dos pools de golpe e impacto. Os passos por material da edição paralela no Studio foram preservados.
+- As permissões `asset:read` e `asset:write` responderam no Open Cloud. O upload ainda recusou a pasta `assets/audio` após a liberação informada, então os arquivos originais ainda não têm IDs Roblox. Próximo passo: aprovar a pasta pelo seletor do Studio ou importar os Ogg pelo Asset Manager, preencher `Config.Audio.Original` e repetir o teste com os assets originais. O lugar não foi publicado.
 
 ## Concluido
 

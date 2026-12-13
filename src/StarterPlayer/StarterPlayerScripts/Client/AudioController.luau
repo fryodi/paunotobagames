@@ -15,6 +15,29 @@ local Workspace = game:GetService("Workspace")
 local AudioController = {}
 AudioController.__index = AudioController
 
+-- Material do chão -> conjunto de passos.
+local MATERIAL_SURFACES = {
+	[Enum.Material.Wood] = "Wood",
+	[Enum.Material.WoodPlanks] = "Wood",
+	[Enum.Material.Concrete] = "Concrete",
+	[Enum.Material.Cobblestone] = "Stone",
+	[Enum.Material.Brick] = "Stone",
+	[Enum.Material.Slate] = "Stone",
+	[Enum.Material.Granite] = "Stone",
+	[Enum.Material.Marble] = "Stone",
+	[Enum.Material.Basalt] = "Stone",
+	[Enum.Material.Pavement] = "Stone",
+	[Enum.Material.Rock] = "Stone",
+	[Enum.Material.Metal] = "Stone",
+	[Enum.Material.Ground] = "Grass",
+	[Enum.Material.Grass] = "Grass",
+	[Enum.Material.Mud] = "Grass",
+	[Enum.Material.Sand] = "Grass",
+	[Enum.Material.Snow] = "Grass",
+	[Enum.Material.Fabric] = "Wood",
+	[Enum.Material.Carpet] = "Wood",
+}
+
 local function createPlayer(parent, output, name, asset, volume, looping)
 	local player = Instance.new("AudioPlayer")
 	player.Name = name
@@ -42,6 +65,22 @@ local function createPool(parent, output, name, asset, volume, count)
 	return pool
 end
 
+local function fadeLoop(player, target, blend)
+	if not player then
+		return
+	end
+	if target > 0 and player.IsReady and not player.IsPlaying then
+		player:Play()
+	end
+	player.Volume += (target - player.Volume) * blend
+	if target == 0 and player.Volume < 0.005 then
+		player.Volume = 0
+		if player.IsPlaying then
+			player:Stop()
+		end
+	end
+end
+
 function AudioController.new(config, player)
 	return setmetatable({
 		Config = config.Audio,
@@ -52,13 +91,11 @@ function AudioController.new(config, player)
 		Output = nil,
 		Ambient = nil,
 		AmbientLevel = 0,
-		RainTimer = 0,
 		Chirps = {},
 		ChirpTimer = 0,
-		Steps = {},
-		StepIndex = 0,
+		StepSets = {},
 		StepTimer = 0,
-		OnGrass = false,
+		Surface = nil,
 		GrassCheckTimer = 0,
 		Jump = nil,
 		Dash = nil,
@@ -88,20 +125,29 @@ function AudioController:Start()
 	self.Output = output
 
 	self.Ambient = createPlayer(folder, output, "Ambient", cfg.Ambient.BedAsset, 0, true)
-	self.RainDrop = Instance.new("Sound")
-	self.RainDrop.Name = "RainDrop"
-	self.RainDrop.SoundId = cfg.WaterAsset
-	self.RainDrop.Volume = 0.10
-	self.RainDrop.Parent = folder
+	local original = cfg.Original
+	if original.Exploration then
+		self.ExplorationMusic = createPlayer(folder, output, "MusicExploration", original.Exploration, 0, true)
+	end
+	if original.Boss then
+		self.BossMusic = createPlayer(folder, output, "MusicBoss", original.Boss, 0, true)
+	end
+	if original.Rain then
+		self.RainAmbience = createPlayer(folder, output, "RainAmbience", original.Rain, 0, true)
+	end
 	self.CombatCues = {}
 	for kind, cue in pairs(cfg.Combat) do
-		self.CombatCues[kind] = createPool(folder, output, "Combat" .. kind, cue.Asset, cue.Volume, 2)
+		self.CombatCues[kind] = createPool(folder, output, "Combat" .. kind, original[kind] or cue.Asset, cue.Volume, 2)
 	end
 	for i = 1, 2 do
 		self.Chirps[i] = createPlayer(folder, output, "BirdChirp" .. i, cfg.Ambient.BirdAsset, 0, false)
 	end
-	for i, asset in ipairs(cfg.Footstep.Assets) do
-		self.Steps[i] = createPlayer(folder, output, "GrassStep" .. i, asset, cfg.Footstep.Volume, false)
+	for name, set in pairs(cfg.Footstep.Sets) do
+		local players = {}
+		for i, asset in ipairs(set.Assets) do
+			players[i] = createPlayer(folder, output, "Step" .. name .. i, asset, set.Volume or cfg.Footstep.Volume, false)
+		end
+		self.StepSets[name] = { Players = players, Index = 0, Volume = set.Volume or cfg.Footstep.Volume }
 	end
 	self.Jump = createPlayer(folder, output, "RollJump", cfg.Roll.JumpAsset, cfg.Roll.JumpVolume, false)
 	self.Dash = createPlayer(folder, output, "RollDash", cfg.Roll.DashAsset, cfg.Roll.DashVolume, false)
@@ -110,9 +156,9 @@ function AudioController:Start()
 	self.SearchOpen = createPool(folder, output, "SearchOpen", search.OpenAsset, search.OpenVolume, 2)
 	self.SearchRummage = createPlayer(folder, output, "SearchRummage", search.RummageAsset, search.RummageVolume, true)
 	local sword = cfg.Sword
-	self.SwordLight = createPool(folder, output, "SwordLight", sword.SwingLightAsset, sword.SwingLightVolume, 3)
-	self.SwordHeavy = createPool(folder, output, "SwordHeavy", sword.SwingHeavyAsset, sword.SwingHeavyVolume, 2)
-	self.SwordDash = createPool(folder, output, "SwordDash", sword.DashAsset, sword.DashVolume, 2)
+	self.SwordLight = createPool(folder, output, "SwordLight", original.SwingLight or sword.SwingLightAsset, sword.SwingLightVolume, 3)
+	self.SwordHeavy = createPool(folder, output, "SwordHeavy", original.SwingHeavy or sword.SwingHeavyAsset, sword.SwingHeavyVolume, 2)
+	self.SwordDash = createPool(folder, output, "SwordDash", original.SwingHeavy or sword.DashAsset, sword.DashVolume, 2)
 	self.SwordDraw = createPool(folder, output, "SwordDraw", sword.DrawAsset, sword.DrawVolume, 1)
 	local pickup = cfg.Pickup
 	self.PickupSparkle = createPlayer(folder, output, "PickupSparkle", pickup.SparkleAsset, pickup.SparkleVolume, false)
@@ -124,11 +170,11 @@ function AudioController:Start()
 	self.Ambient:Play()
 end
 
-function AudioController:_isOnGrass(foot)
-	local field = Workspace:FindFirstChild(self.World.FieldName)
-	if not field or not foot then
-		return false
+function AudioController:_surfaceAt(foot)
+	if not foot then
+		return "Grass"
 	end
+	local field = Workspace:FindFirstChild(self.World.FieldName)
 
 	local rayParams = self._rayParams
 	if not rayParams then
@@ -140,15 +186,26 @@ function AudioController:_isOnGrass(foot)
 	rayParams.FilterDescendantsInstances = character and { character } or {}
 
 	local hit = Workspace:Raycast(foot + Vector3.new(0, 4, 0), Vector3.new(0, -12, 0), rayParams)
-	return hit ~= nil and (hit.Instance == field or hit.Instance:IsDescendantOf(field))
+	if not hit then
+		return "Grass"
+	end
+	if field and (hit.Instance == field or hit.Instance:IsDescendantOf(field)) then
+		return "Grass"
+	end
+	-- chão duro (cidade): escolhe o som pelo material
+	return MATERIAL_SURFACES[hit.Instance.Material] or "Stone"
 end
 
 function AudioController:_playStep(running)
 	local cfg = self.Config.Footstep
-	self.StepIndex = self.StepIndex % #self.Steps + 1
-	local step = self.Steps[self.StepIndex]
+	local set = self.StepSets[self.Surface] or self.StepSets.Grass
+	if not set then
+		return
+	end
+	set.Index = set.Index % #set.Players + 1
+	local step = set.Players[set.Index]
 	step.PlaybackSpeed = (running and cfg.RunPitch or cfg.WalkPitch) + (math.random() * 2 - 1) * cfg.PitchJitter
-	step.Volume = cfg.Volume * (running and 1.1 or 1)
+	step.Volume = set.Volume * (running and 1.1 or 1)
 	step:Play()
 end
 
@@ -195,7 +252,7 @@ end
 function AudioController:PlayCombatCue(kind, heavy)
 	local pool = self.CombatCues[kind]
 	if pool then
-		local pitch = self.Config.Combat[kind].Pitch or (heavy and 0.82 or 1)
+		local pitch = (not self.Config.Original[kind] and self.Config.Combat[kind].Pitch) or (heavy and 0.86 or 1)
 		self:_playFromPool(pool, pitch * (0.96 + math.random() * 0.08))
 	end
 end
@@ -222,7 +279,7 @@ function AudioController:PlayItemReceived()
 end
 
 -- Chame todo frame, depois de StaminaController:Update (usa state e stamina já atualizados).
-function AudioController:Update(dt, state, stamina, daylight, weather)
+function AudioController:Update(dt, state, stamina, daylight, weather, bossActive)
 	if not self.Started then
 		return
 	end
@@ -230,21 +287,17 @@ function AudioController:Update(dt, state, stamina, daylight, weather)
 	local cfg = self.Config
 
 	local raining = weather == "Rain"
+	local music = cfg.Music
+	local blend = 1 - math.exp(-dt * music.FadeSpeed)
+	local bossTrack = bossActive and self.BossMusic and self.BossMusic.IsReady
+	fadeLoop(self.ExplorationMusic, bossTrack and 0 or music.ExplorationVolume, blend)
+	fadeLoop(self.BossMusic, bossTrack and music.BossVolume or 0, blend)
+	local rainLoopReady = self.RainAmbience and self.RainAmbience.IsReady
+	fadeLoop(self.RainAmbience, raining and rainLoopReady and music.RainVolume or 0, blend)
 	local birdsActive = daylight > 0.45 and weather == "Clear"
 	local ambienceTarget = (0.45 + daylight * 0.55) * (raining and 0.5 or 1)
 	self.AmbientLevel += (ambienceTarget - self.AmbientLevel) * (1 - math.exp(-dt * 3 / cfg.Ambient.FadeIn))
 	self.Ambient.Volume = cfg.Ambient.BedVolume * self.AmbientLevel
-
-	if raining then
-		self.RainTimer -= dt
-		if self.RainTimer <= 0 then
-			self.RainTimer = 0.65 + math.random() * 0.9
-			self.RainDrop.PlaybackSpeed = 1.18 + math.random() * 0.5
-			self.RainDrop:Play()
-		end
-	else
-		self.RainTimer = 0
-	end
 
 	-- pássaros de vez em quando
 	self.ChirpTimer -= dt
@@ -272,10 +325,10 @@ function AudioController:Update(dt, state, stamina, daylight, weather)
 		self.GrassCheckTimer -= dt
 		if self.GrassCheckTimer <= 0 then
 			self.GrassCheckTimer = 0.2
-			self.OnGrass = self:_isOnGrass(state.FootPosition)
+			self.Surface = self:_surfaceAt(state.FootPosition)
 		end
 
-		if self.OnGrass then
+		if self.Surface then
 			self.StepTimer -= dt
 			if self.StepTimer <= 0 then
 				self.StepTimer = math.max(cfg.Footstep.MinInterval, cfg.Footstep.StepDistance / math.max(speed, 0.1))
@@ -286,7 +339,7 @@ function AudioController:Update(dt, state, stamina, daylight, weather)
 		end
 	else
 		self.StepTimer = 0
-		self.OnGrass = false
+		self.Surface = nil
 	end
 
 	-- respiração ofegante no idle até a stamina encher
@@ -319,6 +372,9 @@ function AudioController:Stop()
 		self.Folder:Destroy()
 		self.Folder = nil
 	end
+	self.ExplorationMusic = nil
+	self.BossMusic = nil
+	self.RainAmbience = nil
 	self.Started = false
 end
 
