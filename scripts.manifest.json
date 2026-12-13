@@ -1,0 +1,167 @@
+{
+  "ReplicatedStorage.Shared.CombatConfig": {
+    "class": "ModuleScript",
+    "path": "src/ReplicatedStorage/Shared/CombatConfig.luau",
+    "chars": 3301
+  },
+  "ReplicatedStorage.Shared.Config": {
+    "class": "ModuleScript",
+    "path": "src/ReplicatedStorage/Shared/Config.luau",
+    "chars": 7821
+  },
+  "ReplicatedStorage.Shared.Pixel.CharacterSprites": {
+    "class": "ModuleScript",
+    "path": "src/ReplicatedStorage/Shared/Pixel/CharacterSprites.luau",
+    "chars": 19378
+  },
+  "ReplicatedStorage.Shared.Pixel.DirtTexture": {
+    "class": "ModuleScript",
+    "path": "src/ReplicatedStorage/Shared/Pixel/DirtTexture.luau",
+    "chars": 3167
+  },
+  "ReplicatedStorage.Shared.Pixel.GrassTexture": {
+    "class": "ModuleScript",
+    "path": "src/ReplicatedStorage/Shared/Pixel/GrassTexture.luau",
+    "chars": 1951
+  },
+  "ReplicatedStorage.Shared.Pixel.PixelCanvas": {
+    "class": "ModuleScript",
+    "path": "src/ReplicatedStorage/Shared/Pixel/PixelCanvas.luau",
+    "chars": 4589
+  },
+  "ReplicatedStorage.Shared.SkillTreeConfig": {
+    "class": "ModuleScript",
+    "path": "src/ReplicatedStorage/Shared/SkillTreeConfig.luau",
+    "chars": 2132
+  },
+  "ServerScriptService.Combat.EnemyAI": {
+    "class": "ModuleScript",
+    "path": "src/ServerScriptService/Combat/EnemyAI.luau",
+    "chars": 9270
+  },
+  "ServerScriptService.CombatServer": {
+    "class": "Script",
+    "path": "src/ServerScriptService/CombatServer.server.luau",
+    "chars": 15595
+  },
+  "ServerScriptService.EnvironmentService": {
+    "class": "Script",
+    "path": "src/ServerScriptService/EnvironmentService.server.luau",
+    "chars": 1497
+  },
+  "ServerScriptService.ItemService": {
+    "class": "Script",
+    "path": "src/ServerScriptService/ItemService.server.luau",
+    "chars": 7450
+  },
+  "ServerScriptService.SkillService": {
+    "class": "Script",
+    "path": "src/ServerScriptService/SkillService.server.luau",
+    "chars": 3238
+  },
+  "ServerScriptService.StaminaService": {
+    "class": "Script",
+    "path": "src/ServerScriptService/StaminaService.server.luau",
+    "chars": 3827
+  },
+  "ServerScriptService.World.CityBuilder": {
+    "class": "ModuleScript",
+    "path": "src/ServerScriptService/World/CityBuilder.luau",
+    "chars": 33083
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.AudioController": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/AudioController.luau",
+    "chars": 8697
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.AvatarHider": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/AvatarHider.luau",
+    "chars": 1001
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.CameraController": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/CameraController.luau",
+    "chars": 2948
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.CombatController": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/CombatController.luau",
+    "chars": 6315
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.CombatHud": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/CombatHud.luau",
+    "chars": 10410
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.EnemyRenderer": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/EnemyRenderer.luau",
+    "chars": 10241
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.EnvironmentVisuals": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/EnvironmentVisuals.luau",
+    "chars": 14392
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.HitFeedback": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HitFeedback.luau",
+    "chars": 15350
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.InventoryHud": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/InventoryHud.luau",
+    "chars": 9168
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.PlayerController": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/PlayerController.luau",
+    "chars": 8132
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.RollAbility": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/RollAbility.luau",
+    "chars": 1295
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.SkillTreeUI": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/SkillTreeUI.luau",
+    "chars": 10638
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.SpriteAnimator": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/SpriteAnimator.luau",
+    "chars": 1751
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.SpriteRenderer": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/SpriteRenderer.luau",
+    "chars": 3254
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.StaminaController": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/StaminaController.luau",
+    "chars": 2425
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.StaminaHud": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/StaminaHud.luau",
+    "chars": 3848
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.WorldItems": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/WorldItems.luau",
+    "chars": 6028
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.WorldVisuals": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/WorldVisuals.luau",
+    "chars": 3143
+  },
+  "StarterPlayer.StarterPlayerScripts.ClientMain": {
+    "class": "LocalScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/ClientMain.client.luau",
+    "chars": 12116
+  }
+}

@@ -1,0 +1,15 @@
+# Arquivos de sistema e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Artefatos locais
+*.log
+build/
+out/
+.tmp/

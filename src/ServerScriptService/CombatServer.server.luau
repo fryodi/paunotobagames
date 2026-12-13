@@ -1,0 +1,512 @@
+--[[
+	CombatServer - autoridade do combate e do loop roguelike.
+	Recebe os pedidos do cliente (ataque, parry, bloqueio, rolamento), valida no servidor,
+	aplica dano nos inimigos e controla as ondas, recompensas, morte e vitoria.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.CombatConfig)
+local PlayerConfig = require(ReplicatedStorage.Shared.Config)
+local EnemyAI = require(ServerScriptService.Combat.EnemyAI)
+
+local P = Config.Player
+
+local combatFolder = ReplicatedStorage:FindFirstChild("Combat")
+if not combatFolder then
+	combatFolder = Instance.new("Folder")
+	combatFolder.Name = "Combat"
+	combatFolder.Parent = ReplicatedStorage
+end
+local remotesFolder = combatFolder:FindFirstChild("Remotes")
+if not remotesFolder then
+	remotesFolder = Instance.new("Folder")
+	remotesFolder.Name = "Remotes"
+	remotesFolder.Parent = combatFolder
+end
+local function getRemote(name)
+	local remote = remotesFolder:FindFirstChild(name)
+	if not remote then
+		remote = Instance.new("RemoteEvent")
+		remote.Name = name
+		remote.Parent = remotesFolder
+	end
+	return remote
+end
+
+local AttackRequest = getRemote("AttackRequest")
+local ParryRequest = getRemote("ParryRequest")
+local BlockRequest = getRemote("BlockRequest")
+local RollRequest = getRemote("RollRequest")
+local Feedback = getRemote("Feedback")
+local RunState = getRemote("RunState")
+
+local function now()
+	return Workspace:GetServerTimeNow()
+end
+
+local playerStates = {}
+local function getState(player)
+	local state = playerStates[player]
+	if not state then
+		state = { attackReadyAt = 0, parryReadyAt = 0, rollReadyAt = 0, damageMul = 1, healthBonus = 0, riposteEnemy = nil }
+		playerStates[player] = state
+	end
+	return state
+end
+
+local enemyAI
+local runState = { waveIndex = 0, active = false, rewardOpen = false }
+
+local function broadcast(kind, data)
+	RunState:FireAllClients(kind, data)
+end
+
+------------------------------------------------------------------------------ dano no jogador
+
+local function applyHit(player, humanoid, root, damage, enemy, canParry)
+	if not humanoid or not humanoid.Parent or humanoid.Health <= 0 then
+		return
+	end
+	local t = now()
+
+	if t < (player:GetAttribute("InvulnUntil") or 0) then
+		Feedback:FireClient(player, "Dodged", { Position = root.Position })
+		return
+	end
+
+	if canParry and t < (player:GetAttribute("ParryUntil") or 0) then
+		local state = getState(player)
+		state.riposteEnemy = enemy.Id
+		player:SetAttribute("RiposteUntil", t + P.Parry.RiposteWindow)
+		player:SetAttribute("RiposteEnemy", enemy.Id)
+		enemyAI:Damage(enemy, 0, nil, 2.2)
+		Feedback:FireClient(player, "Parried", { Position = enemy.Part.Position })
+		return
+	end
+
+	if player:GetAttribute("Blocking") then
+		local mirrored = player:GetAttribute("Stamina") or 100
+		if mirrored < 5 then
+			humanoid:TakeDamage(damage)
+			player:SetAttribute("Blocking", false)
+			Feedback:FireClient(player, "GuardBroken", { Damage = damage, Position = root.Position })
+			return
+		end
+		local reduced = damage * (1 - P.Block.Reduction)
+		humanoid:TakeDamage(reduced)
+		Feedback:FireClient(player, "GuardHit", { Damage = reduced, Position = root.Position })
+		return
+	end
+
+	humanoid:TakeDamage(damage)
+	Feedback:FireClient(player, "Damaged", { Damage = damage, Position = root.Position })
+
+	if enemy and enemy.Part then
+		local dir = root.Position - enemy.Part.Position
+		dir = Vector3.new(dir.X, 0, dir.Z)
+		if dir.Magnitude > 0.1 then
+			root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + dir.Unit * (enemy.Def.Knockback * 0.45) + Vector3.new(0, 5, 0)
+		end
+	end
+end
+
+local function findEntry(player)
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root then
+		return nil
+	end
+	return { Player = player, Humanoid = humanoid, Root = root }
+end
+
+local function onMeleeStrike(enemy, target, damage)
+	applyHit(target.Player, target.Humanoid, target.Root, damage, enemy, true)
+end
+
+local function onAreaStrike(enemy, center, radius, damage)
+	for _, player in ipairs(Players:GetPlayers()) do
+		local entry = findEntry(player)
+		if entry then
+			local flat = Vector3.new(entry.Root.Position.X - center.X, 0, entry.Root.Position.Z - center.Z)
+			if flat.Magnitude <= radius then
+				applyHit(player, entry.Humanoid, entry.Root, damage, enemy, false)
+			end
+		end
+	end
+end
+
+local function onChargeStrike(enemy, target, damage)
+	local part = enemy.Part
+	if not part then
+		return
+	end
+	local from = part.Position
+	local to = Vector3.new(target.Root.Position.X, part.Position.Y, target.Root.Position.Z)
+	local dir = (to - from)
+	if dir.Magnitude > 0.1 then
+		part.CFrame = CFrame.new(from + dir.Unit * math.min(14, dir.Magnitude), to)
+	end
+	applyHit(target.Player, target.Humanoid, target.Root, damage, enemy, false)
+end
+
+local function onMiss() end
+
+local function onDeath(enemy)
+	for _, player in ipairs(Players:GetPlayers()) do
+		player:SetAttribute("SkillPoints", (player:GetAttribute("SkillPoints") or 0) + 1)
+	end
+	if enemy.Type == "Boss" then
+		broadcast("BossDefeated", { Name = enemy.Def.DisplayName })
+	end
+end
+
+local function onBossPhase(enemy)
+	broadcast("BossPhase", { Phase = 2, Name = enemy.Def.DisplayName })
+end
+
+local function onBossShockwave(enemy)
+	local center = enemy.Part.Position
+	for _, player in ipairs(Players:GetPlayers()) do
+		local entry = findEntry(player)
+		if entry then
+			local flat = Vector3.new(entry.Root.Position.X - center.X, 0, entry.Root.Position.Z - center.Z)
+			if flat.Magnitude <= 16 then
+				applyHit(player, entry.Humanoid, entry.Root, enemy.Def.Damage * 1.4, enemy, false)
+			end
+		end
+	end
+	broadcast("Shockwave", { Position = center })
+end
+
+enemyAI = EnemyAI.new({
+	OnMeleeStrike = onMeleeStrike,
+	OnAreaStrike = onAreaStrike,
+	OnChargeStrike = onChargeStrike,
+	OnMiss = onMiss,
+	OnDeath = onDeath,
+	OnBossPhase = onBossPhase,
+	OnBossShockwave = onBossShockwave,
+})
+
+------------------------------------------------------------------------------ ataques do jogador
+
+AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
+	local state = getState(player)
+	local entry = findEntry(player)
+	if not entry or entry.Humanoid.Health <= 0 then
+		return
+	end
+	if type(kind) ~= "string" or typeof(facing) ~= "Vector3" then
+		return
+	end
+
+	local t = now()
+	if t < state.attackReadyAt then
+		return
+	end
+
+	local isRiposte = kind == "Riposte" and t < (player:GetAttribute("RiposteUntil") or 0) and state.riposteEnemy ~= nil
+	local isDash = kind == "Dash"
+	local def = isRiposte and { Damage = P.Parry.RiposteDamage, Range = P.Parry.RiposteRange, ArcDegrees = 120, Windup = 0.05, Active = 0.12, Recover = 0.2, Knockback = 8, Hitstop = 0.06, Stagger = 1.6 } or (kind == "Heavy" and P.Heavy or (isDash and P.Dash or P.Light))
+
+	local flatFacing = Vector3.new(facing.X, 0, facing.Z)
+	if flatFacing.Magnitude < 0.01 then
+		flatFacing = entry.Root.CFrame.LookVector
+	end
+	flatFacing = flatFacing.Unit
+
+	state.attackReadyAt = t + def.Windup + def.Active + def.Recover
+	local hitCount = 0
+	local halfArc = math.cos(math.rad(def.ArcDegrees / 2))
+
+	for _, enemy in pairs(enemyAI:GetLiving()) do
+		if enemy.Part then
+			local delta = enemy.Part.Position - entry.Root.Position
+			local flat = Vector3.new(delta.X, 0, delta.Z)
+			local dist = flat.Magnitude
+			local reach = def.Range + enemy.Def.Radius
+			if dist <= reach and (dist < 0.1 or flat.Unit:Dot(flatFacing) >= halfArc) then
+				local damage = def.Damage * state.damageMul * (player:GetAttribute("SkillDamageMul") or 1)
+				if isDash then
+					damage *= P.Dash.CritMul -- investida = acerto crítico
+				end
+				local isRiposteTarget = isRiposte and enemy.Id == state.riposteEnemy
+				if isRiposteTarget then
+					damage = P.Parry.RiposteDamage * state.damageMul * (player:GetAttribute("SkillRiposteMul") or 1)
+				end
+				enemyAI:Damage(enemy, damage, flatFacing, isRiposteTarget and 1.6 or def.Stagger)
+				local lifesteal = player:GetAttribute("SkillLifesteal") or 0
+				if lifesteal > 0 then
+					entry.Humanoid.Health = math.min(entry.Humanoid.MaxHealth, entry.Humanoid.Health + lifesteal)
+				end
+				Feedback:FireClient(player, "Hit", { Position = enemy.Part.Position, Damage = damage, Heavy = kind == "Heavy" or isRiposteTarget or isDash })
+				hitCount += 1
+			end
+		end
+	end
+
+	if isRiposte then
+		player:SetAttribute("RiposteUntil", 0)
+		state.riposteEnemy = nil
+	end
+
+	Feedback:FireClient(player, "AttackResult", { Kind = isRiposte and "Riposte" or kind, Hits = hitCount })
+end)
+
+ParryRequest.OnServerEvent:Connect(function(player)
+	local state = getState(player)
+	local t = now()
+	if t < state.parryReadyAt then
+		return
+	end
+	local pom = P.Parry
+	local window = pom.Window + (player:GetAttribute("SkillParryBonus") or 0)
+	state.parryReadyAt = t + window + pom.Cooldown
+	player:SetAttribute("ParryUntil", t + window)
+	player:SetAttribute("ParryReadyAt", state.parryReadyAt)
+	Feedback:FireClient(player, "ParryStarted", { Window = pom.Window })
+end)
+
+BlockRequest.OnServerEvent:Connect(function(player, blocking)
+	player:SetAttribute("Blocking", blocking == true)
+end)
+
+RollRequest.OnServerEvent:Connect(function(player)
+	local state = getState(player)
+	local t = now()
+	if t < state.rollReadyAt then
+		return
+	end
+	state.rollReadyAt = t + PlayerConfig.Roll.Duration + PlayerConfig.Roll.Cooldown
+	player:SetAttribute("InvulnUntil", t + P.RollIframes + (player:GetAttribute("SkillRollBonus") or 0))
+end)
+
+------------------------------------------------------------------------------ ondas e recompensas
+
+local rewardPedestals = {}
+
+local function clearPedestals()
+	for _, part in ipairs(rewardPedestals) do
+		if part then
+			part:Destroy()
+		end
+	end
+	rewardPedestals = {}
+end
+
+local function applyReward(player, rewardId)
+	local state = getState(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+
+	if rewardId == "Damage" then
+		state.damageMul *= 1.15
+		player:SetAttribute("DamageMul", state.damageMul)
+	elseif rewardId == "Health" then
+		state.healthBonus += 25
+		if humanoid then
+			humanoid.MaxHealth += 25
+			humanoid.Health = humanoid.MaxHealth
+		end
+	elseif rewardId == "Stamina" then
+		local current = player:GetAttribute("MaxStamina") or 100
+		player:SetAttribute("MaxStamina", current + 15)
+	elseif rewardId == "Heal" then
+		if humanoid then
+			humanoid.Health = humanoid.MaxHealth
+		end
+		player:SetAttribute("InvulnUntil", now() + 2)
+	end
+end
+
+local function startWave(index)
+	if Config.WavesEnabled == false then
+		return
+	end
+	local wave = Config.Waves[index]
+	if not wave then
+		return
+	end
+	runState.waveIndex = index
+	runState.rewardOpen = false
+	clearPedestals()
+
+	local center = Config.Arena.Center
+	local count = #wave.Enemies
+	for i, typeName in ipairs(wave.Enemies) do
+		local angle = (i / count) * math.pi * 2 + math.random() * 0.6
+		local radius = wave.IsBoss and 18 or Config.Arena.SpawnRing
+		local pos = center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		enemyAI:Spawn(typeName, pos)
+	end
+
+	broadcast("WaveStarted", { Index = index, Total = #Config.Waves, Name = wave.Name, IsBoss = wave.IsBoss == true })
+end
+
+local function spawnRewardPedestals()
+	runState.rewardOpen = true
+
+	local pool = {}
+	for _, reward in ipairs(Config.Rewards) do
+		table.insert(pool, reward)
+	end
+	local chosen = {}
+	for i = 1, 3 do
+		local index = math.random(1, #pool)
+		table.insert(chosen, table.remove(pool, index))
+	end
+
+	local claimed = false
+	local origin = Config.Arena.Center
+	for i, reward in ipairs(chosen) do
+		local angle = -math.pi / 2 + (i - 2) * 0.55
+		local position = origin + Vector3.new(math.cos(angle) * 10, 1, math.sin(angle) * 10)
+
+		local part = Instance.new("Part")
+		part.Name = "Reward_" .. reward.Id
+		part.Anchored = true
+		part.CanCollide = false
+		part.Size = Vector3.new(2.4, 2.4, 0.4)
+		part.Position = position
+		part.Color = reward.Color
+		part.Material = Enum.Material.Neon
+		part:SetAttribute("RewardId", reward.Id)
+
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromOffset(220, 80)
+		gui.StudsOffset = Vector3.new(0, 1.8, 0)
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 200
+		gui.Parent = part
+
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.Arcade
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextStrokeTransparency = 0.2
+		label.Text = reward.Name .. "\n" .. reward.Description
+		label.Parent = gui
+
+		part.Parent = Workspace
+		table.insert(rewardPedestals, part)
+
+		part.Touched:Connect(function(hit)
+			if claimed then
+				return
+			end
+			local character = hit:FindFirstAncestorOfClass("Model")
+			local player = character and Players:GetPlayerFromCharacter(character)
+			if player then
+				claimed = true
+				applyReward(player, reward.Id)
+				player:SetAttribute("SkillPoints", (player:GetAttribute("SkillPoints") or 0) + 1)
+				broadcast("RewardClaimed", { Name = reward.Name })
+				clearPedestals()
+				task.delay(1.8, function()
+					startWave(runState.waveIndex + 1)
+				end)
+			end
+		end)
+	end
+
+	broadcast("RewardOpen", { Count = #chosen })
+end
+
+local function startRun(player)
+	enemyAI:Clear()
+	clearPedestals()
+	runState.active = true
+	runState.waveIndex = 0
+	startWave(1)
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.3)
+		if runState.active and not runState.rewardOpen and runState.waveIndex > 0 then
+			if #enemyAI:GetLiving() == 0 then
+				local wave = Config.Waves[runState.waveIndex]
+				if wave and wave.IsBoss then
+					runState.active = false
+					broadcast("RunWon")
+					task.wait(6)
+					local player = Players:GetPlayers()[1]
+					if player then
+						getState(player).damageMul = 1
+						getState(player).healthBonus = 0
+						player:SetAttribute("DamageMul", 1)
+						player:LoadCharacter()
+						task.wait(1)
+						startRun(player)
+					end
+				else
+					spawnRewardPedestals()
+				end
+			end
+		end
+	end
+end)
+
+------------------------------------------------------------------------------ ciclo de vida do jogador
+
+local function onCharacter(player, character)
+	local humanoid = character:WaitForChild("Humanoid")
+	local state = getState(player)
+	humanoid.MaxHealth = P.MaxHealth + state.healthBonus + (player:GetAttribute("SkillHealthBonus") or 0)
+	humanoid.Health = humanoid.MaxHealth
+	player:SetAttribute("DamageMul", state.damageMul)
+	player:SetAttribute("Blocking", false)
+	player:SetAttribute("ParryUntil", 0)
+	player:SetAttribute("InvulnUntil", 0)
+
+	humanoid.Died:Once(function()
+		broadcast("RunLost")
+		runState.active = false
+		enemyAI:Clear()
+		clearPedestals()
+		task.delay(5, function()
+			if player.Parent then
+				local s = getState(player)
+				s.damageMul = 1
+				s.healthBonus = 0
+				player:SetAttribute("DamageMul", 1)
+				player:LoadCharacter()
+				task.wait(1.5)
+				startRun(player)
+			end
+		end)
+	end)
+end
+
+local function onPlayer(player)
+	getState(player)
+	player.CharacterAdded:Connect(function(character)
+		onCharacter(player, character)
+	end)
+	if player.Character then
+		onCharacter(player, player.Character)
+	end
+	task.delay(2, function()
+		if runState.waveIndex == 0 and player.Character then
+			startRun(player)
+		end
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayer(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	playerStates[player] = nil
+end)

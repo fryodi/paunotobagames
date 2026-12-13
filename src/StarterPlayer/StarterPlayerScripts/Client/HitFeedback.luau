@@ -1,0 +1,459 @@
+--[[
+	HitFeedback - "juice" do combate: screen shake, flash de dano/parry, numeros de dano
+	flutuantes, arco do golpe (pixel art no chao, com varredura), centelhas de impacto,
+	sons de golpe/acerto/parry e onda de choque do boss. Tudo no cliente.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.CombatConfig)
+local PixelCanvas = require(ReplicatedStorage.Shared.Pixel.PixelCanvas)
+
+local HitFeedback = {}
+HitFeedback.__index = HitFeedback
+
+-- sons emprestados do proprio projeto (trocaveis por assets dedicados depois)
+local SFX = {
+	Swing = "rbxassetid://120777847710409",
+	Hit = "rbxassetid://129956418693357",
+	Parry = "rbxassetid://135162567109750",
+}
+
+local arcCache = {}
+
+-- Arco do golpe desenhado com o MESMO angulo do hitbox do servidor.
+local function getArcImage(degrees)
+	local key = math.floor(degrees / 10) * 10
+	if not arcCache[key] then
+		local canvas = PixelCanvas.new(64, 64)
+		local half = key / 2
+		for angle = -half, half do
+			local rad = math.rad(angle)
+			for thickness = 0, 3 do
+				local radius = 27 - thickness
+				local x = math.floor(32 + math.cos(rad) * radius + 0.5)
+				local y = math.floor(32 + math.sin(rad) * radius + 0.5)
+				canvas:Fill(x, y, 2, 2, Color3.new(1, 1, 1), 255 - thickness * 55)
+			end
+		end
+		arcCache[key] = canvas:ToEditableImage()
+	end
+	return arcCache[key]
+end
+
+local function attackStyle(kind)
+	if kind == "Heavy" then
+		return { Range = Config.Player.Heavy.Range, Arc = Config.Player.Heavy.ArcDegrees, Color = Color3.fromRGB(255, 170, 90), Duration = 0.24, Sweep = 42 }
+	elseif kind == "Riposte" then
+		return { Range = Config.Player.Parry.RiposteRange, Arc = 120, Color = Color3.fromRGB(255, 220, 110), Duration = 0.16, Sweep = 30 }
+	end
+	return { Range = Config.Player.Light.Range, Arc = Config.Player.Light.ArcDegrees, Color = Color3.fromRGB(220, 235, 255), Duration = 0.16, Sweep = 34 }
+end
+
+local swordImages = {}
+
+function HitFeedback.new()
+	local self = setmetatable({ ShakeAmount = 0, Gui = nil, DamageFlash = nil, ParryFlash = nil }, HitFeedback)
+
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CombatFeedback"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 5
+
+	local damage = Instance.new("Frame")
+	damage.Size = UDim2.fromScale(1, 1)
+	damage.BackgroundColor3 = Color3.fromRGB(160, 20, 30)
+	damage.BackgroundTransparency = 1
+	damage.BorderSizePixel = 0
+	damage.Parent = gui
+
+	local parry = Instance.new("Frame")
+	parry.Size = UDim2.fromScale(1, 1)
+	parry.BackgroundColor3 = Color3.fromRGB(255, 245, 200)
+	parry.BackgroundTransparency = 1
+	parry.BorderSizePixel = 0
+	parry.Parent = gui
+
+	gui.Parent = playerGui
+	self.Gui = gui
+	self.DamageFlash = damage
+	self.ParryFlash = parry
+
+	RunService:BindToRenderStep("HitShake", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		if self.ShakeAmount > 0.02 then
+			local camera = Workspace.CurrentCamera
+			if camera then
+				local offset = Vector3.new((math.random() - 0.5) * 2, (math.random() - 0.5) * 2, 0) * self.ShakeAmount
+				camera.CFrame = camera.CFrame * CFrame.new(offset)
+			end
+			self.ShakeAmount *= math.exp(-dt * 9)
+		else
+			self.ShakeAmount = 0
+		end
+	end)
+
+	return self
+end
+
+function HitFeedback:Shake(amount)
+	self.ShakeAmount = math.max(self.ShakeAmount, amount)
+end
+
+function HitFeedback:_flash(frame, color, strength)
+	frame.BackgroundColor3 = color
+	frame.BackgroundTransparency = 1 - strength
+	TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		BackgroundTransparency = 1,
+	}):Play()
+end
+
+function HitFeedback:_sound(asset, pitch, volume)
+	local sound = Instance.new("Sound")
+	sound.SoundId = asset
+	sound.PlaybackSpeed = pitch
+	sound.Volume = volume
+	sound.Parent = SoundService
+	sound:Play()
+	task.delay(3, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+end
+
+function HitFeedback:DamageNumber(position, amount, color)
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one * 0.1
+	anchor.Position = position + Vector3.new(0, 2.5, 0)
+	anchor.Parent = Workspace
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(120, 40)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = anchor
+
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.Arcade
+	label.TextSize = 22
+	label.TextColor3 = color or Color3.fromRGB(255, 235, 180)
+	label.TextStrokeTransparency = 0.2
+	label.Text = tostring(math.floor(amount + 0.5))
+	label.Parent = billboard
+
+	TweenService:Create(billboard, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		StudsOffsetWorldSpace = Vector3.new(0, 4, 0),
+	}):Play()
+	local fade = TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	fade:Play()
+	fade.Completed:Once(function()
+		anchor:Destroy()
+	end)
+end
+
+-- Estilhacos de impacto em pixel art.
+function HitFeedback:HitSpark(position, color, count)
+	count = count or 6
+	for i = 1, count do
+		local spark = Instance.new("Part")
+		spark.Anchored = true
+		spark.CanCollide = false
+		spark.CanQuery = false
+		spark.CanTouch = false
+		spark.CastShadow = false
+		spark.Material = Enum.Material.Neon
+		spark.Color = color or Color3.fromRGB(255, 235, 180)
+		spark.Size = Vector3.one * (0.18 + math.random() * 0.16)
+		spark.Position = position
+		spark.Parent = Workspace
+
+		local direction = Vector3.new(math.random() - 0.5, math.random() * 0.8 + 0.2, math.random() - 0.5).Unit
+		local target = position + direction * (1.8 + math.random() * 1.6)
+		TweenService:Create(spark, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = target,
+			Transparency = 1,
+			Size = Vector3.zero,
+		}):Play()
+		task.delay(0.3, function()
+			spark:Destroy()
+		end)
+	end
+end
+
+-- Som + kick de camera no comeco do golpe.
+function HitFeedback:Swing(kind)
+	local style = attackStyle(kind)
+	self:_sound(SFX.Swing, kind == "Heavy" and 0.75 or 1.15, kind == "Heavy" and 0.5 or 0.35)
+	self:Shake(kind == "Heavy" and 0.18 or 0.08)
+end
+
+-- Arco do golpe no chao, centrado na direcao do ataque e varrendo no sentido do golpe.
+function HitFeedback:Slash(origin, facing, kind)
+	local style = attackStyle(kind)
+	local right = Vector3.new(facing.X, 0, facing.Z)
+	if right.Magnitude < 0.01 then
+		right = Vector3.new(0, 0, 1)
+	end
+	right = right.Unit
+
+	local size = style.Range / 0.84
+	local up = Vector3.new(0, 1, 0)
+	local back = right:Cross(up)
+	local base = CFrame.fromMatrix(origin + Vector3.new(0, 0.2, 0), right, up, back)
+
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(size, 0.1, size)
+	part.CFrame = base * CFrame.Angles(0, math.rad(-style.Sweep / 2), 0)
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.AlwaysOnTop = true
+	gui.Adornee = part
+	gui.Parent = part
+
+	local image = Instance.new("ImageLabel")
+	image.BackgroundTransparency = 1
+	image.Size = UDim2.fromScale(1, 1)
+	image.ImageContent = Content.fromObject(getArcImage(style.Arc))
+	image.ImageColor3 = style.Color
+	image.ImageTransparency = 0
+	image.Parent = gui
+	part.Parent = Workspace
+
+	local sweep = TweenService:Create(part, TweenInfo.new(style.Duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		CFrame = base * CFrame.Angles(0, math.rad(style.Sweep / 2), 0),
+	})
+	sweep:Play()
+	TweenService:Create(image, TweenInfo.new(style.Duration * 1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		ImageTransparency = 1,
+	}):Play()
+	task.delay(style.Duration + 0.1, function()
+		part:Destroy()
+	end)
+end
+
+-- Estilos dos golpes de espada: arco leve, arco pesado e estocada da investida.
+local SWORD_STYLES = {
+	Light = { Radius = 26, Spread = 52, Thickness = 5, Range = 5.4, Aspect = 1,
+		Core = Color3.fromRGB(240, 250, 255), Edge = Color3.fromRGB(150, 200, 235), Tint = Color3.fromRGB(215, 238, 255) },
+	Heavy = { Radius = 30, Spread = 80, Thickness = 8, Range = 7.2, Aspect = 1,
+		Core = Color3.fromRGB(255, 250, 230), Edge = Color3.fromRGB(255, 170, 90), Tint = Color3.fromRGB(255, 222, 172) },
+	Dash = { Streak = true, Range = 8.4, Aspect = 0.32,
+		Core = Color3.fromRGB(240, 250, 255), Edge = Color3.fromRGB(120, 220, 255), Tint = Color3.fromRGB(182, 240, 255) },
+}
+
+local function makeSwordVfx(style)
+	local size = 64
+	local canvas = PixelCanvas.new(size, size)
+	local cx, cy = size / 2, size / 2
+	if style.Streak then
+		for x = 8, 58 do
+			local t = (x - 8) / 50
+			local thickness = math.max(1, math.floor((1 - t) * 7 + 1))
+			for k = 0, thickness - 1 do
+				local y = 32 + k - math.floor(thickness / 2)
+				local alpha = 255 - k * math.floor(150 / thickness)
+				canvas:Set(x, y, k < 2 and style.Core or style.Edge, alpha)
+			end
+		end
+	else
+		for angle = -style.Spread, style.Spread do
+			local rad = math.rad(angle)
+			for t = 0, style.Thickness - 1 do
+				local r = style.Radius - t
+				local x = math.floor(cx + math.cos(rad) * r + 0.5)
+				local y = math.floor(cy + math.sin(rad) * r + 0.5)
+				local alpha = math.floor(255 * (1 - t / style.Thickness))
+				canvas:Fill(x, y, 2, 2, t == 0 and style.Core or style.Edge, alpha)
+			end
+		end
+	end
+	return canvas:ToEditableImage()
+end
+
+-- VFX do ataque de espada: arco/estocada no chão, expandindo e sumindo.
+function HitFeedback:SwordSlash(origin, facing, kind)
+	local style = SWORD_STYLES[kind] or SWORD_STYLES.Light
+	local image = swordImages[kind]
+	if not image then
+		image = makeSwordVfx(style)
+		swordImages[kind] = image
+	end
+
+	local right = Vector3.new(facing.X, 0, facing.Z)
+	if right.Magnitude < 0.01 then
+		right = Vector3.new(0, 0, 1)
+	end
+	right = right.Unit
+	local up = Vector3.new(0, 1, 0)
+
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.new(style.Range, 0.1, style.Range * style.Aspect)
+	part.CFrame = CFrame.fromMatrix(origin + right * (style.Range * 0.3) + Vector3.new(0, 0.18, 0), right, up, right:Cross(up))
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.AlwaysOnTop = true
+	gui.Adornee = part
+	gui.Parent = part
+
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.ImageContent = Content.fromObject(image)
+	label.ImageColor3 = style.Tint
+	label.ResampleMode = Enum.ResamplerMode.Pixelated
+	label.Parent = gui
+	part.Parent = Workspace
+
+	local duration = kind == "Heavy" and 0.3 or 0.2
+	TweenService:Create(label, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		ImageTransparency = 1,
+	}):Play()
+	TweenService:Create(part, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = part.Size + Vector3.new(1.6, 0, 1.6 * style.Aspect),
+	}):Play()
+	task.delay(duration + 0.05, function()
+		part:Destroy()
+	end)
+end
+
+function HitFeedback:Shockwave(position)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(4, 0.1, 4)
+	part.Position = Vector3.new(position.X, 0.2, position.Z)
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.AlwaysOnTop = true
+	gui.Adornee = part
+	gui.Parent = part
+
+	local image = Instance.new("ImageLabel")
+	image.BackgroundTransparency = 1
+	image.Size = UDim2.fromScale(1, 1)
+	local ring = PixelCanvas.new(64, 64)
+	for angle = 0, 359 do
+		local rad = math.rad(angle)
+		ring:Fill(math.floor(32 + math.cos(rad) * 29), math.floor(32 + math.sin(rad) * 29), 4, 4, Color3.fromRGB(255, 220, 120))
+	end
+	image.ImageContent = Content.fromObject(ring:ToEditableImage())
+	image.Parent = gui
+	part.Parent = Workspace
+
+	TweenService:Create(part, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(32, 0.1, 32),
+	}):Play()
+	TweenService:Create(image, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		ImageTransparency = 1,
+	}):Play()
+	task.delay(0.65, function()
+		part:Destroy()
+	end)
+end
+
+function HitFeedback:Handle(kind, data)
+	data = data or {}
+	local position = data.Position
+	if kind == "Hit" then
+		self:Shake(data.Heavy and 0.55 or 0.3)
+		self:_sound(SFX.Hit, data.Heavy and 0.45 or 0.6, data.Heavy and 0.8 or 0.55)
+		if position then
+			self:HitSpark(position, data.Heavy and Color3.fromRGB(255, 170, 90) or Color3.fromRGB(255, 240, 190), data.Heavy and 12 or 7)
+			self:DamageNumber(position, data.Damage or 0, data.Heavy and Color3.fromRGB(255, 170, 90) or Color3.fromRGB(255, 240, 190))
+		end
+	elseif kind == "Damaged" then
+		self:Shake(0.6)
+		self:_flash(self.DamageFlash, Color3.fromRGB(200, 30, 40), 0.5)
+		self:_sound(SFX.Hit, 0.4, 0.7)
+		if position then
+			self:DamageNumber(position, data.Damage or 0, Color3.fromRGB(255, 90, 90))
+		end
+	elseif kind == "GuardHit" then
+		self:Shake(0.25)
+		self:_flash(self.DamageFlash, Color3.fromRGB(120, 150, 255), 0.2)
+		self:_sound(SFX.Hit, 0.85, 0.5)
+	elseif kind == "GuardBroken" then
+		self:Shake(0.7)
+		self:_flash(self.DamageFlash, Color3.fromRGB(200, 30, 40), 0.6)
+		self:_sound(SFX.Hit, 0.3, 0.9)
+	elseif kind == "Parried" then
+		self:Shake(0.45)
+		self:_flash(self.ParryFlash, Color3.fromRGB(255, 245, 200), 0.45)
+		self:_sound(SFX.Parry, 1.45, 0.6)
+		if position then
+			self:HitSpark(position, Color3.fromRGB(255, 245, 200), 14)
+			local anchor = Instance.new("Part")
+			anchor.Anchored = true
+			anchor.CanCollide = false
+			anchor.CanQuery = false
+			anchor.CanTouch = false
+			anchor.Transparency = 1
+			anchor.Size = Vector3.one * 0.1
+			anchor.Position = position + Vector3.new(0, 3, 0)
+			anchor.Parent = Workspace
+			local bb = Instance.new("BillboardGui")
+			bb.Size = UDim2.fromOffset(180, 44)
+			bb.AlwaysOnTop = true
+			bb.Parent = anchor
+			local text = Instance.new("TextLabel")
+			text.BackgroundTransparency = 1
+			text.Size = UDim2.fromScale(1, 1)
+			text.Font = Enum.Font.Arcade
+			text.TextSize = 26
+			text.TextColor3 = Color3.fromRGB(255, 245, 200)
+			text.TextStrokeTransparency = 0.2
+			text.Text = "PARRY!"
+			text.Parent = bb
+			TweenService:Create(bb, TweenInfo.new(0.5), { StudsOffsetWorldSpace = Vector3.new(0, 3, 0) }):Play()
+			TweenService:Create(text, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			task.delay(0.6, function()
+				anchor:Destroy()
+			end)
+		end
+	elseif kind == "Dodged" then
+		self:_flash(self.ParryFlash, Color3.fromRGB(150, 220, 255), 0.12)
+		self:_sound(SFX.Swing, 1.6, 0.2)
+	elseif kind == "Shockwave" then
+		self:Shake(0.8)
+		self:_sound(SFX.Swing, 0.5, 0.8)
+		if position then
+			self:Shockwave(position)
+		end
+	end
+end
+
+return HitFeedback

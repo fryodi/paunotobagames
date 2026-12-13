@@ -1,0 +1,7 @@
+# Codigo-fonte em texto: sempre LF, para os diffs ficarem limpos em qualquer sistema.
+* text=auto eol=lf
+
+*.luau text
+*.json text
+*.md text
+*.png binary

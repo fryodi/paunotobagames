@@ -1,0 +1,199 @@
+--[[
+	Config — todas as constantes ajustáveis desta primeira etapa.
+
+	ESCALA (base de tudo; mantém mundo e personagem na mesma "densidade de pixel"):
+	  • 1 pixel de arte = 1/8 stud
+	  • 1 tile do jogo  = 16 px = 2 studs
+	  • personagem      = 16 x 32 px = 2 x 4 studs
+]]
+
+local Config = {}
+
+Config.StudsPerPixel = 1 / 8
+
+Config.World = {
+	FieldName = "GrassField",   -- Part do campo no Workspace
+	GroundY = 0,                -- altura da superfície do campo
+	GrassTilePixels = 64,       -- a textura repete a cada 64 px (= 8 studs)
+	GrassUpscale = 8,           -- cada pixel de arte vira um bloco 8x8 (mantém a nitidez na GPU)
+	GrassSeed = 20261212,
+	DirtSeed = 20261213,       -- seed do tile de barro do caminho
+	DirtPath = {
+		Name = "DirtPath",
+		TextureName = "DirtTexture",
+		Width = 16,              -- studs (2 tiles de 8 studs)
+		Thickness = 0.10,        -- part fina, quase rente ao chão
+		Embed = 0.03,            -- quanto a part afunda na grama (evita z-fighting)
+		Asset = "rbxassetid://121509432171595", -- tile de barro pixel art (512x512)
+	},
+}
+
+Config.Camera = {
+	PitchDegrees = 80,          -- 90 = totalmente de cima; menor = mais inclinada
+	ViewHeightStuds = 40,       -- altura visível (~15 tiles), enquadramento parecido com a referência
+	Distance = 150,             -- distância da câmera ao personagem
+	PreferOrthographic = true,  -- usa a câmera ortográfica (beta) se existir; senão FOV estreito
+}
+
+Config.Character = {
+	WalkSpeed = 7,              -- studs/s (~3,5 tiles/s)
+	RunSpeed = 12,              -- studs/s (~6 tiles/s)
+	FrameWidth = 16,            -- px por quadro do sprite
+	FrameHeight = 32,
+	FeetInsetPx = 2,            -- linhas transparentes abaixo dos pés dentro do quadro
+	SpritePixelsPerStud = 32,   -- resolução do SurfaceGui (4x o pixel de arte)
+	Clips = {
+		Idle = { Frames = 2, Fps = 1.5 },
+		Attack = { Frames = 3, Fps = 10 },
+		-- Passada contínua: 60 quadros a 60 fps = 1 ciclo por segundo (movimento liso de verdade)
+		Walk = { Frames = 60, Fps = 60 },
+		Run = { Frames = 30, Fps = 60 },
+		-- Rolamento: 10 quadros com durações próprias que somam Config.Roll.Duration (1,5 s)
+		Roll = { Frames = 10, Durations = { 0.12, 0.10, 0.15, 0.15, 0.15, 0.15, 0.15, 0.23, 0.15, 0.15 } },
+		-- Coleta: agacha, toca na espada, levanta a mão com brilho e dá um pulinho (1,10 s)
+		Pickup = { Frames = 9, Durations = { 0.08, 0.08, 0.12, 0.05, 0.07, 0.07, 0.12, 0.06, 0.08 } },
+		-- Com a espada equipada (botão 1)
+		IdleSword = { Frames = 2, Fps = 1.5 },
+		WalkSword = { Frames = 60, Fps = 60 },
+		RunSword = { Frames = 30, Fps = 60 },
+		AttackSword = { Frames = 6, Durations = { 0.04, 0.05, 0.06, 0.07, 0.07, 0.07 } },
+		AttackSwordHeavy = { Frames = 10, Durations = { 0.08, 0.08, 0.10, 0.08, 0.08, 0.10, 0.10, 0.10, 0.08, 0.08 } },
+		AttackSwordDash = { Frames = 8, Durations = { 0.05, 0.05, 0.06, 0.08, 0.10, 0.10, 0.08, 0.06 } },
+	},
+}
+
+Config.Stamina = {
+	Min = 70,                    -- sorteio do PRIMEIRO login (fica salvo para sempre na conta)
+	Max = 150,
+	RunDrainPerSecond = 18,      -- gasto por segundo CORRENDO DE VERDADE (shift + movendo)
+	RegenPerSecond = 14,
+	RegenDelay = 1.0,            -- segundos sem gastar antes de começar a recuperar
+	ExhaustRecoverFraction = 0.2, -- após zerar, só volta a correr com 20% da stamina
+	-- Persistência do máximo por conta: o sorteio do primeiro login vira a stamina para sempre.
+	Persistence = {
+		DataStore = "PlayerStamina",
+		Scope = "v1",
+		KeyPrefix = "User_",     -- prefixo + UserId (permite exclusão automática RTBF)
+		Attempts = 3,            -- tentativas por operação em caso de falha passageira
+		RetryDelay = 1.5,        -- segundos entre tentativas
+	},
+}
+
+Config.Roll = {
+	Duration = 1.5,              -- duração da animação/rolamento
+	Cooldown = 0.55,             -- recarga, contada a partir do FIM do rolamento
+	StaminaCost = 35,
+	-- velocidade (studs/s) por trecho: { até_o_tempo, velocidade }
+	Speeds = {
+		{ 0.12, 4 },             -- agacha
+		{ 0.82, 13 },            -- mortal (impulso)
+		{ 1.10, 5 },             -- aterrissa de joelhos
+		{ 1.50, 0 },             -- ajoelhado e levantando
+	},
+}
+
+Config.Audio = {
+	Ambient = {
+		-- "Convict Lake 1": ar calmo com pássaros distantes, 36 s, em loop
+		BedAsset = "rbxassetid://9112761455",
+		BedVolume = 0.16,
+		FadeIn = 3.5,             -- segundos para o ambiente subir de volume ao entrar
+		BirdAsset = "rbxassetid://105990653889537", -- canto de pássaro avulso
+		BirdVolume = 0.20,
+		BirdMinDelay = 8,         -- intervalo (s) entre cantos, sorteado entre Min e Max
+		BirdMaxDelay = 20,
+	},
+	Footstep = {
+		-- quatro variações de passo na grama
+		Assets = {
+			"rbxassetid://129956418693357",
+			"rbxassetid://78534941650081",
+			"rbxassetid://110522236020035",
+			"rbxassetid://135037154891351",
+		},
+		Volume = 0.40,
+		StepDistance = 3.4,       -- studs andados entre um passo e outro
+		MinInterval = 0.18,       -- trava para não metralhar passos em velocidade alta
+		WalkPitch = 1.0,
+		RunPitch = 1.25,          -- correndo o passo fica mais rápido (e um pouco mais alto)
+		PitchJitter = 0.05,       -- variação aleatória para não soar repetitivo
+	},
+	Roll = {
+		JumpAsset = "rbxassetid://135162567109750",
+		DashAsset = "rbxassetid://120777847710409",
+		JumpVolume = 0.40,
+		DashVolume = 0.30,
+	},
+	Breath = {
+		Asset = "rbxassetid://100147087354736", -- respiração ofegante, em loop
+		Volume = 0.16,            -- volume máximo (stamina zerada)
+		MinSpeed = 0.85,
+		MaxSpeed = 1.50,          -- quanto mais cansado, mais rápida a respiração
+		MinFatigue = 0.08,        -- só respira depois de gastar pelo menos isso da stamina
+		FadeSpeed = 5,            -- suavidade do fade in/out do som
+	},
+	IdleFatigue = {
+		MaxSpeedMul = 2.3,        -- animação de idle acelera até 2,3x com stamina zerada
+	},
+	Sword = {
+		-- sons dos ataques com a espada
+		SwingLightAsset = "rbxassetid://125132253621935",
+		SwingLightVolume = 0.35,
+		SwingHeavyAsset = "rbxassetid://125914564702009",
+		SwingHeavyVolume = 0.40,
+		DashAsset = "rbxassetid://137628815514180",
+		DashVolume = 0.40,
+		ImpactAsset = "rbxassetid://101309544882556",
+		ImpactVolume = 0.35,
+		DrawAsset = "rbxassetid://118405531547893",
+		DrawVolume = 0.35,
+	},
+	Pickup = {
+		-- sons da coleta da espada (sequência curta: brilho -> conquista -> sino no slot)
+		SparkleAsset = "rbxassetid://120214050697813",
+		SparkleVolume = 0.30,
+		AchievementAsset = "rbxassetid://93360393539898",
+		AchievementVolume = 0.40,
+		WhooshAsset = "rbxassetid://126941244422484",
+		WhooshVolume = 0.22,
+		ReceivedAsset = "rbxassetid://2575934454",
+		ReceivedVolume = 0.50,
+	},
+}
+
+-- Itens do mundo e inventário.
+Config.Items = {
+	SlotCount = 4,                -- 4 slots em cruz: cima, esquerda, direita, baixo
+	PickupRadius = 8,             -- studs (distância horizontal) para o prompt e para pegar
+	SpawnPosition = Vector3.new(3, 0, 6), -- ponto fixo da espada inicial (X, chão, Z)
+	PickupCooldown = 0.35,        -- trava no cliente/servidor entre tentativas
+	DropFolder = "DroppedItems",  -- pasta no Workspace com os itens no chão
+	Defs = {
+		StarterSword = {
+			Name = "Espada Quebrada",
+			Description = "Uma espada antiga, partida ao meio.",
+			Icon = "rbxassetid://99088125919108", -- sprite pixel art (128x192)
+			Slot = 1,
+		},
+	},
+}
+
+-- Layout da HUD em pixel art (offsets em pixels de tela).
+Config.UI = {
+	Stamina = {
+		Left = 20,
+		Bottom = 20,
+		Width = 244,             -- 3 + 20 blocos de 10 + 19 vãos de 2 + 3 = 244 px
+		Height = 24,
+		Segments = 20,            -- blocos (pixels grossos) da barra
+	},
+	Inventory = {
+		Left = 20,
+		GapAboveStamina = 22,     -- espaço entre o inventário e o topo da barra
+		SlotSize = 60,            -- moldura 12x12 px em escala 5x
+		SlotGap = 4,
+		SlotAsset = "rbxassetid://133030228832001", -- moldura pixel art do slot (12x12 em 5x = 60x60)
+	},
+}
+
+return Config

@@ -1,0 +1,336 @@
+--[[
+	ClientMain - ponto de entrada do cliente. So liga os modulos e roda o loop de render.
+
+	Estrutura:
+	  ServerScriptService/StaminaService  sorteia a stamina maxima de cada jogador
+	  ServerScriptService/CombatServer    combate autoritativo, ondas, recompensas e boss
+	  ReplicatedStorage/Shared            Config + CombatConfig + geradores de pixel art
+	  ReplicatedStorage/Input             InputContext (WASD / SHIFT / ESPACO / E / J K F Q)
+	  StarterPlayerScripts/Client         WorldVisuals, AvatarHider, StaminaController, StaminaHud, RollAbility,
+	                                      PlayerController, CameraController, SpriteAnimator, SpriteRenderer,
+	                                      AudioController, CombatController, CombatHud, EnemyRenderer, HitFeedback,
+	                                      InventoryHud, WorldItems
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
+
+local player = Players.LocalPlayer
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local CombatConfig = require(Shared:WaitForChild("CombatConfig"))
+local CharacterSprites = require(Shared:WaitForChild("Pixel"):WaitForChild("CharacterSprites"))
+
+local Client = script.Parent:WaitForChild("Client")
+local WorldVisuals = require(Client:WaitForChild("WorldVisuals"))
+local CameraController = require(Client:WaitForChild("CameraController"))
+local PlayerController = require(Client:WaitForChild("PlayerController"))
+local StaminaController = require(Client:WaitForChild("StaminaController"))
+local StaminaHud = require(Client:WaitForChild("StaminaHud"))
+local AudioController = require(Client:WaitForChild("AudioController"))
+local SpriteAnimator = require(Client:WaitForChild("SpriteAnimator"))
+local SpriteRenderer = require(Client:WaitForChild("SpriteRenderer"))
+local CombatController = require(Client:WaitForChild("CombatController"))
+local CombatHud = require(Client:WaitForChild("CombatHud"))
+local EnemyRenderer = require(Client:WaitForChild("EnemyRenderer"))
+local HitFeedback = require(Client:WaitForChild("HitFeedback"))
+local SkillTreeUI = require(Client:WaitForChild("SkillTreeUI"))
+local EnvironmentVisuals = require(Client:WaitForChild("EnvironmentVisuals"))
+local InventoryHud = require(Client:WaitForChild("InventoryHud"))
+local WorldItems = require(Client:WaitForChild("WorldItems"))
+
+-- Interface padrao do Roblox atrapalha a identidade visual (lista de jogadores, vida, mochila)
+for _, coreGui in ipairs({ Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu }) do
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(coreGui, false)
+	end)
+end
+
+-- Controle: sem auto-seleção de GUI no gameplay (senão o gamepad rouba o foco do teclado).
+-- A navegação por controle é ligada de novo só quando a árvore de skills abre.
+pcall(function()
+	GuiService.AutoSelectGuiEnabled = false
+	GuiService.GuiNavigationEnabled = false
+	GuiService.SelectedObject = nil
+end)
+
+-- Toda a pixel art e gerada por codigo com EditableImage, que precisa estar liberada na experiencia.
+local function showSetupNotice()
+	warn("[PixelGame] EditableImage bloqueada. Ative: Home > Game Settings > Security > 'Allow Mesh / Image APIs'.")
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SetupNotice"
+	gui.ResetOnSpawn = false
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, 0.04)
+	label.Size = UDim2.fromOffset(620, 64)
+	label.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	label.BackgroundTransparency = 0.2
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextWrapped = true
+	label.TextSize = 18
+	label.Font = Enum.Font.GothamMedium
+	label.Text = "A arte pixel e gerada por codigo e precisa da API de imagens.\nAtive: Game Settings > Security > Allow Mesh / Image APIs"
+	label.Parent = gui
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+local inputContext = ReplicatedStorage:WaitForChild("Input"):WaitForChild("GameplayContext")
+inputContext.Enabled = true
+
+local slot1Action = inputContext:WaitForChild("Slot1")
+local armed = false              -- espada na mão (botão 1)
+local slot1WasDown = false
+local attackElapsed = 0
+
+local cameraController = CameraController.new(Config.Camera, Config.StudsPerPixel)
+local stamina = StaminaController.new(Config, player)
+local staminaHud = StaminaHud.new(Config.Roll.StaminaCost, Config.UI.Stamina)
+local inventoryHud = InventoryHud.new(Config, player)
+local worldItems = WorldItems.new(Config, inputContext)
+local playerController = PlayerController.new(Config, inputContext, stamina)
+local audio = AudioController.new(Config, player)
+audio:Start()
+
+local spriteRenderer, animator, grassImage
+local built = pcall(function()
+	grassImage = WorldVisuals.Apply(Config)
+	local sheet = CharacterSprites.Build()
+	spriteRenderer = SpriteRenderer.new(sheet, Config.Character, Config.StudsPerPixel)
+	animator = SpriteAnimator.new(Config.Character.Clips)
+end)
+if not built then
+	spriteRenderer, animator = nil, nil
+	showSetupNotice()
+end
+
+-- Combate ------------------------------------------------------------------
+local combat = CombatController.new(CombatConfig, inputContext, stamina)
+local combatHud = CombatHud.new()
+local hitFeedback = HitFeedback.new()
+local enemyRenderer = EnemyRenderer.new()
+enemyRenderer:Start()
+local skillTree = SkillTreeUI.new(inputContext)
+skillTree:BindInputs()
+local environment = EnvironmentVisuals.new()
+
+local remotes = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Remotes")
+remotes.Feedback.OnClientEvent:Connect(function(kind, data)
+	hitFeedback:Handle(kind, data)
+	if kind == "Hit" and armed then
+		audio:PlaySwordImpact()
+	end
+	if kind == "Parried" then
+		combatHud:ShowBanner("PARRY!", 1)
+	elseif kind == "GuardBroken" then
+		combatHud:ShowBanner("GUARDA QUEBRADA", 1.2)
+	end
+end)
+remotes.RunState.OnClientEvent:Connect(function(kind, data)
+	combatHud:HandleRunState(kind, data)
+end)
+
+-- Confirmação de coleta vinda do servidor: mostra o nome do item.
+ReplicatedStorage:WaitForChild("Items"):WaitForChild("Remotes").Pickup.OnClientEvent:Connect(function(kind, key)
+	if kind ~= "Picked" then
+		return
+	end
+	local def = Config.Items.Defs[key]
+	if def then
+		combatHud:ShowBanner(def.Name, 1.6)
+	end
+end)
+
+combat.OnAttack = function(kind)
+	if armed then
+		audio:PlaySwordSwing(kind)
+	else
+		hitFeedback:Swing(kind)
+	end
+end
+
+combat.OnAttackActive = function(kind, state)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root then
+		local facing = combat:GetFacingVector(state)
+		local origin = Vector3.new(root.Position.X, 0, root.Position.Z)
+		if armed then
+			hitFeedback:SwordSlash(origin, facing, kind)
+		else
+			hitFeedback:Slash(origin, facing, kind)
+		end
+	end
+end
+
+combat.OnParry = function()
+	-- o flash de sucesso vem do servidor quando um ataque e realmente aparado
+end
+
+-- Investida: botão direito correndo com a espada = dash curto + golpe crítico.
+combat.OnDash = function()
+	playerController:PlayLunge(CombatConfig.Player.Dash.LungeDuration, CombatConfig.Player.Dash.LungeSpeed)
+end
+
+-- Espelha a stamina para o servidor validar bloqueio/guarda (atualiza 10x por segundo).
+local staminaMirrorTimer = 0
+
+-- Coleta de item: animação do boneco + sons + espada voando até o slot ----------
+local function startPickup(part)
+	local key = part:GetAttribute("ItemKey")
+	local def = key and Config.Items.Defs[key]
+	if not def then
+		return
+	end
+
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local facing
+	if root then
+		local delta = part.Position - root.Position
+		if math.abs(delta.X) > math.abs(delta.Z) then
+			facing = delta.X > 0 and "Right" or "Left"
+		else
+			facing = delta.Z > 0 and "Down" or "Up"
+		end
+	end
+
+	if not playerController:PlayPickup(facing) then
+		return
+	end
+
+	audio:PlayPickupSparkle()
+
+	local camera = workspace.CurrentCamera
+	local fromScreen
+	if camera then
+		local point = camera:WorldToViewportPoint(part.Position + Vector3.new(0, 1.8, 0))
+		fromScreen = Vector2.new(point.X, point.Y)
+	end
+
+	-- instante do toque: some do chão, pede a coleta e voa até o slot
+	task.delay(0.28, function()
+		worldItems:Hide(part, 2.5)
+		worldItems:FirePickup(part)
+		audio:PlayFlyWhoosh()
+		inventoryHud:PlayFly(key, fromScreen, function()
+			audio:PlayItemReceived()
+		end)
+	end)
+
+	-- levanta a mão com brilho: jingle de conquista
+	task.delay(0.46, function()
+		audio:PlayAchievement()
+	end)
+end
+
+worldItems.OnPickup = startPickup
+
+-- Roda logo depois da camera padrao para ter a palavra final sobre a posicao da camera.
+RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	local state = playerController:Update(dt)
+
+	-- Botão 1: saca/guarda a espada (só com a espada no inventário e sem ataque em andamento).
+	local slot1Down = slot1Action:GetState() == true
+	if slot1Down and not slot1WasDown and not combat:IsBusy() and not (state and state.Animation == "Pickup") then
+		local inventory = player:FindFirstChild("Inventory")
+		local hasSword = false
+		if inventory then
+			for _, value in ipairs(inventory:GetChildren()) do
+				if value:IsA("StringValue") and value.Value == "StarterSword" then
+					hasSword = true
+				end
+			end
+		end
+		if hasSword then
+			armed = not armed
+			inventoryHud:SetEquipped(1, armed)
+			combat:SetArmed(armed)
+			audio:PlaySwordDraw()
+		end
+	end
+	slot1WasDown = slot1Down
+
+	-- avisa o servidor da stamina atual (para a guarda)
+	staminaMirrorTimer += dt
+	if staminaMirrorTimer >= 0.1 then
+		staminaMirrorTimer = 0
+		player:SetAttribute("Stamina", math.floor(stamina.Current))
+	end
+
+	local combatState = combat:Update(dt, state)
+	skillTree:Update(dt)
+	environment:Update(dt, state)
+	combatHud:Update(dt, stamina, combatState)
+	staminaHud:Update(stamina, dt)
+	worldItems:Update(dt)
+	audio:Update(dt, state, stamina)
+
+	if not state then
+		if spriteRenderer then
+			spriteRenderer:SetVisible(false)
+		end
+		return
+	end
+
+	local zoomTarget = 1
+	if combatState.Phase ~= "Idle" then
+		zoomTarget = 0.82
+	end
+	if combatState.ParryCooldown > 0.45 then
+		zoomTarget = 0.72
+	elseif state.Rolling then
+		zoomTarget = 0.86
+	end
+	cameraController:UpdateZoom(zoomTarget, dt)
+
+	local foot = cameraController:Snap(state.FootPosition)
+	local centerOffset = cameraController.Up * (spriteRenderer and spriteRenderer.CenterAboveFeet or 1.75)
+	cameraController:Follow(foot + centerOffset)
+
+	if spriteRenderer then
+		-- a animação acompanha a velocidade real: nada de pé deslizando no chão
+		local speedMul = 1
+		if state.Animation == "Idle" then
+			speedMul = audio:GetIdleSpeedMultiplier(stamina)
+		elseif state.Animation == "Walk" then
+			speedMul = math.clamp(state.Speed / Config.Character.WalkSpeed, 0.55, 1.7)
+		elseif state.Animation == "Run" then
+			speedMul = math.clamp(state.Speed / Config.Character.RunSpeed, 0.55, 1.7)
+		end
+		local animation, animationTime = state.Animation, state.AnimationTime
+		if combatState.Phase ~= "Idle" then
+			-- ataque: soco sem espada, golpe de espada com ela na mão (nunca os dois juntos)
+			attackElapsed += dt
+			if armed then
+				if combatState.AttackKind == "Dash" then
+					animation = "AttackSwordDash"
+				elseif combatState.AttackKind == "Heavy" then
+					animation = "AttackSwordHeavy"
+				else
+					animation = "AttackSword"
+				end
+				animationTime = attackElapsed
+			elseif not state.Lunging then
+				animation, animationTime = "Attack", 0
+			end
+		else
+			attackElapsed = 0
+			if armed then
+				if animation == "Idle" then
+					animation = "IdleSword"
+				elseif animation == "Walk" then
+					animation = "WalkSword"
+				elseif animation == "Run" then
+					animation = "RunSword"
+				end
+			end
+		end
+		local frame = animator:Update(dt, animation, animationTime, speedMul)
+		spriteRenderer:SetVisible(true)
+		spriteRenderer:Render(foot, cameraController, animation, state.Facing, frame)
+	end
+end)
