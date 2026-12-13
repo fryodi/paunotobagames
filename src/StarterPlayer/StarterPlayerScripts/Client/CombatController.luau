@@ -12,6 +12,9 @@ local UserInputService = game:GetService("UserInputService")
 local CombatController = {}
 CombatController.__index = CombatController
 
+-- Tempos do riposte no cliente, iguais aos do servidor (Parry não define Windup/Active/Recover).
+local RIPOSTE_TIMING = { Windup = 0.05, Active = 0.12, Recover = 0.20 }
+
 local FACING_VECTORS = {
 	Down = Vector3.new(0, 0, 1),
 	Up = Vector3.new(0, 0, -1),
@@ -154,7 +157,7 @@ function CombatController:Update(dt, state)
 	if self.Phase ~= "Idle" then
 		self.PhaseTime += dt
 		local p = self.Config.Player
-		local def = self.AttackKind == "Heavy" and p.Heavy or (self.AttackKind == "Dash" and p.Dash) or (self.AttackKind == "Riposte" and p.Parry or p.Light)
+		local def = self.AttackKind == "Heavy" and p.Heavy or (self.AttackKind == "Dash" and p.Dash) or (self.AttackKind == "Riposte" and RIPOSTE_TIMING or p.Light)
 		if self.Phase == "Windup" and self.PhaseTime >= def.Windup then
 			self.Phase = "Active"
 			self.PhaseTime = 0

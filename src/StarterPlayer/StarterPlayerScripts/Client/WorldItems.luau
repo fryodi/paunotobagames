@@ -26,7 +26,10 @@ function WorldItems.new(config, inputContext)
 		WasDown = false,
 		Clock = 0,
 		Remote = nil,
-		OnPickup = nil,
+		OnSearch = nil,
+		OnHoldChanged = nil,
+		HoldTime = 0,
+		WasHolding = false,
 		Busy = false,
 	}, WorldItems)
 
@@ -132,7 +135,7 @@ function WorldItems:_track(part)
 		prompt = gui:FindFirstChild("Prompt")
 	end
 
-	self.Tracked[part] = { Billboard = gui, Prompt = prompt, Key = key }
+	self.Tracked[part] = { Billboard = gui, Prompt = prompt, Key = key, Progress = prompt:FindFirstChild("Progress") }
 end
 
 function WorldItems:_untrack(part)
@@ -155,6 +158,11 @@ function WorldItems:Hide(part, duration)
 	if entry then
 		entry.HideUntil = self.Clock + (duration or 2)
 	end
+end
+
+-- Libera o item depois que o menu de espólio fecha.
+function WorldItems:Release()
+	self.Busy = false
 end
 
 function WorldItems:FirePickup(part)
@@ -213,23 +221,37 @@ function WorldItems:Update(dt)
 		end
 	end
 
+	-- Segurar E por SearchHoldTime segundos abre o espólio.
 	local down = self.InteractAction:GetState() == true
-	local pressed = down and not self.WasDown
-	self.WasDown = down
-
-	if pressed and best and not self.Busy then
-		local entry = self.Tracked[best]
-		if entry then
-			entry.Prompt.Visible = false
+	local holding = down and best ~= nil and not self.Busy
+	if holding then
+		self.HoldTime += dt
+		if not self.WasHolding and self.OnHoldChanged then
+			self.OnHoldChanged(true)
 		end
-		if self.OnPickup then
-			self.Busy = true
-			task.delay(1.5, function()
-				self.Busy = false
-			end)
-			self.OnPickup(best)
-		elseif self.Remote then
-			self.Remote:FireServer(best)
+	else
+		if self.WasHolding and self.OnHoldChanged then
+			self.OnHoldChanged(false)
+		end
+		self.HoldTime = 0
+	end
+	self.WasHolding = holding
+
+	if best then
+		local entry = self.Tracked[best]
+		if entry and entry.Progress then
+			entry.Progress.Size = UDim2.fromScale(math.clamp(self.HoldTime / (self.Items.SearchHoldTime or 3), 0, 1), 0.16)
+		end
+	end
+
+	if holding and self.HoldTime >= (self.Items.SearchHoldTime or 3) then
+		self.HoldTime = 0
+		self.Busy = true
+		if self.OnHoldChanged then
+			self.OnHoldChanged(false)
+		end
+		if self.OnSearch then
+			self.OnSearch(best)
 		end
 	end
 end

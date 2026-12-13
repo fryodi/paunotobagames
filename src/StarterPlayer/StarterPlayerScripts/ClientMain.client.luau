@@ -40,6 +40,7 @@ local HitFeedback = require(Client:WaitForChild("HitFeedback"))
 local SkillTreeUI = require(Client:WaitForChild("SkillTreeUI"))
 local EnvironmentVisuals = require(Client:WaitForChild("EnvironmentVisuals"))
 local InventoryHud = require(Client:WaitForChild("InventoryHud"))
+local LootMenu = require(Client:WaitForChild("LootMenu"))
 local WorldItems = require(Client:WaitForChild("WorldItems"))
 
 -- Interface padrao do Roblox atrapalha a identidade visual (lista de jogadores, vida, mochila)
@@ -85,11 +86,16 @@ local slot1Action = inputContext:WaitForChild("Slot1")
 local armed = false              -- espada na mão (botão 1)
 local slot1WasDown = false
 local attackElapsed = 0
+local dustTimer = 0
+local wasRolling = false
+local wasPickup = false
+local wasLunging = false
 
 local cameraController = CameraController.new(Config.Camera, Config.StudsPerPixel)
 local stamina = StaminaController.new(Config, player)
 local staminaHud = StaminaHud.new(Config.Roll.StaminaCost, Config.UI.Stamina)
 local inventoryHud = InventoryHud.new(Config, player)
+local lootMenu = LootMenu.new(Config, player)
 local worldItems = WorldItems.new(Config, inputContext)
 local playerController = PlayerController.new(Config, inputContext, stamina)
 local audio = AudioController.new(Config, player)
@@ -160,6 +166,9 @@ combat.OnAttackActive = function(kind, state)
 		local origin = Vector3.new(root.Position.X, 0, root.Position.Z)
 		if armed then
 			hitFeedback:SwordSlash(origin, facing, kind)
+			if kind == "Heavy" then
+				audio:PlaySwordRelease() -- whoosh da soltura, junto com o vfx
+			end
 		else
 			hitFeedback:Slash(origin, facing, kind)
 		end
@@ -227,7 +236,33 @@ local function startPickup(part)
 	end)
 end
 
-worldItems.OnPickup = startPickup
+-- Segurar E perto do espólio abre o menu; pegar o item dispara a animação de coleta.
+worldItems.OnSearch = function(part)
+	local key = part:GetAttribute("ItemKey")
+	local contents = {}
+	if key then
+		contents[1] = key
+	end
+
+	playerController:SetUILock(true)
+	inputContext.Enabled = false
+	lootMenu:Open(contents, function(chosen)
+		inputContext.Enabled = true
+		playerController:SetUILock(false)
+		worldItems:Release()
+		if chosen then
+			startPickup(part)
+		end
+	end)
+end
+
+worldItems.OnHoldChanged = function(holding)
+	if holding then
+		audio:StartSearch()
+	else
+		audio:StopSearch()
+	end
+end
 
 -- Roda logo depois da camera padrao para ter a palavra final sobre a posicao da camera.
 RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 1, function(dt)
@@ -275,6 +310,39 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 		end
 		return
 	end
+
+	-- Poeira dos pés: passos, rolamento, investida e aterrissagens.
+	local dustRate = nil
+	if state.Rolling then
+		dustRate = 0.10
+	elseif state.Lunging then
+		dustRate = 0.05
+	elseif state.Moving and state.Speed > 1.5 then
+		dustRate = state.Running and 0.11 or 0.17
+	end
+	if dustRate then
+		dustTimer -= dt
+		if dustTimer <= 0 then
+			dustTimer = dustRate
+			hitFeedback:Dust(state.FootPosition, state.Rolling and 1.3 or (state.Running and 1 or 0.6))
+		end
+	else
+		dustTimer = 0
+	end
+	if state.Rolling and not wasRolling then
+		hitFeedback:Dust(state.FootPosition, 1.5)
+	elseif wasRolling and not state.Rolling then
+		hitFeedback:Dust(state.FootPosition, 1.8)
+	end
+	if wasPickup and state.Animation ~= "Pickup" then
+		hitFeedback:Dust(state.FootPosition, 1.2)
+	end
+	if state.Lunging and not wasLunging then
+		hitFeedback:Dust(state.FootPosition, 1.5)
+	end
+	wasRolling = state.Rolling
+	wasPickup = state.Animation == "Pickup"
+	wasLunging = state.Lunging
 
 	local zoomTarget = 1
 	if combatState.Phase ~= "Idle" then

@@ -32,6 +32,16 @@ local function createPlayer(parent, output, name, asset, volume, looping)
 	return player
 end
 
+-- Vários AudioPlayers da mesma fonte, tocados em revezamento: um ataque rápido
+-- nunca corta nem espera o som anterior terminar.
+local function createPool(parent, output, name, asset, volume, count)
+	local pool = { Players = {}, Index = 0 }
+	for i = 1, count do
+		pool.Players[i] = createPlayer(parent, output, name .. i, asset, volume, false)
+	end
+	return pool
+end
+
 function AudioController.new(config, player)
 	return setmetatable({
 		Config = config.Audio,
@@ -86,12 +96,15 @@ function AudioController:Start()
 	self.Jump = createPlayer(folder, output, "RollJump", cfg.Roll.JumpAsset, cfg.Roll.JumpVolume, false)
 	self.Dash = createPlayer(folder, output, "RollDash", cfg.Roll.DashAsset, cfg.Roll.DashVolume, false)
 	self.Breath = createPlayer(folder, output, "Breath", cfg.Breath.Asset, 0, true)
+	local search = cfg.Search
+	self.SearchOpen = createPool(folder, output, "SearchOpen", search.OpenAsset, search.OpenVolume, 2)
+	self.SearchRummage = createPlayer(folder, output, "SearchRummage", search.RummageAsset, search.RummageVolume, true)
 	local sword = cfg.Sword
-	self.SwordLight = createPlayer(folder, output, "SwordLight", sword.SwingLightAsset, sword.SwingLightVolume, false)
-	self.SwordHeavy = createPlayer(folder, output, "SwordHeavy", sword.SwingHeavyAsset, sword.SwingHeavyVolume, false)
-	self.SwordDash = createPlayer(folder, output, "SwordDash", sword.DashAsset, sword.DashVolume, false)
-	self.SwordImpact = createPlayer(folder, output, "SwordImpact", sword.ImpactAsset, sword.ImpactVolume, false)
-	self.SwordDraw = createPlayer(folder, output, "SwordDraw", sword.DrawAsset, sword.DrawVolume, false)
+	self.SwordLight = createPool(folder, output, "SwordLight", sword.SwingLightAsset, sword.SwingLightVolume, 3)
+	self.SwordHeavy = createPool(folder, output, "SwordHeavy", sword.SwingHeavyAsset, sword.SwingHeavyVolume, 2)
+	self.SwordDash = createPool(folder, output, "SwordDash", sword.DashAsset, sword.DashVolume, 2)
+	self.SwordImpact = createPool(folder, output, "SwordImpact", sword.ImpactAsset, sword.ImpactVolume, 3)
+	self.SwordDraw = createPool(folder, output, "SwordDraw", sword.DrawAsset, sword.DrawVolume, 1)
 	local pickup = cfg.Pickup
 	self.PickupSparkle = createPlayer(folder, output, "PickupSparkle", pickup.SparkleAsset, pickup.SparkleVolume, false)
 	self.Achievement = createPlayer(folder, output, "Achievement", pickup.AchievementAsset, pickup.AchievementVolume, false)
@@ -139,20 +152,43 @@ function AudioController:GetIdleSpeedMultiplier(stamina)
 	return 1 + fatigue * (self.Config.IdleFatigue.MaxSpeedMul - 1)
 end
 
+-- Sons de vasculhar --------------------------------------------------------
+function AudioController:StartSearch()
+	self:_playFromPool(self.SearchOpen)
+	if not self.SearchRummage.IsPlaying then
+		self.SearchRummage:Play()
+	end
+end
+
+function AudioController:StopSearch()
+	self.SearchRummage:Stop()
+end
+
 -- Sons da espada -----------------------------------------------------------
-function AudioController:PlaySwordSwing(kind)
-	local player = kind == "Heavy" and self.SwordHeavy or (kind == "Dash" and self.SwordDash or self.SwordLight)
-	player.PlaybackSpeed = 0.94 + math.random() * 0.12
+function AudioController:_playFromPool(pool, pitch)
+	pool.Index = pool.Index % #pool.Players + 1
+	local player = pool.Players[pool.Index]
+	if pitch then
+		player.PlaybackSpeed = pitch
+	end
 	player:Play()
 end
 
+function AudioController:PlaySwordSwing(kind)
+	local pool = kind == "Heavy" and self.SwordHeavy or (kind == "Dash" and self.SwordDash or self.SwordLight)
+	self:_playFromPool(pool, 0.94 + math.random() * 0.12)
+end
+
+function AudioController:PlaySwordRelease()
+	self:_playFromPool(self.SwordDash, 1.18)
+end
+
 function AudioController:PlaySwordImpact()
-	self.SwordImpact.PlaybackSpeed = 0.92 + math.random() * 0.16
-	self.SwordImpact:Play()
+	self:_playFromPool(self.SwordImpact, 0.92 + math.random() * 0.16)
 end
 
 function AudioController:PlaySwordDraw()
-	self.SwordDraw:Play()
+	self:_playFromPool(self.SwordDraw)
 end
 
 -- Sons da coleta de item ---------------------------------------------------

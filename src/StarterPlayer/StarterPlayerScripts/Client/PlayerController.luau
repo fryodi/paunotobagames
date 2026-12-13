@@ -103,6 +103,11 @@ local FACING_VECTOR = {
 	Right = Vector3.new(1, 0, 0),
 }
 
+-- Trava o movimento enquanto uma interface (menu de espólio) está aberta, sem mexer na animação.
+function PlayerController:SetUILock(locked)
+	self.UILocked = locked == true
+end
+
 -- Pequeno dash para frente (investida com a espada), na direção que o personagem encara.
 function PlayerController:PlayLunge(duration, speed)
 	if self.LungeTime or self.PickupTime then
@@ -185,6 +190,22 @@ function PlayerController:Update(dt)
 			Facing = self.Facing,
 			Animation = "Lunge",
 			AnimationTime = self.LungeTime,
+			FootPosition = foot,
+		}
+	end
+
+	if self.UILocked then
+		self.Roll:Cancel()
+		humanoid.WalkSpeed = 0
+		humanoid:Move(Vector3.zero, false)
+		return {
+			Moving = false,
+			Running = false,
+			Rolling = false,
+			Speed = 0,
+			Facing = self.Facing,
+			Animation = "Idle",
+			AnimationTime = 0,
 			FootPosition = foot,
 		}
 	end

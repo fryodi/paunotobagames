@@ -43,8 +43,12 @@ local BORDER = Color3.fromRGB(26, 20, 28)
 local TRIM = Color3.fromRGB(238, 226, 196)
 
 local function buildBillboard(part, def)
-	if part:FindFirstChild("WorldItem") then
-		return
+	local existing = part:FindFirstChild("WorldItem")
+	if existing then
+		if existing:FindFirstChild("Skeleton") then
+			return
+		end
+		existing:Destroy() -- visual antigo: refaz com o esqueleto
 	end
 
 	local gui = Instance.new("BillboardGui")
@@ -55,21 +59,35 @@ local function buildBillboard(part, def)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 0 -- 0 = sem limite (a câmera do jogo fica a 150 studs)
 
+	-- esqueleto deitado no chão (a espada fica em cima dele)
+	local skeleton = Instance.new("ImageLabel")
+	skeleton.Name = "Skeleton"
+	skeleton.AnchorPoint = Vector2.new(0.5, 1)
+	skeleton.Position = UDim2.fromScale(0.5, 1)
+	skeleton.Size = UDim2.fromScale(1.1, 0.4)
+	skeleton.BackgroundTransparency = 1
+	skeleton.Image = Items.SkeletonAsset
+	skeleton.ScaleType = Enum.ScaleType.Fit
+	skeleton.ResampleMode = Enum.ResamplerMode.Pixelated
+	skeleton.ZIndex = 1
+	skeleton.Parent = gui
+
 	local sprite = Instance.new("ImageLabel")
 	sprite.Name = "Sprite"
 	sprite.AnchorPoint = Vector2.new(0.5, 1)
-	sprite.Position = UDim2.fromScale(0.5, 1)
-	sprite.Size = UDim2.fromScale(0.66, 0.66) -- 2 x 3 studs (16 x 24 px na escala do jogo)
+	sprite.Position = UDim2.fromScale(0.5, 0.9)
+	sprite.Size = UDim2.fromScale(0.33, 0.4) -- 1 x 1,8 studs: menor, sem poluir a tela
 	sprite.BackgroundTransparency = 1
 	sprite.Image = def.Icon
 	sprite.ScaleType = Enum.ScaleType.Fit
 	sprite.ResampleMode = Enum.ResamplerMode.Pixelated
+	sprite.ZIndex = 2
 	sprite.Parent = gui
 
 	local prompt = Instance.new("Frame")
 	prompt.Name = "Prompt"
 	prompt.AnchorPoint = Vector2.new(0.5, 1)
-	prompt.Position = UDim2.fromScale(0.5, 0.34)
+	prompt.Position = UDim2.fromScale(0.5, 0.44)
 	prompt.Size = UDim2.fromScale(1, 0.27)
 	prompt.BackgroundColor3 = BORDER
 	prompt.BackgroundTransparency = 0.08
@@ -108,13 +126,25 @@ local function buildBillboard(part, def)
 	label.Size = UDim2.fromScale(0.7, 0.9)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.Arcade
-	label.Text = "Pegar"
+	label.Text = "para vasculhar"
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.ZIndex = 2
 	label.Parent = prompt
 
+	-- barra de progresso do "segure E"
+	local progress = Instance.new("Frame")
+	progress.Name = "Progress"
+	progress.AnchorPoint = Vector2.new(0, 1)
+	progress.Position = UDim2.fromScale(0, 1)
+	progress.Size = UDim2.fromScale(0, 0.16)
+	progress.BackgroundColor3 = TRIM
+	progress.BorderSizePixel = 0
+	progress.ZIndex = 4
+	progress.Parent = prompt
+
+	prompt.ZIndex = 3
 	prompt.Parent = gui
 	gui.Parent = part
 end

@@ -56,6 +56,7 @@ local function attackStyle(kind)
 end
 
 local swordImages = {}
+local dustImage = nil
 
 function HitFeedback.new()
 	local self = setmetatable({ ShakeAmount = 0, Gui = nil, DamageFlash = nil, ParryFlash = nil }, HitFeedback)
@@ -254,13 +255,89 @@ function HitFeedback:Slash(origin, facing, kind)
 	end)
 end
 
+-- Poeira dos pés: nuvem pixel art que sobe e some.
+local DUST_COLORS = {
+	{ Color3.fromRGB(238, 228, 208), 210 },
+	{ Color3.fromRGB(208, 198, 178), 180 },
+	{ Color3.fromRGB(172, 162, 148), 140 },
+}
+
+local function makeDustImage()
+	local canvas = PixelCanvas.new(12, 8)
+	local art = {
+		"....####....",
+		"..##....##..",
+		".#...##...#.",
+		"#..#....#..#",
+		"#.#..##..#.#",
+		".#.#....#.#.",
+		"..#..##..#..",
+		"...######...",
+	}
+	for y, line in ipairs(art) do
+		for x = 1, #line do
+			if string.sub(line, x, x) == "#" then
+				local t = (y - 1) / 7
+				local color = t < 0.4 and DUST_COLORS[1] or (t < 0.75 and DUST_COLORS[2] or DUST_COLORS[3])
+				canvas:Set(x - 1, y - 1, color[1], color[2])
+			end
+		end
+	end
+	return canvas:ToEditableImage()
+end
+
+-- Nuvem de poeira no chão (pés). strength ~0.6 (andar) a 1.8 (aterrissar do rolamento).
+function HitFeedback:Dust(position, strength)
+	if not dustImage then
+		dustImage = makeDustImage()
+	end
+	strength = strength or 1
+
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one * 0.1
+	anchor.Position = position + Vector3.new((math.random() - 0.5) * 0.9, 0.15, (math.random() - 0.5) * 0.9)
+	anchor.Parent = Workspace
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromScale(1.0 * strength, 0.7 * strength)
+	billboard.AlwaysOnTop = false
+	billboard.LightInfluence = 0
+	billboard.Parent = anchor
+
+	local image = Instance.new("ImageLabel")
+	image.BackgroundTransparency = 1
+	image.Size = UDim2.fromScale(1, 1)
+	image.ImageContent = Content.fromObject(dustImage)
+	image.ResampleMode = Enum.ResamplerMode.Pixelated
+	image.ImageTransparency = 0.1
+	image.ImageColor3 = Color3.fromRGB(255, 250, 240)
+	image.Parent = billboard
+
+	local duration = 0.32 + strength * 0.12
+	TweenService:Create(billboard, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = UDim2.fromScale(2.1 * strength, 1.4 * strength),
+		StudsOffsetWorldSpace = Vector3.new(0, 0.6 * strength, 0),
+	}):Play()
+	TweenService:Create(image, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		ImageTransparency = 1,
+	}):Play()
+	task.delay(duration + 0.05, function()
+		anchor:Destroy()
+	end)
+end
+
 -- Estilos dos golpes de espada: arco leve, arco pesado e estocada da investida.
 local SWORD_STYLES = {
-	Light = { Radius = 26, Spread = 52, Thickness = 5, Range = 5.4, Aspect = 1,
+	Light = { Radius = 26, Spread = 55, Thickness = 5, Width = 4.2, Height = 4.2, Sweep = 36, Duration = 0.22,
 		Core = Color3.fromRGB(240, 250, 255), Edge = Color3.fromRGB(150, 200, 235), Tint = Color3.fromRGB(215, 238, 255) },
-	Heavy = { Radius = 30, Spread = 80, Thickness = 8, Range = 7.2, Aspect = 1,
+	Heavy = { Radius = 30, Spread = 82, Thickness = 9, Width = 6.2, Height = 6.2, Sweep = 52, Duration = 0.3,
 		Core = Color3.fromRGB(255, 250, 230), Edge = Color3.fromRGB(255, 170, 90), Tint = Color3.fromRGB(255, 222, 172) },
-	Dash = { Streak = true, Range = 8.4, Aspect = 0.32,
+	Dash = { Streak = true, Width = 5.0, Height = 1.8, Sweep = 0, Duration = 0.24,
 		Core = Color3.fromRGB(240, 250, 255), Edge = Color3.fromRGB(120, 220, 255), Tint = Color3.fromRGB(182, 240, 255) },
 }
 
@@ -281,19 +358,29 @@ local function makeSwordVfx(style)
 	else
 		for angle = -style.Spread, style.Spread do
 			local rad = math.rad(angle)
-			for t = 0, style.Thickness - 1 do
+			local taper = 1 - math.abs(angle) / style.Spread -- 1 no meio, 0 nas pontas
+			local thickness = math.max(1, math.floor(style.Thickness * (0.35 + taper * 0.65)))
+			for t = 0, thickness - 1 do
 				local r = style.Radius - t
 				local x = math.floor(cx + math.cos(rad) * r + 0.5)
 				local y = math.floor(cy + math.sin(rad) * r + 0.5)
-				local alpha = math.floor(255 * (1 - t / style.Thickness))
+				local alpha = math.floor(255 * (1 - t / thickness) * (0.45 + taper * 0.55))
 				canvas:Fill(x, y, 2, 2, t == 0 and style.Core or style.Edge, alpha)
+			end
+			-- faíscas nas pontas
+			if math.abs(angle) > style.Spread - 2 then
+				local x = math.floor(cx + math.cos(rad) * (style.Radius + 3) + 0.5)
+				local y = math.floor(cy + math.sin(rad) * (style.Radius + 3) + 0.5)
+				canvas:Set(x, y, style.Core, 220)
 			end
 		end
 	end
 	return canvas:ToEditableImage()
 end
 
--- VFX do ataque de espada: arco/estocada no chão, expandindo e sumindo.
+-- VFX do ataque de espada: arco na tela, girado para o lado que o personagem encara.
+-- Como a câmera é fixa (norte para cima), a rotação é determinística: 0 = direita,
+-- 90 = baixo, -90 = cima, 180 = esquerda.
 function HitFeedback:SwordSlash(origin, facing, kind)
 	local style = SWORD_STYLES[kind] or SWORD_STYLES.Light
 	local image = swordImages[kind]
@@ -302,47 +389,61 @@ function HitFeedback:SwordSlash(origin, facing, kind)
 		swordImages[kind] = image
 	end
 
-	local right = Vector3.new(facing.X, 0, facing.Z)
-	if right.Magnitude < 0.01 then
-		right = Vector3.new(0, 0, 1)
+	local flat = Vector3.new(facing.X, 0, facing.Z)
+	if flat.Magnitude < 0.01 then
+		flat = Vector3.new(0, 0, 1)
 	end
-	right = right.Unit
-	local up = Vector3.new(0, 1, 0)
+	flat = flat.Unit
+	local degrees = math.deg(math.atan2(flat.Z, flat.X))
 
-	local part = Instance.new("Part")
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Transparency = 1
-	part.Size = Vector3.new(style.Range, 0.1, style.Range * style.Aspect)
-	part.CFrame = CFrame.fromMatrix(origin + right * (style.Range * 0.3) + Vector3.new(0, 0.18, 0), right, up, right:Cross(up))
+	local function spawn(sizeMul, sweep, duration, transparency, rotationOffset)
+		local anchor = Instance.new("Part")
+		anchor.Name = "SwordVfxAnchor"
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.CanTouch = false
+		anchor.Transparency = 1
+		anchor.Size = Vector3.one * 0.1
+		anchor.Position = origin + Vector3.new(0, 1.5, 0)
+		anchor.Parent = Workspace
 
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Top
-	gui.AlwaysOnTop = true
-	gui.Adornee = part
-	gui.Parent = part
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "SwordVfx"
+		billboard.Size = UDim2.fromScale(style.Width * sizeMul, style.Height * sizeMul)
+		billboard.AlwaysOnTop = true
+		billboard.LightInfluence = 0
+		billboard.Parent = anchor
 
-	local label = Instance.new("ImageLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.ImageContent = Content.fromObject(image)
-	label.ImageColor3 = style.Tint
-	label.ResampleMode = Enum.ResamplerMode.Pixelated
-	label.Parent = gui
-	part.Parent = Workspace
+		local label = Instance.new("ImageLabel")
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.ImageContent = Content.fromObject(image)
+		label.ImageColor3 = style.Tint
+		label.ImageTransparency = transparency
+		label.ResampleMode = Enum.ResamplerMode.Pixelated
+		label.Rotation = degrees + rotationOffset
+		label.Parent = billboard
 
-	local duration = kind == "Heavy" and 0.3 or 0.2
-	TweenService:Create(label, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		ImageTransparency = 1,
-	}):Play()
-	TweenService:Create(part, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = part.Size + Vector3.new(1.6, 0, 1.6 * style.Aspect),
-	}):Play()
-	task.delay(duration + 0.05, function()
-		part:Destroy()
-	end)
+		TweenService:Create(label, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			ImageTransparency = 1,
+			Rotation = degrees + rotationOffset + sweep,
+			Size = UDim2.fromScale(1.3, 1.3),
+		}):Play()
+		task.delay(duration + 0.05, function()
+			anchor:Destroy()
+		end)
+	end
+
+	spawn(1, style.Sweep, style.Duration, 0, 0)
+	if kind == "Heavy" then
+		-- segunda camada, mais larga e lenta: dá peso ao golpe pesado
+		task.delay(0.05, function()
+			spawn(1.55, style.Sweep * 1.5, style.Duration * 1.6, 0.45, -12)
+		end)
+	end
 end
 
 function HitFeedback:Shockwave(position)

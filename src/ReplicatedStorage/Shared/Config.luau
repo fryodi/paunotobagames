@@ -57,7 +57,7 @@ Config.Character = {
 		WalkSword = { Frames = 60, Fps = 60 },
 		RunSword = { Frames = 30, Fps = 60 },
 		AttackSword = { Frames = 6, Durations = { 0.04, 0.05, 0.06, 0.07, 0.07, 0.07 } },
-		AttackSwordHeavy = { Frames = 10, Durations = { 0.08, 0.08, 0.10, 0.08, 0.08, 0.10, 0.10, 0.10, 0.08, 0.08 } },
+		AttackSwordHeavy = { Frames = 14, Durations = { 0.07, 0.07, 0.08, 0.08, 0.05, 0.05, 0.06, 0.06, 0.06, 0.07, 0.07, 0.07, 0.06, 0.03 } },
 		AttackSwordDash = { Frames = 8, Durations = { 0.05, 0.05, 0.06, 0.08, 0.10, 0.10, 0.08, 0.06 } },
 	},
 }
@@ -148,6 +148,13 @@ Config.Audio = {
 		DrawAsset = "rbxassetid://118405531547893",
 		DrawVolume = 0.35,
 	},
+	Search = {
+		-- sons de vasculhar: abre a mochila e revolve enquanto segura o E
+		OpenAsset = "rbxassetid://122625848431274",
+		OpenVolume = 0.40,
+		RummageAsset = "rbxassetid://9120258592",
+		RummageVolume = 0.25,
+	},
 	Pickup = {
 		-- sons da coleta da espada (sequência curta: brilho -> conquista -> sino no slot)
 		SparkleAsset = "rbxassetid://120214050697813",
@@ -165,6 +172,8 @@ Config.Audio = {
 Config.Items = {
 	SlotCount = 4,                -- 4 slots em cruz: cima, esquerda, direita, baixo
 	PickupRadius = 8,             -- studs (distância horizontal) para o prompt e para pegar
+	SearchHoldTime = 3,          -- segundos segurando E para vasculhar
+	SkeletonAsset = "rbxassetid://76069295951983", -- esqueleto pixel art deitado no chão
 	SpawnPosition = Vector3.new(3, 0, 6), -- ponto fixo da espada inicial (X, chão, Z)
 	PickupCooldown = 0.35,        -- trava no cliente/servidor entre tentativas
 	DropFolder = "DroppedItems",  -- pasta no Workspace com os itens no chão
@@ -193,6 +202,11 @@ Config.UI = {
 		SlotSize = 60,            -- moldura 12x12 px em escala 5x
 		SlotGap = 4,
 		SlotAsset = "rbxassetid://133030228832001", -- moldura pixel art do slot (12x12 em 5x = 60x60)
+	},
+	Loot = {
+		SlotSize = 56,
+		SlotGap = 6,
+		Padding = 12,
 	},
 }
 

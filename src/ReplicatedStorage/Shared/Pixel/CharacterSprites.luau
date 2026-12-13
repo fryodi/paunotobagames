@@ -251,8 +251,8 @@ end
 
 -- Espada na mão: a mão segura o cabo; pomo atrás, guarda dourada e lâmina de 2 px
 -- saem para a direção (dx, dy). Assim a empunhadura fica certa, sem a lâmina "torta".
-local function drawSword(c, hx, hy, dx, dy)
-	local length = 8
+local function drawSword(c, hx, hy, dx, dy, length)
+	length = length or 8
 	local px, py = -dy, dx -- perpendicular: largura da guarda e da lâmina
 
 	c:Set(hx - math.round(dx), hy - math.round(dy), PAL.W)          -- cabo na mão
@@ -340,27 +340,32 @@ local ATTACK_SWORD_POSES = {
 
 -- Ataque pesado: levanta a espada com o corpo e desce com força.
 local ATTACK_SWORD_HEAVY_POSES = {
-	[0] = { crouch = 1, arm = 1, sword = true, swordX = 0.4, swordY = -0.9 },
-	[1] = { crouch = 2, arm = 2, sword = true, swordX = 0.6, swordY = -0.8 },
-	[2] = { crouch = 2, arm = 3, sword = true, swordX = 0.8, swordY = -0.6 },
-	[3] = { crouch = 1, arm = 3, sword = true, swordX = 0.9, swordY = -0.4 },
-	[4] = { crouch = 0, lean = 2, arm = -1, sword = true, swordX = 0.2, swordY = 1 },
-	[5] = { crouch = 1, lean = 2, arm = -2, sword = true, swordX = -0.4, swordY = 0.9 },
-	[6] = { crouch = 2, lean = 1, arm = -2, sword = true, swordX = -0.8, swordY = 0.6 },
-	[7] = { crouch = 3, arm = -1, sword = true, swordX = -0.9, swordY = 0.3 },
-	[8] = { crouch = 2, arm = -1, sword = true, swordX = -0.4, swordY = 0.9 },
-	[9] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
+	[0] = { crouch = 1, arm = 1, sword = true, swordX = 0.5, swordY = -0.85 },
+	[1] = { crouch = 2, arm = 2, sword = true, swordX = 0.35, swordY = -0.93 },
+	[2] = { crouch = 2, lean = -1, arm = 3, sword = true, swordX = 0.15, swordY = -0.99 },
+	[3] = { crouch = 1, lean = -1, arm = 3, sword = true, swordX = 0, swordY = -1 },
+	[4] = { crouch = 0, arm = 2, sword = true, swordX = 0.1, swordY = -0.99 },
+	[5] = { crouch = 0, lean = 1, arm = 0, sword = true, swordX = 0.25, swordY = 0.97 },
+	[6] = { crouch = 2, lean = 2, arm = -2, sword = true, swordX = 0.4, swordY = 0.9 },
+	[7] = { crouch = 3, lean = 2, arm = -3, sword = true, swordX = -0.2, swordY = 0.98 },
+	[8] = { crouch = 3, lean = 2, arm = -3, sword = true, swordX = -0.7, swordY = 0.7 },
+	[9] = { crouch = 2, lean = 1, arm = -2, sword = true, swordX = -0.5, swordY = 0.85 },
+	[10] = { crouch = 2, arm = -2, sword = true, swordX = -0.2, swordY = 0.98 },
+	[11] = { crouch = 1, arm = -1, sword = true, swordX = 0, swordY = 1 },
+	[12] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
+	[13] = { crouch = 0, sword = true, swordX = 0, swordY = 1 },
 }
 
 -- Investida: recua, avança o corpo e empala com a espada à frente.
 local ATTACK_SWORD_DASH_POSES = {
 	[0] = { crouch = 2, arm = 1, sword = true, swordX = 0.3, swordY = 0.95 },
-	[1] = { crouch = 3, arm = 2, sword = true, swordX = 0.2, swordY = 0.98 },
-	[2] = { crouch = 1, lean = 2, arm = -2, sword = true, swordX = 0, swordY = 1 },
-	[3] = { crouch = 0, lean = 3, arm = -3, sword = true, swordX = 0, swordY = 1 },
-	[4] = { crouch = 0, lean = 2, arm = -3, sword = true, swordX = 0.05, swordY = 1 },
-	[5] = { crouch = 1, lean = 1, arm = -2, sword = true, swordX = 0.1, swordY = 1 },
-	[6] = { crouch = 2, arm = -1, sword = true, swordX = 0.2, swordY = 0.98 },
+	[1] = { crouch = 4, arm = 2, sword = true, swordX = 0.2, swordY = 0.98 },
+	-- estocada: pernas esticadas, corpo jogado para frente e braço reto com a espada à frente
+	[2] = { crouch = 1, lean = 2, arm = -4, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 6 },
+	[3] = { crouch = 0, lean = 2, arm = -5, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 7 },
+	[4] = { crouch = 0, lean = 2, arm = -5, swing = 4, shiftX = 3, sword = true, thrust = true, swordLength = 7 },
+	[5] = { crouch = 1, lean = 2, arm = -4, swing = 3, shiftX = 2, sword = true, thrust = true, swordLength = 6 },
+	[6] = { crouch = 2, arm = -2, sword = true, swordX = 0.2, swordY = 0.98 },
 	[7] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
 }
 
@@ -411,6 +416,8 @@ local function renderFrame(dir, pose)
 	local armSwing = pose.arm or swing
 	local lift = pose.lift or 0
 	local sway = pose.sway or 0
+	-- deslocamento lateral só na vista de lado (dá espaço para a estocada sair do corpo)
+	local shift = (pose.shiftX and dir == "Left") and pose.shiftX or 0
 
 	local hipY = 22 - bob + crouch
 	local torsoTop = 14 - bob + drop + crouch
@@ -420,48 +427,57 @@ local function renderFrame(dir, pose)
 	local handX, handY
 
 	if dir == "Down" or dir == "Up" then
-		drawLegFront(body, 5, hipY - lift, FOOT - math.max(0, swing) - lift)
-		drawLegFront(body, 8, hipY - lift, FOOT - math.max(0, -swing) - lift)
-		drawTorso(body, 4 + sway, 11 + sway, torsoTop, torsoBottom)
+		drawLegFront(body, 5 + shift, hipY - lift, FOOT - math.max(0, swing) - lift)
+		drawLegFront(body, 8 + shift, hipY - lift, FOOT - math.max(0, -swing) - lift)
+		drawTorso(body, 4 + sway + shift, 11 + sway + shift, torsoTop, torsoBottom)
 		local armShift = math.clamp(armSwing, -1, 1)
 		local rightShift = pose.armSame and armShift or -armShift
 		if pose.swordSteady then
 			rightShift = math.round(rightShift * 0.25) -- braço da espada quase firme ao andar
+		elseif pose.thrust then
+			rightShift = -math.round(armSwing) -- braço esticado de verdade na estocada
 		end
-		drawArmFront(body, 2 + sway, torsoTop + 1 + armShift, armRows, true)
+		drawArmFront(body, 2 + sway + shift, torsoTop + 1 + armShift, armRows, true)
 		if not pose.raiseArm then
-			drawArmFront(body, 12 + sway, torsoTop + 1 + rightShift, armRows, false)
+			drawArmFront(body, 12 + sway + shift, torsoTop + 1 + rightShift, armRows, false)
 		end
-		body:Stamp(dir == "Down" and HEAD_FRONT or HEAD_BACK, 3 + sway, headTop, PAL)
+		body:Stamp(dir == "Down" and HEAD_FRONT or HEAD_BACK, 3 + sway + shift, headTop, PAL)
 		if pose.raiseArm then
-			drawArmUp(body, 12 + sway, torsoTop + 1)
+			drawArmUp(body, 12 + sway + shift, torsoTop + 1)
 		end
-		handX = 12 + sway
+		handX = 12 + sway + shift
 		handY = torsoTop + 5 + rightShift
 	else -- "Left" (Right é gerado espelhando)
 		local farArm = pose.armSame and armSwing or -armSwing
 		local nearArm = pose.swordSteady and math.round(armSwing * 0.25) or armSwing
-		drawArmSide(body, 7 - lean + sway, torsoTop + 1, armRows, farArm, true)
-		drawLegSide(body, 6, hipY - lift, FOOT - lift, swing, true)
-		drawLegSide(body, 6, hipY - lift, FOOT - lift, -swing, false)
-		drawTorso(body, 5 - lean + sway, 10 - lean + sway, torsoTop, torsoBottom)
+		drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, farArm, true)
+		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, swing, true)
+		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, -swing, false)
+		drawTorso(body, 5 - lean + sway + shift, 10 - lean + sway + shift, torsoTop, torsoBottom)
 		if not pose.raiseArm then
-			drawArmSide(body, 7 - lean + sway, torsoTop + 1, armRows, nearArm, false)
+			drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, nearArm, false)
 		end
-		body:Stamp(HEAD_SIDE, 3 - lean + sway, headTop, PAL)
+		body:Stamp(HEAD_SIDE, 3 - lean + sway + shift, headTop, PAL)
 		if pose.raiseArm then
-			drawArmUp(body, 9 - lean + sway, torsoTop + 1)
+			drawArmUp(body, 9 - lean + sway + shift, torsoTop + 1)
 		end
-		handX = 7 - lean + sway + nearArm
+		handX = 7 - lean + sway + shift + nearArm
 		handY = torsoTop + 5
 	end
 
 	if pose.sword then
-		local swordX = pose.swordX
+		local swordX, swordY = pose.swordX, pose.swordY
+		if pose.thrust then
+			if dir == "Down" or dir == "Up" then
+				swordX, swordY = 0, 1
+			else
+				swordX, swordY = -1, 0
+			end
+		end
 		if not swordX then
 			swordX = (dir == "Down" or dir == "Up") and 0 or -0.3
 		end
-		drawSword(body, handX, handY, swordX, pose.swordY or 0.95)
+		drawSword(body, handX, handY, swordX, swordY or 0.95, pose.swordLength)
 	end
 
 	return compose(body, nil, pose.glow)
