@@ -297,7 +297,6 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 	end
 
 	local combatState = combat:Update(dt, state)
-	skillTree:Update(dt)
 	environment:Update(dt, state)
 	combatHud:Update(dt, stamina, combatState)
 	staminaHud:Update(stamina, dt)

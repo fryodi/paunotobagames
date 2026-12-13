@@ -41,13 +41,6 @@ local function recompute(player)
 	player:SetAttribute("SkillHealthBonus", health)
 	player:SetAttribute("SkillStaminaBonus", stamina)
 
-	local base = player:GetAttribute("BaseMaxStamina")
-	if not base then
-		base = player:GetAttribute("MaxStamina") or 100
-		player:SetAttribute("BaseMaxStamina", base)
-	end
-	player:SetAttribute("MaxStamina", base + stamina)
-
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		local maxHealth = CombatConfig.Player.MaxHealth + health

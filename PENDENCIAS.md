@@ -20,19 +20,32 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 9 | Zoom dedicado ao "pegar a espada" (evento de equipar) | Camera | aberto | - |
 | 10 | Reflexo realista na agua (hoje Glass + Reflectance) | Mundo/clima | aberto | - |
 | 11 | Rodar `luau-analyze`/testes de sintaxe no CI | QA | aberto | - |
-| 14 | Preservar stamina da conta ao desbloquear habilidades e após respawn | Progressão | aberto | - |
-| 15 | Corrigir seleção e confirmação da árvore de habilidades por teclado e controle | UI | aberto | - |
-| 16 | Corrigir ondulação quando EditableImage falha e evitar atualizar partículas ocultas | Mundo/clima | aberto | - |
+| 15 | Validar a árvore de habilidades com controle físico (D-pad, A, B) | UI / QA | aberto | - |
+| 17 | Corrigir o eixo dos cilindros do CityBuilder e aplicar seletivamente às instâncias já geradas | Cidade | aberto | - |
+| 18 | Unificar a stamina de guarda com o estado autoritativo do servidor | Combate | aberto | - |
+| 19 | Preservar o bônus de vida da run ao recalcular habilidades | Progressão | aberto | - |
+| 20 | Verificar altura entre personagem e item na seleção e na coleta | Inventário | aberto | - |
 
 ### Estado da auditoria e do riposte
 
 - **#12** — Auditoria em Edit no lugar `101664621992799`: 34 scripts no Studio, 33 no Git. 24 coincidiram em caminho, classe e assinatura da fonte normalizada. Nove versões divergentes e o módulo `LootMenu` foram exportados do Studio e conferidos com suas assinaturas.
 - **#13** — A versão exportada de `CombatController` já corrige o uso de tempos de parry no riposte e usa 0,05 s, 0,12 s e 0,20 s. Play no cliente confirmou a sequência de fases, um pedido e uma chamada de impacto.
 
+### Cobertura da auditoria
+
+- Inventário em Play: pedido distante recusado, espada próxima concedida e repetição sem duplicar. A validação atual usa só distância horizontal, registrada no #20.
+- Cidade em Play: seis grupos existentes (ruas, muralhas, praça, casas, landmarks e objetos). A contagem é de filhos de cada grupo, não de edifícios. A auditoria não recriou a cidade nem refez o percurso manual pelos interiores.
+- Combate: as ondas estão desligadas e o boss na configuração atual tem 650 de HP. O teste de mudança de fase usou uma instância isolada da IA, sem ativar as ondas do lugar.
+- Árvore de habilidades: segurar D moveu um único nó, a seta navegou para o próximo e E confirmou apenas o selecionado. Tab encerrou o painel. A confirmação pelo gamepad usa `Activated`; a injeção de D-pad do MCP não mudou a seleção em Play, então falta teste físico.
+- Persistência e áudio: a API de DataStore está indisponível neste Studio, e o código só contém persistência da stamina da conta. Áudio dedicado, persistência de habilidades e as demais pendências da tabela ainda precisam de trabalho.
+
 ## Concluido
 
+- #14 — Base da conta separada dos bônus de habilidade e de run. Em Play, base 122, Fôlego +10, bônus de run +15, reset do bônus e respawn. O servidor recusou `Mestre` sem pré-requisito e cobrou Fôlego uma só vez.
+- #16 — Clima atualiza somente a camada ativa. A poça usa formato circular, raio atual e altura no contato, e a ondulação só cria instâncias após obter a imagem. Validado em Play para chuva, neve, tempo limpo e limites da poça. A falta de permissão para `EditableImage` não foi forçada no lugar.
+
 - #13 — Riposte validado em Play após importar a correção que já estava no Studio.
-- Boss — Reproduzido em Play o stagger que prendia a invulnerabilidade. Após a correção, a transição preservou a proteção, disparou uma única onda de choque e voltou a aceitar dano. Investida e slam sem alvo encerraram como erro de mira, sem exceção. O servidor também deixou de conceder roubo de vida ou sinalizar acerto quando o inimigo rejeita o dano.
+- Boss — Reproduzido em Play o stagger que prendia a invulnerabilidade. Após a correção, a transição preservou a proteção, disparou uma única onda de choque e voltou a aceitar dano. Investida e slam sem alvo terminaram como ataques errados, sem exceção. O servidor também deixou de conceder roubo de vida ou sinalizar acerto quando o inimigo rejeita o dano.
 - Respawn — Com as ondas desativadas, matar o personagem em Play gerou um único novo personagem. Cidade, personagem, remotes e estados de clima carregaram. A API de DataStore estava desligada no Studio e o fallback da stamina foi exercitado.
 
 - #12 — Comparação e exportação das divergências entre Studio e Git.

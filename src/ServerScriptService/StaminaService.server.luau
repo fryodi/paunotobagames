@@ -3,8 +3,8 @@
 
 	Regra: o primeiro login sorteia um valor entre Config.Stamina.Min e Max. Esse número vira a stamina
 	máxima da CONTA e é carregado igual em todos os logins seguintes (salvo no DataStore).
-	O valor fica no atributo "MaxStamina" do Player e é replicado para o cliente, que cuida do gasto e da
-	recuperação (ver StaminaController).
+	O valor da conta fica em "BaseMaxStamina". O teto efetivo, com bônus de habilidade e de run,
+	fica em "MaxStamina" e é replicado para o cliente (ver StaminaController).
 
 	Rede de segurança: se o DataStore falhar, o valor da conta continua estável porque o sorteio é
 	derivado do UserId (mesmo número sempre). Quando o DataStore volta, ele é salvo de verdade.
@@ -84,6 +84,15 @@ local function saveMaxStamina(player, value)
 	end, "salvar " .. player.Name)
 end
 
+local function updateMaxStamina(player)
+	local base = player:GetAttribute("BaseMaxStamina")
+	if base then
+		player:SetAttribute("MaxStamina", base
+			+ (player:GetAttribute("SkillStaminaBonus") or 0)
+			+ (player:GetAttribute("RunStaminaBonus") or 0))
+	end
+end
+
 local function assignStamina(player)
 	if assigned[player] then
 		return
@@ -110,7 +119,17 @@ local function assignStamina(player)
 		end
 	end
 
-	player:SetAttribute("MaxStamina", maxStamina)
+	if player.Parent ~= Players then
+		return
+	end
+	player:GetAttributeChangedSignal("SkillStaminaBonus"):Connect(function()
+		updateMaxStamina(player)
+	end)
+	player:GetAttributeChangedSignal("RunStaminaBonus"):Connect(function()
+		updateMaxStamina(player)
+	end)
+	player:SetAttribute("BaseMaxStamina", maxStamina)
+	updateMaxStamina(player)
 	print(("[Stamina] %s: máxima %d (%s)"):format(player.Name, maxStamina, source))
 end
 

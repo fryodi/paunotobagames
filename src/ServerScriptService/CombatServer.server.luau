@@ -317,8 +317,8 @@ local function applyReward(player, rewardId)
 			humanoid.Health = humanoid.MaxHealth
 		end
 	elseif rewardId == "Stamina" then
-		local current = player:GetAttribute("MaxStamina") or 100
-		player:SetAttribute("MaxStamina", current + 15)
+		local bonus = player:GetAttribute("RunStaminaBonus") or 0
+		player:SetAttribute("RunStaminaBonus", bonus + 15)
 	elseif rewardId == "Heal" then
 		if humanoid then
 			humanoid.Health = humanoid.MaxHealth
@@ -445,6 +445,7 @@ task.spawn(function()
 						getState(player).damageMul = 1
 						getState(player).healthBonus = 0
 						player:SetAttribute("DamageMul", 1)
+						player:SetAttribute("RunStaminaBonus", 0)
 						player:LoadCharacter()
 						task.wait(1)
 						startRun(player)
@@ -484,6 +485,7 @@ local function onCharacter(player, character)
 				s.damageMul = 1
 				s.healthBonus = 0
 				player:SetAttribute("DamageMul", 1)
+				player:SetAttribute("RunStaminaBonus", 0)
 				player:LoadCharacter()
 				task.wait(1.5)
 				startRun(player)

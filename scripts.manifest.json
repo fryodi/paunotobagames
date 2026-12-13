@@ -5,14 +5,14 @@
     "chars": 3301
   },
   "ReplicatedStorage.Shared.Config": {
-    "path": "src/ReplicatedStorage/Shared/Config.luau",
     "class": "ModuleScript",
-    "chars": 8356
+    "path": "src/ReplicatedStorage/Shared/Config.luau",
+    "chars": 8283
   },
   "ReplicatedStorage.Shared.Pixel.CharacterSprites": {
-    "path": "src/ReplicatedStorage/Shared/Pixel/CharacterSprites.luau",
     "class": "ModuleScript",
-    "chars": 20586
+    "path": "src/ReplicatedStorage/Shared/Pixel/CharacterSprites.luau",
+    "chars": 20511
   },
   "ReplicatedStorage.Shared.Pixel.DirtTexture": {
     "class": "ModuleScript",
@@ -37,12 +37,12 @@
   "ServerScriptService.Combat.EnemyAI": {
     "class": "ModuleScript",
     "path": "src/ServerScriptService/Combat/EnemyAI.luau",
-    "chars": 9270
+    "chars": 9323
   },
   "ServerScriptService.CombatServer": {
     "class": "Script",
     "path": "src/ServerScriptService/CombatServer.server.luau",
-    "chars": 15595
+    "chars": 15816
   },
   "ServerScriptService.EnvironmentService": {
     "class": "Script",
@@ -50,19 +50,19 @@
     "chars": 1497
   },
   "ServerScriptService.ItemService": {
-    "path": "src/ServerScriptService/ItemService.server.luau",
     "class": "Script",
-    "chars": 8482
+    "path": "src/ServerScriptService/ItemService.server.luau",
+    "chars": 8459
   },
   "ServerScriptService.SkillService": {
     "class": "Script",
     "path": "src/ServerScriptService/SkillService.server.luau",
-    "chars": 3238
+    "chars": 3015
   },
   "ServerScriptService.StaminaService": {
     "class": "Script",
     "path": "src/ServerScriptService/StaminaService.server.luau",
-    "chars": 3827
+    "chars": 4408
   },
   "ServerScriptService.World.CityBuilder": {
     "class": "ModuleScript",
@@ -70,9 +70,9 @@
     "chars": 33083
   },
   "StarterPlayer.StarterPlayerScripts.Client.AudioController": {
-    "path": "src/StarterPlayer/StarterPlayerScripts/Client/AudioController.luau",
     "class": "ModuleScript",
-    "chars": 9893
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/AudioController.luau",
+    "chars": 9863
   },
   "StarterPlayer.StarterPlayerScripts.Client.AvatarHider": {
     "class": "ModuleScript",
@@ -85,9 +85,9 @@
     "chars": 2948
   },
   "StarterPlayer.StarterPlayerScripts.Client.CombatController": {
-    "path": "src/StarterPlayer/StarterPlayerScripts/Client/CombatController.luau",
     "class": "ModuleScript",
-    "chars": 6495
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/CombatController.luau",
+    "chars": 6493
   },
   "StarterPlayer.StarterPlayerScripts.Client.CombatHud": {
     "class": "ModuleScript",
@@ -102,22 +102,27 @@
   "StarterPlayer.StarterPlayerScripts.Client.EnvironmentVisuals": {
     "class": "ModuleScript",
     "path": "src/StarterPlayer/StarterPlayerScripts/Client/EnvironmentVisuals.luau",
-    "chars": 14392
+    "chars": 14854
   },
   "StarterPlayer.StarterPlayerScripts.Client.HitFeedback": {
-    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HitFeedback.luau",
     "class": "ModuleScript",
-    "chars": 18827
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/HitFeedback.luau",
+    "chars": 18817
   },
   "StarterPlayer.StarterPlayerScripts.Client.InventoryHud": {
     "class": "ModuleScript",
     "path": "src/StarterPlayer/StarterPlayerScripts/Client/InventoryHud.luau",
     "chars": 9168
   },
-  "StarterPlayer.StarterPlayerScripts.Client.PlayerController": {
-    "path": "src/StarterPlayer/StarterPlayerScripts/Client/PlayerController.luau",
+  "StarterPlayer.StarterPlayerScripts.Client.LootMenu": {
     "class": "ModuleScript",
-    "chars": 8641
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/LootMenu.luau",
+    "chars": 7350
+  },
+  "StarterPlayer.StarterPlayerScripts.Client.PlayerController": {
+    "class": "ModuleScript",
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/PlayerController.luau",
+    "chars": 8605
   },
   "StarterPlayer.StarterPlayerScripts.Client.RollAbility": {
     "class": "ModuleScript",
@@ -150,9 +155,9 @@
     "chars": 3848
   },
   "StarterPlayer.StarterPlayerScripts.Client.WorldItems": {
-    "path": "src/StarterPlayer/StarterPlayerScripts/Client/WorldItems.luau",
     "class": "ModuleScript",
-    "chars": 6684
+    "path": "src/StarterPlayer/StarterPlayerScripts/Client/WorldItems.luau",
+    "chars": 6674
   },
   "StarterPlayer.StarterPlayerScripts.Client.WorldVisuals": {
     "class": "ModuleScript",
@@ -160,13 +165,8 @@
     "chars": 3143
   },
   "StarterPlayer.StarterPlayerScripts.ClientMain": {
-    "path": "src/StarterPlayer/StarterPlayerScripts/ClientMain.client.luau",
     "class": "LocalScript",
-    "chars": 13961
-  },
-  "StarterPlayer.StarterPlayerScripts.Client.LootMenu": {
-    "path": "src/StarterPlayer/StarterPlayerScripts/Client/LootMenu.luau",
-    "class": "ModuleScript",
-    "chars": 7365
+    "path": "src/StarterPlayer/StarterPlayerScripts/ClientMain.client.luau",
+    "chars": 13908
   }
 }

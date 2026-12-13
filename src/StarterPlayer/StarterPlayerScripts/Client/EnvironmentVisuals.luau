@@ -42,10 +42,14 @@ local function lerpColor(a, b, t)
 	return a:Lerp(b, t)
 end
 
-local ringImage
+local ringContent
+local ringUnavailable = false
 
-local function getRingImage()
-	if not ringImage then
+local function getRingContent()
+	if ringContent or ringUnavailable then
+		return ringContent
+	end
+	local ok, content = pcall(function()
 		local canvas = PixelCanvas.new(32, 32)
 		for angle = 0, 359 do
 			local rad = math.rad(angle)
@@ -53,9 +57,14 @@ local function getRingImage()
 			local y = math.floor(16 + math.sin(rad) * 13 + 0.5)
 			canvas:Fill(x, y, 2, 2, Color3.new(1, 1, 1), 210)
 		end
-		ringImage = canvas:ToEditableImage()
+		return Content.fromObject(canvas:ToEditableImage())
+	end)
+	if ok then
+		ringContent = content
+	else
+		ringUnavailable = true
 	end
-	return ringImage
+	return ringContent
 end
 
 function EnvironmentVisuals.new()
@@ -90,11 +99,13 @@ function EnvironmentVisuals.new()
 	local rainLayer = Instance.new("Frame")
 	rainLayer.Size = UDim2.fromScale(1, 1)
 	rainLayer.BackgroundTransparency = 1
+	rainLayer.Visible = false
 	rainLayer.Parent = gui
 
 	local snowLayer = Instance.new("Frame")
 	snowLayer.Size = UDim2.fromScale(1, 1)
 	snowLayer.BackgroundTransparency = 1
+	snowLayer.Visible = false
 	snowLayer.Parent = gui
 
 	gui.Parent = playerGui
@@ -176,6 +187,7 @@ end
 function EnvironmentVisuals:_spawnPuddle(position, radius)
 	local part = Instance.new("Part")
 	part.Name = "Puddle"
+	part.Shape = Enum.PartType.Cylinder
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
@@ -189,7 +201,7 @@ function EnvironmentVisuals:_spawnPuddle(position, radius)
 	part.CFrame = CFrame.new(position + Vector3.new(0, 0.04, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	part.Parent = Workspace
 
-	local puddle = { Part = part, Radius = radius, Target = radius, Alive = true }
+	local puddle = { Part = part, Target = radius }
 	table.insert(self.Puddles, puddle)
 	TweenService:Create(part, TweenInfo.new(12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.new(0.06, radius * 2, radius * 2),
@@ -212,7 +224,7 @@ function EnvironmentVisuals:_trySpawnPuddle()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 	local hit = Workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -14, 0), params)
-	if hit then
+	if hit and hit.Normal.Y > 0.95 then
 		self:_spawnPuddle(hit.Position, 1.6 + math.random() * 1.8)
 	end
 end
@@ -222,10 +234,15 @@ function EnvironmentVisuals:_spawnRipple()
 		return
 	end
 	local puddle = self.Puddles[math.random(#self.Puddles)]
-	if not puddle.Alive or not puddle.Part.Parent then
+	if not puddle.Part.Parent then
 		return
 	end
-	local offset = Vector3.new((math.random() - 0.5) * puddle.Radius * 1.2, 0, (math.random() - 0.5) * puddle.Radius * 1.2)
+	local content = getRingContent()
+	if not content then
+		return
+	end
+	local diameter = puddle.Part.Size.Y
+	local offset = Vector3.new((math.random() - 0.5) * diameter * 0.6, 0, (math.random() - 0.5) * diameter * 0.6)
 	local base = puddle.Part.Position + offset
 
 	local part = Instance.new("Part")
@@ -248,7 +265,7 @@ function EnvironmentVisuals:_spawnRipple()
 	local image = Instance.new("ImageLabel")
 	image.BackgroundTransparency = 1
 	image.Size = UDim2.fromScale(1, 1)
-	image.ImageContent = Content.fromObject(getRingImage())
+	image.ImageContent = content
 	image.ImageColor3 = Color3.fromRGB(210, 225, 240)
 	image.ImageTransparency = 0.25
 	image.ResampleMode = Enum.ResamplerMode.Pixelated
@@ -267,9 +284,9 @@ end
 
 function EnvironmentVisuals:_footInPuddle(footPosition)
 	for _, puddle in ipairs(self.Puddles) do
-		if puddle.Alive and puddle.Part.Parent then
+		if puddle.Part.Parent then
 			local delta = puddle.Part.Position - footPosition
-			if Vector2.new(delta.X, delta.Z).Magnitude < puddle.Radius * 0.9 then
+			if math.abs(delta.Y) < 0.35 and Vector2.new(delta.X, delta.Z).Magnitude < puddle.Part.Size.Y * 0.45 then
 				return true
 			end
 		end
@@ -326,7 +343,11 @@ function EnvironmentVisuals:Update(dt, state)
 		self.Season = seasonName
 		self:_applySeason(seasonName)
 	end
-	self.Weather = weatherName
+	if self.Weather ~= weatherName then
+		self.Weather = weatherName
+		self.RainLayer.Visible = weather.Rain > 0
+		self.SnowLayer.Visible = weather.Snow > 0
+	end
 
 	local dim = 1 - weather.Dim
 	local target = {
@@ -362,25 +383,27 @@ function EnvironmentVisuals:Update(dt, state)
 	self.TintFrame.BackgroundColor3 = self.Tint.Color
 	self.TintFrame.BackgroundTransparency = 1 - self.Tint.Weight * 0.35
 
-	for _, drop in ipairs(self.Rain) do
-		drop.Y += drop.Speed * dt
-		if drop.Y > viewport.Y then
-			drop.Y = -drop.Frame.AbsoluteSize.Y
-			drop.X = math.random()
+	if self.RainLayer.Visible then
+		for _, drop in ipairs(self.Rain) do
+			drop.Y += drop.Speed * dt
+			if drop.Y > viewport.Y then
+				drop.Y = -drop.Frame.AbsoluteSize.Y
+				drop.X = math.random()
+			end
+			drop.Frame.Position = UDim2.new(drop.X, 0, 0, drop.Y)
 		end
-		drop.Frame.Position = UDim2.new(drop.X, 0, 0, drop.Y)
-		drop.Frame.Visible = weather.Rain > 0
 	end
 
-	for _, flake in ipairs(self.Snow) do
-		flake.Sway += dt * 1.5
-		flake.Y += flake.Speed * dt
-		if flake.Y > viewport.Y then
-			flake.Y = -8
-			flake.X = math.random()
+	if self.SnowLayer.Visible then
+		for _, flake in ipairs(self.Snow) do
+			flake.Sway += dt * 1.5
+			flake.Y += flake.Speed * dt
+			if flake.Y > viewport.Y then
+				flake.Y = -8
+				flake.X = math.random()
+			end
+			flake.Frame.Position = UDim2.new(flake.X + math.sin(flake.Sway) * 0.02, 0, 0, flake.Y)
 		end
-		flake.Frame.Position = UDim2.new(flake.X + math.sin(flake.Sway) * 0.02, 0, 0, flake.Y)
-		flake.Frame.Visible = weather.Snow > 0
 	end
 
 	self.PuddleTimer += dt
@@ -406,7 +429,6 @@ function EnvironmentVisuals:Update(dt, state)
 					end
 					table.remove(self.Puddles, i)
 				else
-					puddle.Radius = puddle.Target
 					TweenService:Create(puddle.Part, TweenInfo.new(2), {
 						Size = Vector3.new(0.06, puddle.Target * 2, puddle.Target * 2),
 					}):Play()
