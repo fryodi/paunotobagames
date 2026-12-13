@@ -36,8 +36,6 @@ pelo MCP do Studio.
 ## Onde cada coisa mora
 - Pendencias vivas: `PENDENCIAS.md` (atualizar sempre).
 - Guia de conexao/sincronizacao para IAs e pessoas: `PROMPT_GITHUB.md`.
-
-## Onde cada coisa mora
 - Combate/inimigos: `src/ServerScriptService/CombatServer.server.luau`,
   `src/ServerScriptService/Combat/EnemyAI.luau`.
 - Skill tree: `src/ServerScriptService/SkillService.server.luau`,
