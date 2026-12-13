@@ -172,6 +172,7 @@ Config.Audio = {
 Config.Items = {
 	SlotCount = 4,                -- 4 slots em cruz: cima, esquerda, direita, baixo
 	PickupRadius = 8,             -- studs (distância horizontal) para o prompt e para pegar
+	PickupHeight = 5,             -- diferença vertical máxima entre item e HumanoidRootPart
 	SearchHoldTime = 3,          -- segundos segurando E para vasculhar
 	SkeletonAsset = "rbxassetid://76069295951983", -- esqueleto pixel art deitado no chão
 	SpawnPosition = Vector3.new(3, 0, 6), -- ponto fixo da espada inicial (X, chão, Z)

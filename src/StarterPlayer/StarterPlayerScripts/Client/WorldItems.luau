@@ -201,7 +201,8 @@ function WorldItems:Update(dt)
 				if root then
 					local delta = part.Position - root.Position
 					local distance = Vector3.new(delta.X, 0, delta.Z).Magnitude
-					if distance <= self.Items.PickupRadius and (not bestDistance or distance < bestDistance) then
+					if math.abs(delta.Y) <= self.Items.PickupHeight
+						and distance <= self.Items.PickupRadius and (not bestDistance or distance < bestDistance) then
 						best, bestDistance = part, distance
 					end
 				end

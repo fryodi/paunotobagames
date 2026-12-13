@@ -248,7 +248,7 @@ pickupRemote.OnServerEvent:Connect(function(player, part)
 	end
 
 	local delta = part.Position - root.Position
-	if Vector3.new(delta.X, 0, delta.Z).Magnitude > Items.PickupRadius + 2 then
+	if math.abs(delta.Y) > Items.PickupHeight or Vector3.new(delta.X, 0, delta.Z).Magnitude > Items.PickupRadius + 2 then
 		return
 	end
 

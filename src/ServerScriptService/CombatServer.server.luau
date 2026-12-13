@@ -52,7 +52,7 @@ local playerStates = {}
 local function getState(player)
 	local state = playerStates[player]
 	if not state then
-		state = { attackReadyAt = 0, parryReadyAt = 0, rollReadyAt = 0, damageMul = 1, healthBonus = 0, riposteEnemy = nil }
+		state = { attackReadyAt = 0, parryReadyAt = 0, rollReadyAt = 0, damageMul = 1, riposteEnemy = nil }
 		playerStates[player] = state
 	end
 	return state
@@ -311,9 +311,10 @@ local function applyReward(player, rewardId)
 		state.damageMul *= 1.15
 		player:SetAttribute("DamageMul", state.damageMul)
 	elseif rewardId == "Health" then
-		state.healthBonus += 25
+		local bonus = player:GetAttribute("RunHealthBonus") or 0
+		player:SetAttribute("RunHealthBonus", bonus + 25)
 		if humanoid then
-			humanoid.MaxHealth += 25
+			humanoid.MaxHealth = P.MaxHealth + bonus + 25 + (player:GetAttribute("SkillHealthBonus") or 0)
 			humanoid.Health = humanoid.MaxHealth
 		end
 	elseif rewardId == "Stamina" then
@@ -443,7 +444,7 @@ task.spawn(function()
 					local player = Players:GetPlayers()[1]
 					if player then
 						getState(player).damageMul = 1
-						getState(player).healthBonus = 0
+						player:SetAttribute("RunHealthBonus", 0)
 						player:SetAttribute("DamageMul", 1)
 						player:SetAttribute("RunStaminaBonus", 0)
 						player:LoadCharacter()
@@ -463,7 +464,7 @@ end)
 local function onCharacter(player, character)
 	local humanoid = character:WaitForChild("Humanoid")
 	local state = getState(player)
-	humanoid.MaxHealth = P.MaxHealth + state.healthBonus + (player:GetAttribute("SkillHealthBonus") or 0)
+	humanoid.MaxHealth = P.MaxHealth + (player:GetAttribute("RunHealthBonus") or 0) + (player:GetAttribute("SkillHealthBonus") or 0)
 	humanoid.Health = humanoid.MaxHealth
 	player:SetAttribute("DamageMul", state.damageMul)
 	player:SetAttribute("Blocking", false)
@@ -483,7 +484,7 @@ local function onCharacter(player, character)
 			if player.Parent then
 				local s = getState(player)
 				s.damageMul = 1
-				s.healthBonus = 0
+				player:SetAttribute("RunHealthBonus", 0)
 				player:SetAttribute("DamageMul", 1)
 				player:SetAttribute("RunStaminaBonus", 0)
 				player:LoadCharacter()
