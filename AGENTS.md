@@ -25,9 +25,17 @@ pelo MCP do Studio.
 - Configs ajustaveis ficam em `ReplicatedStorage/Shared/*Config.luau`.
 
 ## Fluxo de trabalho
-1. Edite os arquivos em `src/`.
-2. Aplique no Studio pelo MCP (`Instance.Source = ...`) e teste em Play.
-3. Volte o resultado e as correcoes para os arquivos locais.
+1. `git pull --rebase` antes de comecar.
+2. Edite os arquivos em `src/`.
+3. Aplique no Studio pelo MCP (`Instance.Source = ...`) e teste em Play.
+4. Volte o resultado e as correcoes para os arquivos locais.
+5. `./sync.sh "mensagem do que mudou"` - o GitHub e a memoria coletiva: nada
+   fica so na maquina. Atualize `PENDENCIAS.md` no mesmo commit quando mudar
+   algo em aberto.
+
+## Onde cada coisa mora
+- Pendencias vivas: `PENDENCIAS.md` (atualizar sempre).
+- Guia de conexao/sincronizacao para IAs e pessoas: `PROMPT_GITHUB.md`.
 
 ## Onde cada coisa mora
 - Combate/inimigos: `src/ServerScriptService/CombatServer.server.luau`,
