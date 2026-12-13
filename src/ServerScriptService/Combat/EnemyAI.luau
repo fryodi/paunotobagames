@@ -181,10 +181,12 @@ function EnemyAI:ResolveStrike(enemy, target)
 
 	if enemy.Type == "Boss" then
 		if enemy.Pattern == "Slam" then
-			local slamCenter = part:GetAttribute("SlamCenter") or target.Root.Position
-			self.Callbacks.OnAreaStrike(enemy, slamCenter, 9, def.Damage * 1.1)
-			return
-		elseif enemy.Pattern == "Charge" then
+			local slamCenter = part:GetAttribute("SlamCenter") or (target and target.Root.Position)
+			if slamCenter then
+				self.Callbacks.OnAreaStrike(enemy, slamCenter, 9, def.Damage * 1.1)
+				return
+			end
+		elseif enemy.Pattern == "Charge" and target then
 			self.Callbacks.OnChargeStrike(enemy, target, def.Damage * 1.2)
 			return
 		end
@@ -214,16 +216,6 @@ function EnemyAI:Damage(enemy, amount, knockbackDir, staggerTime)
 	enemy.HP = math.max(0, enemy.HP - amount)
 	enemy.Part:SetAttribute("HP", enemy.HP)
 
-	if enemy.Type == "Boss" and enemy.Phase == 1 and enemy.HP <= enemy.MaxHP * (enemy.Def.Phase2At or 0) then
-		enemy.Phase = 2
-		enemy.Part:SetAttribute("Phase", 2)
-		enemy.Invulnerable = true
-		self:SetState(enemy, "PhaseTransition", 1.6)
-		if self.Callbacks.OnBossPhase then
-			self.Callbacks.OnBossPhase(enemy)
-		end
-	end
-
 	if enemy.HP <= 0 then
 		enemy.Dead = true
 		self:SetState(enemy, "Dead", 0)
@@ -241,7 +233,15 @@ function EnemyAI:Damage(enemy, amount, knockbackDir, staggerTime)
 		return true
 	end
 
-	if staggerTime and staggerTime > 0 then
+	if enemy.Type == "Boss" and enemy.Phase == 1 and enemy.HP <= enemy.MaxHP * (enemy.Def.Phase2At or 0) then
+		enemy.Phase = 2
+		enemy.Part:SetAttribute("Phase", 2)
+		enemy.Invulnerable = true
+		self:SetState(enemy, "PhaseTransition", 1.6)
+		if self.Callbacks.OnBossPhase then
+			self.Callbacks.OnBossPhase(enemy)
+		end
+	elseif staggerTime and staggerTime > 0 then
 		self:SetState(enemy, "Stagger", staggerTime)
 		enemy.Timer = math.max(enemy.Timer, staggerTime)
 	end

@@ -242,13 +242,14 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 				if isRiposteTarget then
 					damage = P.Parry.RiposteDamage * state.damageMul * (player:GetAttribute("SkillRiposteMul") or 1)
 				end
-				enemyAI:Damage(enemy, damage, flatFacing, isRiposteTarget and 1.6 or def.Stagger)
-				local lifesteal = player:GetAttribute("SkillLifesteal") or 0
-				if lifesteal > 0 then
-					entry.Humanoid.Health = math.min(entry.Humanoid.MaxHealth, entry.Humanoid.Health + lifesteal)
+				if enemyAI:Damage(enemy, damage, flatFacing, isRiposteTarget and 1.6 or def.Stagger) then
+					local lifesteal = player:GetAttribute("SkillLifesteal") or 0
+					if lifesteal > 0 then
+						entry.Humanoid.Health = math.min(entry.Humanoid.MaxHealth, entry.Humanoid.Health + lifesteal)
+					end
+					Feedback:FireClient(player, "Hit", { Position = enemy.Part.Position, Damage = damage, Heavy = kind == "Heavy" or isRiposteTarget or isDash })
+					hitCount += 1
 				end
-				Feedback:FireClient(player, "Hit", { Position = enemy.Part.Position, Damage = damage, Heavy = kind == "Heavy" or isRiposteTarget or isDash })
-				hitCount += 1
 			end
 		end
 	end
@@ -468,6 +469,10 @@ local function onCharacter(player, character)
 	player:SetAttribute("ParryUntil", 0)
 	player:SetAttribute("InvulnUntil", 0)
 
+	if Config.WavesEnabled == false then
+		return
+	end
+
 	humanoid.Died:Once(function()
 		broadcast("RunLost")
 		runState.active = false
@@ -495,11 +500,13 @@ local function onPlayer(player)
 	if player.Character then
 		onCharacter(player, player.Character)
 	end
-	task.delay(2, function()
-		if runState.waveIndex == 0 and player.Character then
-			startRun(player)
-		end
-	end)
+	if Config.WavesEnabled ~= false then
+		task.delay(2, function()
+			if runState.waveIndex == 0 and player.Character then
+				startRun(player)
+			end
+		end)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayer)
