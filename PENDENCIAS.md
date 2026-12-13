@@ -23,6 +23,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 15 | Validar a árvore de habilidades com controle físico (D-pad, A, B) | UI / QA | aberto | - |
 | 17 | Corrigir o eixo dos cilindros do CityBuilder e aplicar seletivamente às instâncias já geradas | Cidade | aberto | - |
 | 18 | Unificar a stamina de guarda com o estado autoritativo do servidor | Combate | aberto | - |
+| 21 | InputContext nao vai para o repo: acoes `Interact` (E) e `Slot1` (1) existem so no lugar | Integracao | aberto | - |
+| 22 | Salvar o lugar no Studio e publicar a versao com as mudancas da sessao | Mundo | aberto | - |
 
 ### Estado da auditoria e do riposte
 
