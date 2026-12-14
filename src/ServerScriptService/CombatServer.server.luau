@@ -63,7 +63,35 @@ end
 
 local enemyAI
 local regionalAI
-local runState = { waveIndex = 0, active = false, rewardOpen = false }
+local runState = { waveIndex = 0, active = false, rewardOpen = false, arena = nil }
+
+local function arenaCenter()
+	local player = Players:GetPlayers()[1]
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root then
+		return Vector3.new(root.Position.X, 0, root.Position.Z)
+	end
+	return Config.Arena.Center
+end
+
+-- A arena da run acompanha o jogador: a horda nasce em volta dele onde ele estiver.
+local function trackArena()
+	if not runState.arena then
+		return
+	end
+	local center = arenaCenter()
+	if (center - runState.arena.Center).Magnitude < 4 then
+		return
+	end
+	runState.arena.Center = center
+	ZoneService.UpdateEncounter("wave", center, runState.arena.Radius)
+end
+
+local function endArena()
+	ZoneService.EndEncounter("wave")
+	runState.arena = nil
+end
 
 local function broadcast(kind, data)
 	RunState:FireAllClients(kind, data)
@@ -206,6 +234,7 @@ local function cancelWave()
 	runState.active = false
 	runState.waveIndex = 0
 	runState.rewardOpen = false
+	endArena()
 	enemyAI:Clear()
 	warn("Onda cancelada: a arena precisa ficar fora de zonas protegidas.")
 end
@@ -433,8 +462,9 @@ local function startWave(index)
 	if not wave then
 		return
 	end
-	local center = Config.Arena.Center
-	local arenaRadius = Config.Arena.Radius
+	local arena = runState.arena or { Center = Config.Arena.Center, Radius = Config.Arena.Radius }
+	local center = arena.Center
+	local arenaRadius = arena.Radius
 	if not ZoneService.CanHostileTraverse(center, center, Vector3.new(arenaRadius, 0, arenaRadius)) then
 		cancelWave()
 		return
@@ -448,7 +478,7 @@ local function startWave(index)
 		local angle = (i / count) * math.pi * 2 + math.random() * 0.6
 		local radius = wave.IsBoss and 18 or Config.Arena.SpawnRing
 		local pos = center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-		if not enemyAI:Spawn(typeName, pos, Config.Arena) then
+		if not enemyAI:Spawn(typeName, pos, arena) then
 			cancelWave()
 			return
 		end
@@ -471,7 +501,7 @@ local function spawnRewardPedestals()
 	end
 
 	local claimed = false
-	local origin = Config.Arena.Center
+	local origin = runState.arena and runState.arena.Center or Config.Arena.Center
 	for i, reward in ipairs(chosen) do
 		local angle = -math.pi / 2 + (i - 2) * 0.55
 		local position = origin + Vector3.new(math.cos(angle) * 10, 1, math.sin(angle) * 10)
@@ -534,6 +564,9 @@ end
 local function startRun()
 	enemyAI:Clear()
 	clearPedestals()
+	local center = arenaCenter()
+	runState.arena = { Center = center, Radius = Config.Arena.Radius }
+	ZoneService.BeginEncounter("wave", center, Config.Arena.Radius)
 	runState.active = true
 	runState.waveIndex = 0
 	startWave(1)
@@ -542,11 +575,15 @@ end
 task.spawn(function()
 	while true do
 		task.wait(0.3)
+		if runState.active then
+			trackArena()
+		end
 		if runState.active and not runState.rewardOpen and runState.waveIndex > 0 then
 			if #enemyAI:GetLiving() == 0 then
 				local wave = Config.Waves[runState.waveIndex]
 				if wave and wave.IsBoss then
 					runState.active = false
+					endArena()
 					broadcast("RunWon")
 					task.wait(6)
 					local player = Players:GetPlayers()[1]
@@ -590,17 +627,19 @@ local function onCharacter(player, character)
 
 	humanoid.Died:Once(function()
 		local root = character:FindFirstChild("HumanoidRootPart")
-		if not runState.active or not root or ZoneService.IsHell(root.Position) then
+		local arena = runState.arena
+		if not runState.active or not root or not arena or ZoneService.IsHell(root.Position) then
 			return
 		end
 		if
-			not ZoneService.CanEngage(Config.Arena.Center, root.Position)
-			or (root.Position - Config.Arena.Center).Magnitude > Config.Arena.Radius + 6
+			not ZoneService.CanEngage(arena.Center, root.Position)
+			or (root.Position - arena.Center).Magnitude > arena.Radius + 6
 		then
 			return
 		end
 		broadcast("RunLost")
 		runState.active = false
+		endArena()
 		enemyAI:Clear()
 		clearPedestals()
 		task.delay(5, function()

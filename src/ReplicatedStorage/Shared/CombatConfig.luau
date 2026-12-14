@@ -37,23 +37,24 @@ CombatConfig.Player = {
 }
 
 -- Cada tipo de inimigo: visual, atributos e ritmo de ataque.
+-- Os tipos sao estaveis (Grunt/Brute/Boss); o nome exibido segue a identidade visual.
 CombatConfig.Enemies = {
 	Grunt = {
-		DisplayName = "Espectro",
+		DisplayName = "Goblin",
 		MaxHealth = 60, Speed = 6.5, Radius = 1.4, Height = 2.4,
 		Damage = 14, Range = 3.6, AggroRange = 40,
 		Windup = 0.55, Active = 0.14, Recover = 0.65,
 		Knockback = 8, StaggerTime = 0.5, Color = Color3.fromRGB(210, 120, 230),
 	},
 	Brute = {
-		DisplayName = "Carrasco",
+		DisplayName = "Cavaleiro",
 		MaxHealth = 150, Speed = 4.2, Radius = 2.0, Height = 3.2,
 		Damage = 26, Range = 4.4, AggroRange = 45,
 		Windup = 0.9, Active = 0.18, Recover = 0.95,
 		Knockback = 16, StaggerTime = 0.35, Color = Color3.fromRGB(230, 140, 90),
 	},
 	Boss = {
-		DisplayName = "O Guardiao do Bosque",
+		DisplayName = "Ogro",
 		MaxHealth = 650, Speed = 5.0, Radius = 3.2, Height = 6.0,
 		Damage = 24, Range = 7.0, AggroRange = 100,
 		Windup = 0.8, Active = 0.2, Recover = 0.8,
@@ -79,9 +80,10 @@ CombatConfig.Waves = {
 
 -- Quando false, nenhuma onda de inimigos nasce: o lugar fica como cidade/area de historia.
 -- Coloque true para voltar a ter as salas de combate do modo roguelike.
-CombatConfig.WavesEnabled = false
+CombatConfig.WavesEnabled = true
 
 CombatConfig.Arena = {
+	-- Valores de reserva: cada run cria uma arena em volta do jogador e a horda segue ele.
 	Center = Vector3.new(0, 0, 0),
 	Radius = 55,
 	SpawnRing = 26,
