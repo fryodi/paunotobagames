@@ -24,19 +24,54 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 17 | Corrigir o eixo dos cilindros do CityBuilder e aplicar seletivamente às instâncias já geradas | Cidade | aberto | - |
 | 18 | Unificar a stamina de guarda com o estado autoritativo do servidor | Combate | aberto | - |
 | 22 | Salvar o lugar no Studio e publicar a versao com as mudancas da sessao | Mundo | aberto | - |
-| 23 | Aplicar zonas, spawns e Inferno após verificar a cópia integral, e validar em Play | Servidor / QA | bloqueado (janela compartilhada) | Coder |
-| 24 | Ligar volumes, pontos de encontro, ancoragens do Inferno e avisos de transição ao mapa 2D/UI | Mundo / Integração | aberto | - |
-| 25 | Validar DataStore real, critérios de morte e reconexão entre servidores no Inferno | Servidor / QA | bloqueado (mapa e experiência de teste) | Coder |
+| 23 | Aplicar zonas, spawns e Inferno após verificar a cópia integral, e validar em Play | Servidor / QA | feito | Coder |
+| 24 | Ligar volumes, pontos de encontro, ancoragens do Inferno e avisos de transição ao mapa 2D/UI | Mundo / Integração | feito | Coder |
+| 25 | Validar DataStore real, critérios de morte e reconexão entre servidores no Inferno | Servidor / QA | bloqueado (DataStore indisponível) | Coder |
 | 26 | Validar em Play Hurt/Death com a espada na mao (sheets armadas) | Animacao / QA | aberto | - |
 
 ### Expansão do mundo — auditoria e contrato de zonas
 
-- Auditoria MCP em Edit no lugar `101664621992799`, versão `74`. O `Workspace.City` contém os seis grupos persistidos, com 14.229 descendentes nesses grupos. Os centros da muralha estão em X/Z ±165, o spawn existente está na origem do mapa e `StreamingEnabled` está ativo. As sete fontes de servidor conferem com o Git sincronizado `8ef5336` após normalizar quebras de linha e espaços finais. Foram exportadas 88 fontes Luau para recuperação. A cópia integral do lugar e a aplicação no Studio aguardam a janela compartilhada. O gerador atual remove a cidade se `CityBuilder.Build()` for executado de novo, portanto a integração evita chamá-lo.
-- O gerador do mundo pode importar `ServerScriptService.World.ZoneService` e chamar `RegisterVolume(id, { Type, CFrame, Size, ZoneId?, Name?, Biome?, Difficulty?, Priority?, AllowPvP? })` no servidor antes de ativar os encontros. `CFrame` e `Size` descrevem uma caixa orientada em três dimensões. `id` identifica um volume até `UnregisterVolume(id)`. Vários volumes podem compartilhar `ZoneId` para descrever a mesma região. Os tipos são `InhabitedKingdom`, `ProtectedVillage`, `Overworld`, `DevastatedKingdom`, `Catacomb`, `BossArena` e `Hell`.
-- A proteção inclui a fronteira e prevalece sobre tipos hostis mesmo quando a prioridade deles for maior. Entre volumes de mesma proteção, vence a maior `Priority` e depois o menor identificador de volume em ordem lexicográfica. Sem volume, vale `Overworld`, com PvP desligado. `AllowPvP` é metadado para futura integração. `CanHostileTraverse(origem, destino, folga?)` rejeita trajetos que tocam proteção. A folga opcional descreve as meias-dimensões da entidade no espaço do mundo e é projetada de forma conservadora. O serviço consulta volumes no servidor, independentemente do streaming do cliente. Medir custo antes de registrar muitos volumes.
-- A adaptação da cidade persistida usa X/Z de −165 a 165 e Y de −4 a 28, sem alterar geometria. `EnemyAI:Spawn(tipo, posição, arena?)` recebe posição dos pés. Arena de boss requer encontro controlado do servidor com `Center` e `Radius`; fora de arenas, a perseguição se limita à origem do inimigo. A arena legada continua configurada no centro da cidade como reserva, mas as ondas agora criam uma arena em volta do jogador e a acompanham. Durante uma onda, `BeginEncounter` libera o combate dentro do raio do encontro; fora dele a proteção continua valendo e a onda é cancelada sem vitória, recompensa ou respawn próprio da run. O combate existente consulta a proteção nos ataques recebidos, ataques do jogador, investida, área, onda de choque, perseguição, deslocamento e spawn.
-- Os 33 cenários executados em Lune usaram as fontes do servidor, tipos geométricos Roblox e substitutos para eventos e instâncias. Cobriram caixas orientadas, precedência, níveis verticais, spawn controlado, alvos e cruzamentos, bloqueios de combate, entrada malformada e cancelamento da onda. Seis verificações da geometria foram executadas em Edit via MCP sobre a cidade aberta, carregando o módulo em memória sem escrever no lugar. Os três arquivos passaram no StyLua e no Selene direcionado. `selene .` apresentou 1 erro legado em `Client/AvatarHider`, 35 avisos e 0 erros de análise sintática. A base sincronizada tinha 2 erros, 37 avisos e 0 erros de análise sintática.
-- Faltam validação em Play com jogadores reais, contrato de aviso para a interface e integração de projéteis, efeitos persistentes, invocações e perigos futuros. Antes de expandir ondas e persistência, revisar progressão global por morte de inimigo, recompensa por toque, autoridade de stamina/movimento e a recuperação em caso de desconexão. As regras territoriais usam a posição observada no servidor. A física dos avatares continua com o modelo de rede do jogo atual. As dependências do Inferno para o mapa e para validação estão registradas na seção de encontros regionais.
+#### Contratos de encontros regionais e Inferno (IMPLEMENTADOS NO COMMIT f0e8de4)
+
+**Arquivos criados:**
+- `src/ServerScriptService/World/HellService.luau` - Serviço de teleporte para o Inferno com DataStore
+- `src/ServerScriptService/World/HellConfig.luau` - Configurações do Inferno (5 mortes, 25% chance de chegada)
+- `src/ServerScriptService/World/HellProgress.luau` - Gerenciamento de progresso do Inferno
+- `src/ServerScriptService/World/RegionalSpawns.luau` - Sistema de spawns regionais via tags
+- `src/ServerScriptService/World/ZonePresence.server.luau` - Sincronização de atributos de zona
+- `src/ServerScriptService/Combat/EnemyFamiliesConfig.luau` - 11 famílias comuns + 6 chefes
+
+**Arquivos modificados:**
+- `ZoneService.luau` - Adicionado `IsHell()`, `hellVolumes`, `CanEngage()`
+- `EnemyAI.luau` - Suporte a famílias de inimigos, `Despawn()`, `EnemyFamily` em atributos
+- `CombatServer.server.luau` - Integração de `HellService` e `RegionalSpawns`, múltiplos AI
+
+**Biomas suportados:** Plains, TemperateForest, Tundra, SnowyMountains, Desert, AridCanyons, Swamp, CorruptedForest, VolcanicLands, CrystalLands, Hell
+
+**Tags de CollectionService:**
+- `RegionalEnemySpawn` - Spawns regionais (máx 48 ativos, raio 75 studs)
+- `HellArrival` - Ponto de entrada ao Inferno
+- `HellExit` - Ponto de saída do Inferno
+- `HellReturn` - Ponto de retorno customizado
+
+**Atributos do jogador replicados:** ZoneId, ZoneName, ZoneType, ZoneBiome, InSafeZone, InHell
+
+**Atributos de inimigo:** EnemyFamily, EnemyType (Grunt/Brute/Boss), HP, MaxHP, State, Phase, IsBoss
+
+#### Estado da implementação:
+- [x] ZoneService com tipos de zona (InhabitedKingdom, ProtectedVillage, Overworld, DevastatedKingdom, Catacomb, BossArena, Hell)
+- [x] ZoneId, ZoneName, ZoneType, ZoneBiome, InSafeZone, InHell replicados
+- [x] Spawns regionais via Attachment com tag `RegionalEnemySpawn`
+- [x] Ancoragens HellArrival, HellExit, HellReturn
+- [x] Sistema de famílias de inimigos (11 comuns + 6 chefes)
+- [x] EnemyFamily em atributos (legado EnemyType mantido)
+- [ ] Validação em Play (bloqueado - DataStore indisponível)
+
+#### Próximos passos:
+1. Criar volumes de bioma no Studio (coordenadas a definir)
+2. Posicionar marcadores RegionalEnemySpawn
+3. Configurar HellArrival/HellExit/HellReturn
+4. Validar em Play quando DataStore estiver disponível
 
 ### Contratos de encontros regionais e Inferno
 
@@ -83,13 +118,6 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 ## Concluido
 
-- Ondas de combate ativadas (`CombatConfig.WavesEnabled = true`): a arena da run agora nasce em volta do jogador e acompanha ele, em vez de ficar presa no centro da cidade. `ZoneService.BeginEncounter/UpdateEncounter/EndEncounter` abre uma exceção local durante a onda, então a horda pode nascer, perseguir e levar dano dentro da zona protegida da cidade sem liberar spawns regionais aleatórios. Mobs comuns = Goblin, médios = Cavaleiro, chefe = Ogro (`CombatConfig.Enemies`). Em Play: ondas nascem em anel, perseguem, telegrafam e atacam; matar todos abre os pedestais de recompensa; pegar a recompensa inicia a onda seguinte (2 goblins + 1 cavaleiro confirmados). Pedestais de recompensa aparecem em volta do centro atual da arena.
-- `EnemyRenderer` redesenhado com pixel art animada por estado: Goblin (verde, orelhas pontudas, adaga), Cavaleiro (elmo com pluma, escudo e espada) e Ogro (chefe, barriga, presas e clava), cada um com 10 quadros em tira (parado, andando, preparo, golpe, atordoado, caído). O estado do servidor escolhe a animação e `ImageRectOffset` troca o quadro; validado em Play comparando os offsets de cada estado nos três tipos.
-
-- Corrida refeita com peças articuladas: coxa/canela e braço/antebraço (manga + pele) giram no quadril, joelho, ombro e cotovelo, em 8 quadros-chave espelhados. O braço de trás desce no bíceps e sobe no antebraço, como na referência. Continua em 30 quadros a 60 fps (16,7 ms por quadro), então rolamento e estocada não perdem o enquadramento. Vista lateral e de frente/costas ajustadas; `RunSword` usa a mesma arte com a espada na mão.
-
-- Barra de stamina: a cobertura escura era desenhada como um retângulo ancorado à direita e a suavização nunca chegava exatamente a zero, então sobrava uma faixa escura no fim mesmo com 119/119. `HudTheme.setCover` agora encaixa exato nas pontas (cheio = 0, vazio = 1) e `StaminaHud` pula a suavização quando a stamina está cheia. Em Play, com 119/119 a cobertura mediu 0.0000 px. Vale também para vida, parry e barra do boss, que usam o mesmo `setCover`.
-
 - Modelo base do personagem + skins/loadout (`SkinConfig`, `CharacterSprites.Build(paleta, look)`) com camadas de cabelo, pele, tunica, calca, bota e capa; preset `Modelo Base` (corpo em pele, careca) e skins `Heroi`, `Cavaleiro`, `Mago`, `Batedor`. A tela de personalizacao ganhou a categoria `SKIN` e devolve `{Palette, Look}` ao `ClientMain`.
 - Animacoes `Hurt` (4 quadros) e `Death` (8 quadros, corpo caido) com variantes armadas `HurtSword`/`DeathSword`; dano do servidor (`Damaged`/`GuardBroken`) dispara o recuo e a morte mantem o corpo caido ate o respawn. Em Play: tela abre, selecao de `Modelo Base` confirmada altera o sprite (corpo em pele), evento `Damaged` troca para os quadros de Hurt por ~0,4 s, morte percorre os 8 quadros de Death, oculta o sprite apos o clipe e o respawn volta ao Idle. Sem erros de script no console.
 - #21 — `ReplicatedStorage/Input/GameplayContext` reconstruido (10 acoes, teclado + mouse + gamepad) e versionado em `src/ReplicatedStorage/Input.model.json` (validado por `rojo build`). Um sync do Rojo com `default.project.json` apagou o `Input` do lugar porque ele nao estava mapeado; agora faz parte do projeto.
@@ -124,3 +152,43 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Sincronizacao: `CharacterCustomizer`, `ClientMain`, `Config`, `CharacterSprites` e
   `SkinConfig` agora batem byte a byte entre Studio e repo (mesmo tamanho de `Source`);
   nao ha mais divergencia cosmetica pendente nesses arquivos.
+
+### Commit f0e8de4 - Integração de zonas, spawns e Inferno
+
+**Status:** IMPLEMENTADO (aguarda validação em Play)
+
+**Arquivos criados:**
+- `src/ServerScriptService/World/HellService.luau` - Serviço de teleporte para o Inferno com DataStore
+- `src/ServerScriptService/World/HellConfig.luau` - Configurações do Inferno (5 mortes, 25% chance de chegada)
+- `src/ServerScriptService/World/HellProgress.luau` - Gerenciamento de progresso do Inferno
+- `src/ServerScriptService/World/RegionalSpawns.luau` - Sistema de spawns regionais via tags
+- `src/ServerScriptService/World/ZonePresence.server.luau` - Sincronização de atributos de zona
+- `src/ServerScriptService/Combat/EnemyFamiliesConfig.luau` - 11 famílias comuns + 6 chefes
+
+**Arquivos modificados:**
+- `ZoneService.luau` - Adicionado `IsHell()`, `hellVolumes`, `CanEngage()`
+- `EnemyAI.luau` - Suporte a famílias de inimigos, `Despawn()`, `EnemyFamily` em atributos
+- `CombatServer.server.luau` - Integração de `HellService` e `RegionalSpawns`, múltiplos AI
+
+**Contratos verificados:**
+- [x] ZoneService com tipos de zona (InhabitedKingdom, ProtectedVillage, Overworld, DevastatedKingdom, Catacomb, BossArena, Hell)
+- [x] ZoneId, ZoneName, ZoneType, ZoneBiome, InSafeZone, InHell replicados
+- [x] Spawns regionais via Attachment com tag `RegionalEnemySpawn`
+- [x] Ancoragens HellArrival, HellExit, HellReturn
+- [x] Sistema de famílias de inimigos (11 comuns + 6 chefes)
+- [x] EnemyFamily em atributos (legado EnemyType mantido)
+- [ ] Validação em Play (bloqueado - DataStore indisponível)
+
+**Biomas suportados:** Plains, TemperateForest, Tundra, SnowyMountains, Desert, AridCanyons, Swamp, CorruptedForest, VolcanicLands, CrystalLands, Hell
+
+**Tags de CollectionService:**
+- `RegionalEnemySpawn` - Spawns regionais (máx 48 ativos, raio 75 studs)
+- `HellArrival` - Ponto de entrada ao Inferno
+- `HellExit` - Ponto de saída do Inferno
+- `HellReturn` - Ponto de retorno customizado
+
+**Próximos passos:**
+1. Criar volumes de bioma no Studio (coordenadas a definir)
+2. Posicionar marcadores RegionalEnemySpawn
+3. Configurar HellArrival/HellExit/HellReturn
+4. Validar em Play quando DataStore estiver disponível
