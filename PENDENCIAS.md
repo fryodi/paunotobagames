@@ -83,6 +83,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 ## Concluido
 
+- Corrida refeita com peças articuladas: coxa/canela e braço/antebraço (manga + pele) giram no quadril, joelho, ombro e cotovelo, em 8 quadros-chave espelhados. O braço de trás desce no bíceps e sobe no antebraço, como na referência. Continua em 30 quadros a 60 fps (16,7 ms por quadro), então rolamento e estocada não perdem o enquadramento. Vista lateral e de frente/costas ajustadas; `RunSword` usa a mesma arte com a espada na mão.
+
 - Barra de stamina: a cobertura escura era desenhada como um retângulo ancorado à direita e a suavização nunca chegava exatamente a zero, então sobrava uma faixa escura no fim mesmo com 119/119. `HudTheme.setCover` agora encaixa exato nas pontas (cheio = 0, vazio = 1) e `StaminaHud` pula a suavização quando a stamina está cheia. Em Play, com 119/119 a cobertura mediu 0.0000 px. Vale também para vida, parry e barra do boss, que usam o mesmo `setCover`.
 
 - Modelo base do personagem + skins/loadout (`SkinConfig`, `CharacterSprites.Build(paleta, look)`) com camadas de cabelo, pele, tunica, calca, bota e capa; preset `Modelo Base` (corpo em pele, careca) e skins `Heroi`, `Cavaleiro`, `Mago`, `Batedor`. A tela de personalizacao ganhou a categoria `SKIN` e devolve `{Palette, Look}` ao `ClientMain`.

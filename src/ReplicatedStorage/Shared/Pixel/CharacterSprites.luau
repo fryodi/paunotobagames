@@ -374,6 +374,45 @@ local function drawArmSide(c, x, top, rows, handOffset, far, elbowY, look)
 	return ex + math.round(handOffset), ey + lower - 1
 end
 
+-- Membro articulado: segmento de 2 px de largura entre dois pontos, com sombra embaixo.
+-- É o "recorte" usado na corrida: coxa, canela, braço e antebraço viram peças separadas
+-- que giram no quadril/joelho/ombro/cotovelo, em vez de colunas verticais fixas.
+local function drawLimb(c, x0, y0, x1, y1, color, shade, thick)
+	thick = thick or 2
+	local dx, dy = x1 - x0, y1 - y0
+	local steps = math.max(math.abs(dx), math.abs(dy), 1)
+	for i = 0, steps do
+		local t = i / steps
+		local x = math.round(x0 + dx * t)
+		local y = math.round(y0 + dy * t)
+		for w = 0, thick - 1 do
+			c:Set(x + w, y, color)
+			c:Set(x + w, y + 1, shade)
+		end
+	end
+end
+
+-- Mão: bloco de 2x2 na ponta do antebraço.
+local function drawHand(c, x, y, color, shade)
+	c:Set(x, y, color)
+	c:Set(x + 1, y, color)
+	c:Set(x, y + 1, shade)
+	c:Set(x + 1, y + 1, shade)
+end
+
+-- Bota: 3 px de largura; no perfil o bico aponta para a frente (esquerda).
+local function drawFoot(c, x, y, color, shade, side)
+	c:Set(x - 1, y, color)
+	c:Set(x, y, color)
+	c:Set(x + 1, y, shade)
+	c:Set(x - 1, y - 1, color)
+	c:Set(x, y - 1, color)
+	c:Set(x + 1, y - 1, shade)
+	if side then
+		c:Set(x - 2, y, color)
+	end
+end
+
 -- Braço levantado (comemoração): sobe reto a partir do ombro, punho no alto.
 local function drawArmUp(c, x, shoulder)
 	local height = 8
@@ -557,6 +596,96 @@ local DEATH_POSES = {
 	[2] = { crouch = 7, lean = -2, arm = -2, elbowY = -1, knee = 3 },
 }
 
+-- Corrida: 4 quadros-chave (contato, apoio, passagem, voo) espelhados em 8.
+-- Offsets em px a partir do quadril (pernas) e do ombro (braços); x negativo = frente.
+-- O braço de trás tem o bíceps descendo e o antebraço subindo, como na referência.
+local RUN_SIDE_KEYS = {
+	{ -- contato: perna de perto à frente, perna de trás empurrando
+		bob = 0,
+		nearKnee = { -3, 3 }, nearFoot = { -4, 7 },
+		farKnee = { 3, 2 }, farFoot = { 4, 5 },
+		nearElbow = { 2, 3 }, nearHand = { -1, -2 },
+		farElbow = { -2, 3 }, farHand = { -3, -2 },
+	},
+	{ -- apoio: corpo afunda, pé da frente planta, perna de trás começa a vir
+		bob = 1,
+		nearKnee = { -2, 3 }, nearFoot = { -1, 7 },
+		farKnee = { 2, 2 }, farFoot = { 3, 4 },
+		nearElbow = { 2, 3 }, nearHand = { 0, -1 },
+		farElbow = { -2, 3 }, farHand = { -2, -1 },
+	},
+	{ -- passagem: pernas cruzam, corpo sobe
+		bob = 0,
+		nearKnee = { 2, 3 }, nearFoot = { 2, 6 },
+		farKnee = { -2, 2 }, farFoot = { -2, 6 },
+		nearElbow = { 1, 3 }, nearHand = { -2, -1 },
+		farElbow = { -1, 3 }, farHand = { -2, -1 },
+	},
+	{ -- voo: perna de perto esticada atrás, perna de trás à frente com joelho alto
+		bob = -1,
+		nearKnee = { 3, 2 }, nearFoot = { 4, 4 },
+		farKnee = { -4, 2 }, farFoot = { -4, 5 },
+		nearElbow = { -2, 3 }, nearHand = { -3, -2 },
+		farElbow = { 2, 3 }, farHand = { -1, -2 },
+	},
+}
+
+-- Corrida de frente/costas: pernas alternam o joelho alto, braços dobrados sobem ao peito.
+local RUN_FRONT_KEYS = {
+	{ -- esquerda à frente no ar, direita plantada; esquerda atrás, direita à frente
+		bob = 0,
+		kneeL = { 0, -1 }, footL = { 0, 3 },
+		kneeR = { 1, 2 }, footR = { 1, 7 },
+		elbowL = { 0, 2 }, handL = { 0, 1 },
+		elbowR = { 1, 2 }, handR = { -3, -2 },
+	},
+	{ -- esquerda desce e planta, direita sobe
+		bob = 1,
+		kneeL = { 0, 1 }, footL = { 0, 7 },
+		kneeR = { 0, 0 }, footR = { 0, 5 },
+		elbowL = { 0, 2 }, handL = { 1, -1 },
+		elbowR = { 0, 2 }, handR = { -1, 0 },
+	},
+	{ -- direita à frente no ar; braços trocam
+		bob = 0,
+		kneeL = { 1, 2 }, footL = { 1, 7 },
+		kneeR = { 0, -1 }, footR = { 0, 3 },
+		elbowL = { 0, 2 }, handL = { 3, -2 },
+		elbowR = { 0, 2 }, handR = { 0, 1 },
+	},
+	{ -- direita planta, esquerda sobe
+		bob = -1,
+		kneeL = { 0, 0 }, footL = { 0, 5 },
+		kneeR = { 0, 1 }, footR = { 0, 7 },
+		elbowL = { 0, 2 }, handL = { 1, -1 },
+		elbowR = { 0, 2 }, handR = { -1, -1 },
+	},
+}
+
+-- Espelha um quadro-chave trocando perto/longe (ou esquerda/direita na frente).
+local function mirrorRunKey(key)
+	return {
+		bob = key.bob,
+		nearKnee = key.farKnee, nearFoot = key.farFoot,
+		farKnee = key.nearKnee, farFoot = key.nearFoot,
+		nearElbow = key.farElbow, nearHand = key.farHand,
+		farElbow = key.nearElbow, farHand = key.nearHand,
+		kneeL = key.kneeR, footL = key.footR,
+		kneeR = key.kneeL, footR = key.footL,
+		elbowL = key.elbowR, handL = key.handR,
+		elbowR = key.elbowL, handR = key.handL,
+	}
+end
+
+local RUN_SIDE = {}
+local RUN_FRONT = {}
+for i = 1, 4 do
+	RUN_SIDE[i] = RUN_SIDE_KEYS[i]
+	RUN_SIDE[i + 4] = mirrorRunKey(RUN_SIDE_KEYS[i])
+	RUN_FRONT[i] = RUN_FRONT_KEYS[i]
+	RUN_FRONT[i + 4] = mirrorRunKey(RUN_FRONT_KEYS[i])
+end
+
 -- Brilho em estrela atrás do corpo (conquista).
 local GLOW_COLORS = { C(255, 250, 214), C(255, 231, 148), C(255, 196, 92) }
 local GLOW_RAYS = {
@@ -688,6 +817,124 @@ local function renderFrame(dir, pose, look)
 	end
 
 	return compose(body, nil, pose.glow)
+end
+
+-- Corrida montada com peças articuladas (coxa/canela, braço/antebraço).
+-- index é o quadro 0-based dentro do clipe; 8 quadros-chave cobrem o ciclo.
+local function renderRunFrame(dir, index, frames, look, sword)
+	look = look or DEFAULT_LOOK
+	local body = PixelCanvas.new(FRAME_W, FRAME_H)
+
+	local pants = look.HasPants and PAL.P or PAL.S
+	local pantsShade = look.HasPants and PAL.p or PAL.s
+	local boot = look.HasBoots and PAL.K or pants
+	local bootShade = look.HasBoots and PAL.k or pantsShade
+	local sleeve = look.HasOutfit and PAL.T or PAL.S
+	local sleeveShade = look.HasOutfit and PAL.t or PAL.s
+	local sleeveLight = look.HasOutfit and PAL.U or PAL.S
+	local skin, skinShade = PAL.S, PAL.s
+
+	if dir == "Left" then
+		local key = RUN_SIDE[math.floor(index * 8 / frames) % 8 + 1]
+		local hipY = 22 + key.bob
+		local lean = 1
+		local hx, sx = 8 - lean, 9 - lean
+		local torsoTop = hipY - 8
+		local torsoBottom = hipY - 1
+		local headTop = hipY - 18
+		local shoulderY = torsoTop + 1
+		local handX, handY
+
+		-- perna de trás
+		drawLimb(body, hx, hipY, hx + key.farKnee[1], hipY + key.farKnee[2], pantsShade, pantsShade)
+		drawLimb(body, hx + key.farKnee[1], hipY + key.farKnee[2],
+			hx + key.farFoot[1], hipY + key.farFoot[2], pantsShade, pantsShade)
+		drawFoot(body, hx + key.farFoot[1], hipY + key.farFoot[2], bootShade, bootShade, true)
+
+		-- perna da frente
+		drawLimb(body, hx, hipY, hx + key.nearKnee[1], hipY + key.nearKnee[2], pants, pantsShade)
+		drawLimb(body, hx + key.nearKnee[1], hipY + key.nearKnee[2],
+			hx + key.nearFoot[1], hipY + key.nearFoot[2], pants, pantsShade)
+		drawFoot(body, hx + key.nearFoot[1], hipY + key.nearFoot[2], boot, bootShade, true)
+
+		if look.HasCape then
+			drawCape(body, dir, torsoTop, torsoBottom, 0, 0, lean)
+		end
+		drawTorso(body, 5 - lean, 10 - lean, torsoTop, torsoBottom, look)
+
+		-- braço de trás (mais escuro). Desenhado por cima do tronco, como no recorte:
+		-- em perfil os dois braços precisam aparecer, um claro e um escuro.
+		drawLimb(body, sx, shoulderY, sx + key.farElbow[1], shoulderY + key.farElbow[2], sleeveShade, sleeveShade)
+		drawLimb(body, sx + key.farElbow[1], shoulderY + key.farElbow[2],
+			sx + key.farElbow[1] + key.farHand[1], shoulderY + key.farElbow[2] + key.farHand[2],
+			skinShade, skinShade)
+		drawHand(body, sx + key.farElbow[1] + key.farHand[1], shoulderY + key.farElbow[2] + key.farHand[2],
+			skinShade, skinShade)
+
+		-- braço da frente (manga mais clara), sobre o tronco: manga + antebraço de pele
+		drawLimb(body, sx, shoulderY, sx + key.nearElbow[1], shoulderY + key.nearElbow[2], sleeveLight, sleeveShade)
+		drawLimb(body, sx + key.nearElbow[1], shoulderY + key.nearElbow[2],
+			sx + key.nearElbow[1] + key.nearHand[1], shoulderY + key.nearElbow[2] + key.nearHand[2],
+			skin, skinShade)
+		handX = sx + key.nearElbow[1] + key.nearHand[1]
+		handY = shoulderY + key.nearElbow[2] + key.nearHand[2]
+		drawHand(body, handX, handY, skin, skinShade)
+
+		body:Stamp(look.HasHair and HEAD_SIDE or HEAD_BALD_SIDE, 3 - lean, headTop, PAL)
+		if sword then
+			drawSword(body, handX, handY, 0.9, 0.45, 8) -- espada correndo atrás do corpo
+		end
+	else
+		local key = RUN_FRONT[math.floor(index * 8 / frames) % 8 + 1]
+		local hipY = 22 + key.bob
+		local torsoTop = hipY - 8
+		local torsoBottom = hipY - 1
+		local headTop = hipY - 18
+		local shoulderY = torsoTop + 1
+		local hipL, hipR = 5, 8
+		local shL, shR = 2, 12
+		local handX, handY
+
+		-- pernas (3 px de largura)
+		drawLimb(body, hipL, hipY, hipL + key.kneeL[1], hipY + key.kneeL[2], pants, pantsShade, 3)
+		drawLimb(body, hipL + key.kneeL[1], hipY + key.kneeL[2],
+			hipL + key.footL[1], hipY + key.footL[2], pants, pantsShade, 3)
+		drawFoot(body, hipL + key.footL[1], hipY + key.footL[2], boot, bootShade, false)
+		drawLimb(body, hipR, hipY, hipR + key.kneeR[1], hipY + key.kneeR[2], pants, pantsShade, 3)
+		drawLimb(body, hipR + key.kneeR[1], hipY + key.kneeR[2],
+			hipR + key.footR[1], hipY + key.footR[2], pants, pantsShade, 3)
+		drawFoot(body, hipR + key.footR[1], hipY + key.footR[2], boot, bootShade, false)
+
+		if look.HasCape then
+			drawCape(body, dir, torsoTop, torsoBottom, 0, 0, 0)
+		end
+		drawTorso(body, 4, 11, torsoTop, torsoBottom, look)
+
+		-- braços dobrados na frente do peito (manga + antebraço de pele)
+		drawLimb(body, shL, shoulderY, shL + key.elbowL[1], shoulderY + key.elbowL[2], sleeveLight, sleeveShade)
+		drawLimb(body, shL + key.elbowL[1], shoulderY + key.elbowL[2],
+			shL + key.elbowL[1] + key.handL[1], shoulderY + key.elbowL[2] + key.handL[2], skin, skinShade)
+		drawHand(body, shL + key.elbowL[1] + key.handL[1], shoulderY + key.elbowL[2] + key.handL[2], skin, skinShade)
+		drawLimb(body, shR, shoulderY, shR + key.elbowR[1], shoulderY + key.elbowR[2], sleeveLight, sleeveShade)
+		drawLimb(body, shR + key.elbowR[1], shoulderY + key.elbowR[2],
+			shR + key.elbowR[1] + key.handR[1], shoulderY + key.elbowR[2] + key.handR[2], skin, skinShade)
+		handX = shR + key.elbowR[1] + key.handR[1]
+		handY = shoulderY + key.elbowR[2] + key.handR[2]
+		drawHand(body, handX, handY, skin, skinShade)
+
+		local headTemplate
+		if look.HasHair then
+			headTemplate = (dir == "Down") and HEAD_FRONT or HEAD_BACK
+		else
+			headTemplate = (dir == "Down") and HEAD_BALD_FRONT or HEAD_BALD_BACK
+		end
+		body:Stamp(headTemplate, 3, headTop, PAL)
+		if sword then
+			drawSword(body, handX, handY, 0, 1, 8)
+		end
+	end
+
+	return compose(body, nil, nil)
 end
 
 -- Copia uma pose acrescentando a espada (sem sujar a tabela original).
@@ -843,6 +1090,8 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 				local frame
 				if anim == "Roll" then
 					frame = renderRollFrame(drawDir, f, look)
+				elseif anim == "Run" then
+					frame = renderRunFrame(drawDir, f, frames, look, false)
 				elseif anim == "Pickup" then
 					frame = renderFrame(drawDir, PICKUP_POSES[f], look)
 				elseif anim == "Hurt" then
@@ -874,6 +1123,8 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 					frame = renderFrame(drawDir, ATTACK_SWORD_HEAVY_POSES[f], look)
 				elseif anim == "AttackSwordDash" then
 					frame = renderFrame(drawDir, ATTACK_SWORD_DASH_POSES[f], look)
+				elseif anim == "RunSword" then
+					frame = renderRunFrame(drawDir, f, frames, look, true)
 				elseif anim == "HurtSword" then
 					frame = renderFrame(drawDir, withSword(HURT_POSES[f]), look)
 				elseif anim == "DeathSword" then
