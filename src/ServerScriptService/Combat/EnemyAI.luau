@@ -7,8 +7,10 @@
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.CombatConfig)
+local ZoneService = require(ServerScriptService.World.ZoneService)
 
 local EnemyAI = {}
 EnemyAI.__index = EnemyAI
@@ -40,9 +42,15 @@ function EnemyAI.new(callbacks)
 	return self
 end
 
-function EnemyAI:Spawn(typeName, position)
+function EnemyAI:Spawn(typeName, position, arena)
 	local def = Config.Enemies[typeName]
 	if not def then
+		return nil
+	end
+
+	local clearance = Vector3.new(def.Radius, def.Height / 2, def.Radius)
+	local center = position + Vector3.new(0, clearance.Y, 0)
+	if not ZoneService.CanSpawnHostile(center, arena ~= nil, clearance) then
 		return nil
 	end
 
@@ -55,8 +63,8 @@ function EnemyAI:Spawn(typeName, position)
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(def.Radius * 2, def.Height, def.Radius * 2)
-	part.CFrame = CFrame.new(position + Vector3.new(0, def.Height / 2, 0))
+	part.Size = clearance * 2
+	part.CFrame = CFrame.new(center)
 	part:SetAttribute("EnemyId", nextId)
 	part:SetAttribute("EnemyType", typeName)
 	part:SetAttribute("DisplayName", def.DisplayName)
@@ -83,9 +91,20 @@ function EnemyAI:Spawn(typeName, position)
 		Invulnerable = false,
 		Dead = false,
 		Home = position,
+		Clearance = clearance,
+		Arena = arena,
 	}
 	self.Enemies[nextId] = enemy
 	return enemy
+end
+
+function EnemyAI:Move(enemy, position)
+	local part = enemy.Part
+	if not ZoneService.CanHostileTraverse(part.Position, position, enemy.Clearance) then
+		return false
+	end
+	part.CFrame = CFrame.new(position, position + enemy.Facing)
+	return true
 end
 
 function EnemyAI:GetEnemy(id)
@@ -132,19 +151,20 @@ local function getCharacters()
 	return list
 end
 
-function EnemyAI:FindTarget(enemy)
+function EnemyAI:FindTarget(enemy, characters)
 	local best, bestDist = nil, math.huge
 	local pos = enemy.Part.Position
-	for _, entry in ipairs(getCharacters()) do
+	for _, entry in ipairs(characters or getCharacters()) do
 		local dist = (planar(entry.Root.Position) - planar(pos)).Magnitude
-		if dist < bestDist then
+		if
+			dist < bestDist
+			and dist <= enemy.Def.AggroRange
+			and ZoneService.CanHostileTraverse(pos, entry.Root.Position)
+		then
 			best, bestDist = entry, dist
 		end
 	end
-	if best and bestDist <= enemy.Def.AggroRange then
-		return best
-	end
-	return nil
+	return best
 end
 
 function EnemyAI:SetState(enemy, state, timer)
@@ -178,6 +198,10 @@ function EnemyAI:ResolveStrike(enemy, target)
 	local def = enemy.Def
 	local part = enemy.Part
 	local center = part.Position
+	if not ZoneService.CanHostileTraverse(center, center, enemy.Clearance) then
+		self.Callbacks.OnMiss(enemy)
+		return
+	end
 
 	if enemy.Type == "Boss" then
 		if enemy.Pattern == "Slam" then
@@ -206,7 +230,7 @@ function EnemyAI:ResolveStrike(enemy, target)
 end
 
 function EnemyAI:Damage(enemy, amount, knockbackDir, staggerTime)
-	if enemy.Dead then
+	if enemy.Dead or not ZoneService.CanHostileTraverse(enemy.Part.Position, enemy.Part.Position) then
 		return false
 	end
 	if enemy.Invulnerable then
@@ -248,7 +272,7 @@ function EnemyAI:Damage(enemy, amount, knockbackDir, staggerTime)
 
 	if knockbackDir and knockbackDir.Magnitude > 0.01 then
 		local pos = enemy.Part.Position + knockbackDir.Unit * 1.2
-		enemy.Part.CFrame = CFrame.new(pos, pos + enemy.Facing)
+		self:Move(enemy, pos)
 	end
 	return true
 end
@@ -258,11 +282,28 @@ function EnemyAI:Step(dt)
 		return
 	end
 
+	local characters = next(self.Enemies) and getCharacters() or {}
 	for _, enemy in pairs(self.Enemies) do
 		local part = enemy.Part
 		if part and not enemy.Dead then
+			if not ZoneService.CanHostileTraverse(part.Position, part.Position, enemy.Clearance) then
+				local home = enemy.Home + Vector3.new(0, enemy.Clearance.Y, 0)
+				if ZoneService.CanSpawnHostile(home, enemy.Arena ~= nil, enemy.Clearance) then
+					part.CFrame = CFrame.new(home, home + enemy.Facing)
+					enemy.Invulnerable = false
+					self:SetState(enemy, "Chase", 0)
+				else
+					part:Destroy()
+					enemy.Part = nil
+					self.Enemies[enemy.Id] = nil
+					if self.Callbacks.OnInvalidated then
+						self.Callbacks.OnInvalidated(enemy)
+					end
+					return
+				end
+			end
 			local def = enemy.Def
-			local target = self:FindTarget(enemy)
+			local target = self:FindTarget(enemy, characters)
 			local pos = planar(part.Position)
 
 			if target then
@@ -285,12 +326,13 @@ function EnemyAI:Step(dt)
 						local step = math.min(def.Speed * speedMul * dt, dist - def.Range * 0.5)
 						if step > 0 then
 							local newPos = pos + enemy.Facing * step
-							-- mantem dentro da arena
-							local fromCenter = planar(newPos - Config.Arena.Center)
-							if fromCenter.Magnitude > Config.Arena.Radius then
-								newPos = Config.Arena.Center + fromCenter.Unit * Config.Arena.Radius
+							local center = enemy.Arena and enemy.Arena.Center or enemy.Home
+							local limit = enemy.Arena and enemy.Arena.Radius or def.AggroRange
+							local fromCenter = planar(newPos - center)
+							if fromCenter.Magnitude > limit then
+								newPos = center + fromCenter.Unit * limit
 							end
-							part.CFrame = CFrame.new(Vector3.new(newPos.X, part.Position.Y, newPos.Z), Vector3.new(newPos.X, part.Position.Y, newPos.Z) + enemy.Facing)
+							self:Move(enemy, Vector3.new(newPos.X, part.Position.Y, newPos.Z))
 						end
 					end
 				else
@@ -298,7 +340,7 @@ function EnemyAI:Step(dt)
 					local homeDelta = planar(enemy.Home - pos)
 					if homeDelta.Magnitude > 1 then
 						local newPos = pos + homeDelta.Unit * math.min(def.Speed * 0.4 * dt, homeDelta.Magnitude)
-						part.CFrame = CFrame.new(Vector3.new(newPos.X, part.Position.Y, newPos.Z))
+						self:Move(enemy, Vector3.new(newPos.X, part.Position.Y, newPos.Z))
 					end
 				end
 			elseif state == "Windup" then
@@ -319,12 +361,7 @@ function EnemyAI:Step(dt)
 				if enemy.Timer <= 0 then
 					self:SetState(enemy, "Recover", def.Recover)
 				end
-			elseif state == "Recover" then
-				enemy.Timer -= dt
-				if enemy.Timer <= 0 then
-					self:SetState(enemy, "Chase", 0)
-				end
-			elseif state == "Stagger" then
+			elseif state == "Recover" or state == "Stagger" then
 				enemy.Timer -= dt
 				if enemy.Timer <= 0 then
 					self:SetState(enemy, "Chase", 0)

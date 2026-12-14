@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.CombatConfig)
 local PlayerConfig = require(ReplicatedStorage.Shared.Config)
 local EnemyAI = require(ServerScriptService.Combat.EnemyAI)
+local ZoneService = require(ServerScriptService.World.ZoneService)
 
 local P = Config.Player
 
@@ -67,8 +68,16 @@ end
 
 ------------------------------------------------------------------------------ dano no jogador
 
-local function applyHit(player, humanoid, root, damage, enemy, canParry)
+local function applyHit(player, humanoid, root, damage, enemy, canParry, impactCenter)
 	if not humanoid or not humanoid.Parent or humanoid.Health <= 0 then
+		return
+	end
+	local enemyPosition = enemy.Part.Position
+	local impact = impactCenter or enemyPosition
+	if
+		not ZoneService.CanHostileTraverse(enemyPosition, impact)
+		or not ZoneService.CanHostileTraverse(impact, root.Position)
+	then
 		return
 	end
 	local t = now()
@@ -109,7 +118,9 @@ local function applyHit(player, humanoid, root, damage, enemy, canParry)
 		local dir = root.Position - enemy.Part.Position
 		dir = Vector3.new(dir.X, 0, dir.Z)
 		if dir.Magnitude > 0.1 then
-			root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + dir.Unit * (enemy.Def.Knockback * 0.45) + Vector3.new(0, 5, 0)
+			root.AssemblyLinearVelocity = root.AssemblyLinearVelocity
+				+ dir.Unit * (enemy.Def.Knockback * 0.45)
+				+ Vector3.new(0, 5, 0)
 		end
 	end
 end
@@ -137,7 +148,7 @@ local function onAreaStrike(enemy, center, radius, damage)
 		if entry then
 			local flat = Vector3.new(entry.Root.Position.X - center.X, 0, entry.Root.Position.Z - center.Z)
 			if flat.Magnitude <= radius then
-				applyHit(player, entry.Humanoid, entry.Root, damage, enemy, false)
+				applyHit(player, entry.Humanoid, entry.Root, damage, enemy, false, center)
 			end
 		end
 	end
@@ -151,8 +162,11 @@ local function onChargeStrike(enemy, target, damage)
 	local from = part.Position
 	local to = Vector3.new(target.Root.Position.X, part.Position.Y, target.Root.Position.Z)
 	local dir = (to - from)
-	if dir.Magnitude > 0.1 then
-		part.CFrame = CFrame.new(from + dir.Unit * math.min(14, dir.Magnitude), to)
+	if not ZoneService.CanHostileTraverse(from, target.Root.Position) then
+		return
+	end
+	if dir.Magnitude > 0.1 and not enemyAI:Move(enemy, from + dir.Unit * math.min(14, dir.Magnitude)) then
+		return
 	end
 	applyHit(target.Player, target.Humanoid, target.Root, damage, enemy, false)
 end
@@ -166,6 +180,17 @@ local function onDeath(enemy)
 	if enemy.Type == "Boss" then
 		broadcast("BossDefeated", { Name = enemy.Def.DisplayName })
 	end
+end
+
+local function cancelWave()
+	if not runState.active then
+		return
+	end
+	runState.active = false
+	runState.waveIndex = 0
+	runState.rewardOpen = false
+	enemyAI:Clear()
+	warn("Onda cancelada: a arena precisa ficar fora de zonas protegidas.")
 end
 
 local function onBossPhase(enemy)
@@ -192,11 +217,14 @@ enemyAI = EnemyAI.new({
 	OnChargeStrike = onChargeStrike,
 	OnMiss = onMiss,
 	OnDeath = onDeath,
+	OnInvalidated = cancelWave,
 	OnBossPhase = onBossPhase,
 	OnBossShockwave = onBossShockwave,
 })
 
 ------------------------------------------------------------------------------ ataques do jogador
+
+local attackKinds = { Light = true, Heavy = true, Dash = true, Riposte = true }
 
 AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 	local state = getState(player)
@@ -204,50 +232,84 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 	if not entry or entry.Humanoid.Health <= 0 then
 		return
 	end
-	if type(kind) ~= "string" or typeof(facing) ~= "Vector3" then
+	if type(kind) ~= "string" or not attackKinds[kind] or typeof(facing) ~= "Vector3" then
 		return
 	end
-
+	local facingLength = facing.Magnitude
+	if facingLength ~= facingLength or facingLength == math.huge then
+		return
+	end
 	local t = now()
 	if t < state.attackReadyAt then
 		return
 	end
 
-	local isRiposte = kind == "Riposte" and t < (player:GetAttribute("RiposteUntil") or 0) and state.riposteEnemy ~= nil
+	local isRiposte = kind == "Riposte"
+	if isRiposte and (t >= (player:GetAttribute("RiposteUntil") or 0) or state.riposteEnemy == nil) then
+		return
+	end
 	local isDash = kind == "Dash"
-	local def = isRiposte and { Damage = P.Parry.RiposteDamage, Range = P.Parry.RiposteRange, ArcDegrees = 120, Windup = 0.05, Active = 0.12, Recover = 0.2, Knockback = 8, Hitstop = 0.06, Stagger = 1.6 } or (kind == "Heavy" and P.Heavy or (isDash and P.Dash or P.Light))
+	local def = isRiposte
+			and {
+				Damage = P.Parry.RiposteDamage,
+				Range = P.Parry.RiposteRange,
+				ArcDegrees = 120,
+				Windup = 0.05,
+				Active = 0.12,
+				Recover = 0.2,
+				Knockback = 8,
+				Hitstop = 0.06,
+				Stagger = 1.6,
+			}
+		or (kind == "Heavy" and P.Heavy or (isDash and P.Dash or P.Light))
 
 	local flatFacing = Vector3.new(facing.X, 0, facing.Z)
 	if flatFacing.Magnitude < 0.01 then
-		flatFacing = entry.Root.CFrame.LookVector
+		local look = entry.Root.CFrame.LookVector
+		flatFacing = Vector3.new(look.X, 0, look.Z)
+		if flatFacing.Magnitude < 0.01 then
+			return
+		end
 	end
 	flatFacing = flatFacing.Unit
 
 	state.attackReadyAt = t + def.Windup + def.Active + def.Recover
+	local position = entry.Root.Position
+	if not ZoneService.CanHostileTraverse(position, position) then
+		Feedback:FireClient(player, "AttackResult", { Kind = kind, Hits = 0 })
+		return
+	end
 	local hitCount = 0
 	local halfArc = math.cos(math.rad(def.ArcDegrees / 2))
 
 	for _, enemy in pairs(enemyAI:GetLiving()) do
-		if enemy.Part then
-			local delta = enemy.Part.Position - entry.Root.Position
+		if enemy.Part and (not isRiposte or enemy.Id == state.riposteEnemy) then
+			local delta = enemy.Part.Position - position
 			local flat = Vector3.new(delta.X, 0, delta.Z)
 			local dist = flat.Magnitude
 			local reach = def.Range + enemy.Def.Radius
-			if dist <= reach and (dist < 0.1 or flat.Unit:Dot(flatFacing) >= halfArc) then
+			if
+				dist <= reach
+				and (dist < 0.1 or flat.Unit:Dot(flatFacing) >= halfArc)
+				and ZoneService.CanHostileTraverse(position, enemy.Part.Position)
+			then
 				local damage = def.Damage * state.damageMul * (player:GetAttribute("SkillDamageMul") or 1)
 				if isDash then
 					damage *= P.Dash.CritMul -- investida = acerto crítico
 				end
-				local isRiposteTarget = isRiposte and enemy.Id == state.riposteEnemy
-				if isRiposteTarget then
+				if isRiposte then
 					damage = P.Parry.RiposteDamage * state.damageMul * (player:GetAttribute("SkillRiposteMul") or 1)
 				end
-				if enemyAI:Damage(enemy, damage, flatFacing, isRiposteTarget and 1.6 or def.Stagger) then
+				if enemyAI:Damage(enemy, damage, flatFacing, isRiposte and 1.6 or def.Stagger) then
 					local lifesteal = player:GetAttribute("SkillLifesteal") or 0
 					if lifesteal > 0 then
 						entry.Humanoid.Health = math.min(entry.Humanoid.MaxHealth, entry.Humanoid.Health + lifesteal)
 					end
-					Feedback:FireClient(player, "Hit", { Position = enemy.Part.Position, Damage = damage, Heavy = kind == "Heavy" or isRiposteTarget or isDash })
+					Feedback:FireClient(player, "Hit", {
+						Position = enemy.Part.Position,
+						Damage = damage,
+						Heavy = kind == "Heavy" or isRiposte or isDash,
+					})
 					hitCount += 1
 				end
 			end
@@ -259,7 +321,7 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 		state.riposteEnemy = nil
 	end
 
-	Feedback:FireClient(player, "AttackResult", { Kind = isRiposte and "Riposte" or kind, Hits = hitCount })
+	Feedback:FireClient(player, "AttackResult", { Kind = kind, Hits = hitCount })
 end)
 
 ParryRequest.OnServerEvent:Connect(function(player)
@@ -336,17 +398,25 @@ local function startWave(index)
 	if not wave then
 		return
 	end
+	local center = Config.Arena.Center
+	local arenaRadius = Config.Arena.Radius
+	if not ZoneService.CanHostileTraverse(center, center, Vector3.new(arenaRadius, 0, arenaRadius)) then
+		cancelWave()
+		return
+	end
 	runState.waveIndex = index
 	runState.rewardOpen = false
 	clearPedestals()
 
-	local center = Config.Arena.Center
 	local count = #wave.Enemies
 	for i, typeName in ipairs(wave.Enemies) do
 		local angle = (i / count) * math.pi * 2 + math.random() * 0.6
 		local radius = wave.IsBoss and 18 or Config.Arena.SpawnRing
 		local pos = center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-		enemyAI:Spawn(typeName, pos)
+		if not enemyAI:Spawn(typeName, pos, Config.Arena) then
+			cancelWave()
+			return
+		end
 	end
 
 	broadcast("WaveStarted", { Index = index, Total = #Config.Waves, Name = wave.Name, IsBoss = wave.IsBoss == true })
@@ -360,7 +430,7 @@ local function spawnRewardPedestals()
 		table.insert(pool, reward)
 	end
 	local chosen = {}
-	for i = 1, 3 do
+	for _ = 1, 3 do
 		local index = math.random(1, #pool)
 		table.insert(chosen, table.remove(pool, index))
 	end
@@ -413,8 +483,11 @@ local function spawnRewardPedestals()
 				player:SetAttribute("SkillPoints", (player:GetAttribute("SkillPoints") or 0) + 1)
 				broadcast("RewardClaimed", { Name = reward.Name })
 				clearPedestals()
+				local waveIndex = runState.waveIndex
 				task.delay(1.8, function()
-					startWave(runState.waveIndex + 1)
+					if runState.active and runState.waveIndex == waveIndex then
+						startWave(waveIndex + 1)
+					end
 				end)
 			end
 		end)
@@ -423,7 +496,7 @@ local function spawnRewardPedestals()
 	broadcast("RewardOpen", { Count = #chosen })
 end
 
-local function startRun(player)
+local function startRun()
 	enemyAI:Clear()
 	clearPedestals()
 	runState.active = true
@@ -449,7 +522,7 @@ task.spawn(function()
 						player:SetAttribute("RunStaminaBonus", 0)
 						player:LoadCharacter()
 						task.wait(1)
-						startRun(player)
+						startRun()
 					end
 				else
 					spawnRewardPedestals()
@@ -464,11 +537,16 @@ end)
 local function onCharacter(player, character)
 	local humanoid = character:WaitForChild("Humanoid")
 	local state = getState(player)
-	humanoid.MaxHealth = P.MaxHealth + (player:GetAttribute("RunHealthBonus") or 0) + (player:GetAttribute("SkillHealthBonus") or 0)
+	humanoid.MaxHealth = P.MaxHealth
+		+ (player:GetAttribute("RunHealthBonus") or 0)
+		+ (player:GetAttribute("SkillHealthBonus") or 0)
 	humanoid.Health = humanoid.MaxHealth
 	player:SetAttribute("DamageMul", state.damageMul)
 	player:SetAttribute("Blocking", false)
 	player:SetAttribute("ParryUntil", 0)
+	player:SetAttribute("RiposteUntil", 0)
+	player:SetAttribute("RiposteEnemy", nil)
+	state.riposteEnemy = nil
 	player:SetAttribute("InvulnUntil", 0)
 
 	if Config.WavesEnabled == false then
@@ -476,6 +554,9 @@ local function onCharacter(player, character)
 	end
 
 	humanoid.Died:Once(function()
+		if not runState.active then
+			return
+		end
 		broadcast("RunLost")
 		runState.active = false
 		enemyAI:Clear()
@@ -489,7 +570,7 @@ local function onCharacter(player, character)
 				player:SetAttribute("RunStaminaBonus", 0)
 				player:LoadCharacter()
 				task.wait(1.5)
-				startRun(player)
+				startRun()
 			end
 		end)
 	end)
@@ -506,7 +587,7 @@ local function onPlayer(player)
 	if Config.WavesEnabled ~= false then
 		task.delay(2, function()
 			if runState.waveIndex == 0 and player.Character then
-				startRun(player)
+				startRun()
 			end
 		end)
 	end
