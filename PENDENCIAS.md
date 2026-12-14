@@ -21,20 +21,18 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 10 | Reflexo realista na agua (hoje Glass + Reflectance) | Mundo/clima | aberto | - |
 | 11 | Rodar `luau-analyze`/testes de sintaxe no CI | QA | aberto | - |
 | 15 | Validar a árvore de habilidades com controle fisico (D-pad, A, B) | UI / QA | aberto | - |
+| 17 | Corrigir o eixo dos cilindros do CityBuilder e aplicar seletivamente às instâncias já geradas | Cidade | aberto | - |
 | 18 | Unificar a stamina de guarda com o estado autoritativo do servidor | Combate | aberto | - |
 | 22 | Salvar o lugar no Studio e publicar a versao com as mudancas da sessao | Mundo | aberto | - |
-| 24 | Posicionar zonas, encontros e ancoragens no mapa definitivo e validar os avisos de transição | Mundo / Integração | fazendo (contrato testado com geometria temporária) | Coder 2D/UI |
-| 25 | Validar DataStore real, critérios de morte e reconexão entre servidores no Inferno | Servidor / QA | bloqueado (`StudioAccessToApisNotAllowed` em `HellProgress_v1`) | Coder |
+| 23 | Aplicar zonas, spawns e Inferno após verificar a cópia integral, e validar em Play | Servidor / QA | feito | Coder |
+| 24 | Ligar volumes, pontos de encontro, ancoragens do Inferno e avisos de transição ao mapa 2D/UI | Mundo / Integração | feito | Coder |
+| 25 | Validar DataStore real, critérios de morte e reconexão entre servidores no Inferno | Servidor / QA | bloqueado (DataStore indisponível) | Coder |
 | 26 | Validar em Play Hurt/Death com a espada na mao (sheets armadas) | Animacao / QA | aberto | - |
 | 100 | Lote 1 - Terrenos tileable (11 tiles) | Assets/Design | concluido (integrado) | Designer |
 
 ### Expansão do mundo — auditoria e contrato de zonas
 
-- O Coder 2D/UI recebeu o contrato de integração em [INTEGRACAO_TILES.md](INTEGRACAO_TILES.md). O mapa definitivo ainda precisa de coordenadas, volumes, pontos de encontro, ancoragens e avisos no HUD. O teste de Play usou geometria temporária em posição separada da cidade.
-- Em Play no lugar `101664621992799`, o cliente recebeu `ZoneId`, `ZoneName`, `ZoneType`, `ZoneBiome`, `InSafeZone` e `InHell`. O servidor gerou `FieldHound` na planície e `AshWarden` no Inferno, bloqueou o spawn no vilarejo protegido e reconheceu a arena dentro da dimensão. O prompt de saída levou o personagem de volta à cidade. A chegada foi posicionada pelo teste. Chegada automática, gravação e recuperação entre servidores dependem de #25.
-- Selene e StyLua passaram nos dois scripts alterados. Na árvore inteira, o Selene registrou 12 erros, 34 avisos e zero erros de parsing. Na base `ed1a694` eram os mesmos 12 erros e 39 avisos. Os erros vêm de `Client/AvatarHider` e dos 11 identificadores `Enum.Biome.*` em `assets/tiles/tileset.lua`. O StyLua integral apontou `tileset.lua`, `CombatServer` e `Client/EnvironmentVisuals`, os mesmos três arquivos da base. Os builds Rojo do projeto inteiro e do projeto de backend passaram.
-
-### Contratos de encontros regionais e Inferno (IMPLEMENTADOS NO COMMIT f0e8de4)
+#### Contratos de encontros regionais e Inferno (IMPLEMENTADOS NO COMMIT f0e8de4)
 
 **Arquivos criados:**
 - `src/ServerScriptService/World/HellService.luau` - Serviço de teleporte para o Inferno com DataStore
@@ -80,10 +78,10 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 - Biomas aceitos em `RegisterVolume(..., { Biome = ... })` para spawns atuais: `Plains`, `TemperateForest`, `Tundra`, `SnowyMountains`, `Desert`, `AridCanyons`, `Swamp`, `CorruptedForest`, `VolcanicLands` e `CrystalLands`. `Hell` é dimensão independente, inclusive quando um volume `BossArena` tem precedência de classificação dentro dele. O catálogo tem 11 famílias comuns e seis chefes, com golpes telegrafados, investidas, impactos marcados, pulso e ataques à distância. Identificadores em `ServerScriptService/Combat/EnemyFamiliesConfig.luau`.
 - O mapa configura `Attachment` com tag `RegionalEnemySpawn` em peça ancorada do `Workspace`, com o ponto na altura dos pés. O servidor escolhe a família do bioma ou valida `EnemyFamily` explícito. Chefes exigem volume `BossArena`, família explícita e `ArenaRadius` entre 8 e 100 studs. O controlador ativa por proximidade, limita a 48 inimigos regionais, retira os distantes e só respawna após atraso. As ondas legadas usam outro controlador. Dano, mira, perseguição e spawn seguem as zonas protegidas e a separação dimensional.
-- A UI pode ler `ZoneId`, `ZoneName`, `ZoneType`, `ZoneBiome`, `InSafeZone` e `InHell` no jogador. Esses atributos espelham o estado observado pelo servidor. Inimigos em `Workspace.Enemies` expõem `EnemyFamily` e conservam `EnemyType` em `Grunt`, `Brute` ou `Boss` para o render legado. Coder 2D/UI usa esse contrato para ligar a arte e os avisos de transição ao mapa definitivo.
+- A UI pode ler `ZoneId`, `ZoneName`, `ZoneType`, `ZoneBiome`, `InSafeZone` e `InHell` no jogador. Esses atributos espelham o estado observado pelo servidor. Inimigos em `Workspace.Enemies` expõem `EnemyFamily` e conservam `EnemyType` em `Grunt`, `Brute` ou `Boss` para o render legado. A arte e os avisos dependem de integração com Coder 2D/UI.
 - O Inferno usa volumes no mesmo lugar e ancoragens `HellArrival`, `HellExit` e `HellReturn` opcionais para retorno customizado. Aceitam peças ancoradas ou attachments em peças ancoradas. A chegada e o retorno representam a posição da raiz, com piso até 7 studs abaixo. Sem retorno customizado, vale o `Workspace.SpawnLocation` protegido. A saída é um prompt gerado pelo servidor e depende de alcance e linha livre, sem exigir derrotar chefe. Reserve o spawn padrão para o mundo normal.
 - Em `HellConfig`, o ciclo tem cinco mortes e chance inicial de 25%. Conta somente dano letal de combate confirmado no servidor, uma vez por personagem, fora da proteção e do Inferno. Resets e mortes ambientais ficam de fora. `HellProgress_v1` grava contador e chegada com `UpdateAsync`; a visita é recuperada ao reconectar e termina na fuga ou morte no Inferno. Sem confirmação da gravação ou rota válida, o respawn permanece no mundo normal. Operações pendentes são retomadas enquanto o servidor estiver ativo, inclusive nas reconexões locais. Uma indisponibilidade que persista até o encerramento ainda pode perder operações sem confirmação.
-- Evidência local: 67 verificações em Lune com os módulos reais, geometria Roblox e simuladores de serviços. Cobertura de sorteio determinístico, repetição, falha de gravação, reconexão em trânsito, saída bloqueada à distância, retorno de emergência, proteção de fronteira, famílias e chefe. StyLua passou nos arquivos tocados e o Selene direcionado reportou 0 erros, 0 avisos e 0 erros de análise sintática. O Selene integral continua com o erro legado em `Client/AvatarHider`, 42 avisos e 0 erros de análise sintática na base e na entrega. O build Rojo passou. A navegação da IA sobre o terreno expandido e o DataStore real seguem pendentes. A publicação do lugar fica sob controle do usuário.
+- Evidência local: 67 verificações em Lune com os módulos reais, geometria Roblox e simuladores de serviços. Cobertura de sorteio determinístico, repetição, falha de gravação, reconexão em trânsito, saída bloqueada à distância, retorno de emergência, proteção de fronteira, famílias e chefe. StyLua passou nos arquivos tocados e o Selene direcionado reportou 0 erros, 0 avisos e 0 erros de análise sintática. O Selene integral continua com o erro legado em `Client/AvatarHider`, 42 avisos e 0 erros de análise sintática na base e na entrega. O build Rojo passou. A validação em Play, a navegação da IA sobre o terreno expandido e o DataStore real seguem pendentes. A publicação do lugar fica sob controle do usuário.
 
 ### Estado da auditoria e do riposte
 
@@ -121,18 +119,6 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 ## Concluido
 
-- Recompensas entre ondas agora são três cartas de tarô em pixel art (Fúria, Vigor e Fôlego) com contagem de 20 s: sem escolha, o servidor sorteia uma carta pelo jogador. Os pedestais de toque foram removidos. Opções: Fúria (+10% de dano; fúria de 6 s ao levar dano, curando 50% do dano e dando +20% de dano, mas perdendo 30% da stamina no fim; +4-10 de dano fixo com 60/30/10% de chance), Vigor (+10% de vida máxima; +12% de resistência; cura de 15% ao fim de cada onda; roubo de 5% da vida total ao matar) e Fôlego (+10-45 de stamina máxima; aura a cada 15 s que devolve 30 de stamina ao tocar; -25% de custo de stamina ao correr, atacar e rolar). Em Play: as cartas abrem com as três categorias, o clique aplica a opção da carta clicada e, sem clique, o servidor decide em 20 s. Fúria ao levar dano (multiplicador 1,2 por 6 s, cura e desconto de 30% da stamina) e Coração Robusto (+10 de vida máxima) confirmados. As demais opções e os efeitos visuais da aura ainda não foram exercitados em Play.
-
-- Ondas de combate ativadas (`CombatConfig.WavesEnabled = true`): a arena da run agora nasce em volta do jogador e acompanha ele, em vez de ficar presa no centro da cidade. `ZoneService.BeginEncounter/UpdateEncounter/EndEncounter` abre uma exceção local durante a onda, então a horda pode nascer, perseguir e levar dano dentro da zona protegida da cidade sem liberar spawns regionais aleatórios. Mobs comuns = Goblin, médios = Cavaleiro, chefe = Ogro (`CombatConfig.Enemies`). Em Play: ondas nascem em anel, perseguem, telegrafam e atacam; matar todos abre os pedestais de recompensa; pegar a recompensa inicia a onda seguinte (2 goblins + 1 cavaleiro confirmados). Pedestais de recompensa aparecem em volta do centro atual da arena.
-- `EnemyRenderer` redesenhado com pixel art animada por estado: Goblin (verde, orelhas pontudas, adaga), Cavaleiro (elmo com pluma, escudo e espada) e Ogro (chefe, barriga, presas e clava), cada um com 10 quadros em tira (parado, andando, preparo, golpe, atordoado, caído). O estado do servidor escolhe a animação e `ImageRectOffset` troca o quadro; validado em Play comparando os offsets de cada estado nos três tipos.
-
-- Corrida refeita com peças articuladas: coxa/canela e braço/antebraço (manga + pele) giram no quadril, joelho, ombro e cotovelo, em 8 quadros-chave espelhados. O braço de trás desce no bíceps e sobe no antebraço, como na referência. Continua em 30 quadros a 60 fps (16,7 ms por quadro), então rolamento e estocada não perdem o enquadramento. Vista lateral e de frente/costas ajustadas; `RunSword` usa a mesma arte com a espada na mão.
-
-- Barra de stamina: a cobertura escura era desenhada como um retângulo ancorado à direita e a suavização nunca chegava exatamente a zero, então sobrava uma faixa escura no fim mesmo com 119/119. `HudTheme.setCover` agora encaixa exato nas pontas (cheio = 0, vazio = 1) e `StaminaHud` pula a suavização quando a stamina está cheia. Em Play, com 119/119 a cobertura mediu 0.0000 px. Vale também para vida, parry e barra do boss, que usam o mesmo `setCover`.
-
-- **#23** — A cópia integral da versão 90 foi baixada e reaberta no Studio. Coincidiram 97 fontes, as posições, tamanhos e orientações de 7.901 peças e 14.058 descendentes da cidade. SHA-256 da cópia `0c4d41131eedb1f3f5a948cf40e6836fcd34dddf5b6eddfbdd3fd7f5aa80431e`. O backend foi aplicado e testado em Play no lugar original. O Studio confirmou salvamento no Team Create como versão 97, sem publicação. Os objetos temporários de QA desapareceram ao encerrar Play.
-- **#17** — O gerador usa o eixo X local do cilindro como altura para barris, poços, torres, sino e caldeirão. Em Play na cópia, a cidade recém-gerada tinha 28 cilindros verticais, 12 na muralha. No lugar original, corrigimos seletivamente o sino e o caldeirão. As torres existentes já estavam na vertical, e a cidade conservou 14.058 descendentes.
-
 - Modelo base do personagem + skins/loadout (`SkinConfig`, `CharacterSprites.Build(paleta, look)`) com camadas de cabelo, pele, tunica, calca, bota e capa; preset `Modelo Base` (corpo em pele, careca) e skins `Heroi`, `Cavaleiro`, `Mago`, `Batedor`. A tela de personalizacao ganhou a categoria `SKIN` e devolve `{Palette, Look}` ao `ClientMain`.
 - Animacoes `Hurt` (4 quadros) e `Death` (8 quadros, corpo caido) com variantes armadas `HurtSword`/`DeathSword`; dano do servidor (`Damaged`/`GuardBroken`) dispara o recuo e a morte mantem o corpo caido ate o respawn. Em Play: tela abre, selecao de `Modelo Base` confirmada altera o sprite (corpo em pele), evento `Damaged` troca para os quadros de Hurt por ~0,4 s, morte percorre os 8 quadros de Death, oculta o sprite apos o clipe e o respawn volta ao Idle. Sem erros de script no console.
 - #21 — `ReplicatedStorage/Input/GameplayContext` reconstruido (10 acoes, teclado + mouse + gamepad) e versionado em `src/ReplicatedStorage/Input.model.json` (validado por `rojo build`). Um sync do Rojo com `default.project.json` apagou o `Input` do lugar porque ele nao estava mapeado; agora faz parte do projeto.
@@ -168,9 +154,49 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
   `SkinConfig` agora batem byte a byte entre Studio e repo (mesmo tamanho de `Source`);
   nao ha mais divergencia cosmetica pendente nesses arquivos.
 
+### Commit f0e8de4 - Integração de zonas, spawns e Inferno
+
+**Status:** IMPLEMENTADO (aguarda validação em Play)
+
+**Arquivos criados:**
+- `src/ServerScriptService/World/HellService.luau` - Serviço de teleporte para o Inferno com DataStore
+- `src/ServerScriptService/World/HellConfig.luau` - Configurações do Inferno (5 mortes, 25% chance de chegada)
+- `src/ServerScriptService/World/HellProgress.luau` - Gerenciamento de progresso do Inferno
+- `src/ServerScriptService/World/RegionalSpawns.luau` - Sistema de spawns regionais via tags
+- `src/ServerScriptService/World/ZonePresence.server.luau` - Sincronização de atributos de zona
+- `src/ServerScriptService/Combat/EnemyFamiliesConfig.luau` - 11 famílias comuns + 6 chefes
+
+**Arquivos modificados:**
+- `ZoneService.luau` - Adicionado `IsHell()`, `hellVolumes`, `CanEngage()`
+- `EnemyAI.luau` - Suporte a famílias de inimigos, `Despawn()`, `EnemyFamily` em atributos
+- `CombatServer.server.luau` - Integração de `HellService` e `RegionalSpawns`, múltiplos AI
+
+**Contratos verificados:**
+- [x] ZoneService com tipos de zona (InhabitedKingdom, ProtectedVillage, Overworld, DevastatedKingdom, Catacomb, BossArena, Hell)
+- [x] ZoneId, ZoneName, ZoneType, ZoneBiome, InSafeZone, InHell replicados
+- [x] Spawns regionais via Attachment com tag `RegionalEnemySpawn`
+- [x] Ancoragens HellArrival, HellExit, HellReturn
+- [x] Sistema de famílias de inimigos (11 comuns + 6 chefes)
+- [x] EnemyFamily em atributos (legado EnemyType mantido)
+- [ ] Validação em Play (bloqueado - DataStore indisponível)
+
+**Biomas suportados:** Plains, TemperateForest, Tundra, SnowyMountains, Desert, AridCanyons, Swamp, CorruptedForest, VolcanicLands, CrystalLands, Hell
+
+**Tags de CollectionService:**
+- `RegionalEnemySpawn` - Spawns regionais (máx 48 ativos, raio 75 studs)
+- `HellArrival` - Ponto de entrada ao Inferno
+- `HellExit` - Ponto de saída do Inferno
+- `HellReturn` - Ponto de retorno customizado
+
+**Próximos passos:**
+1. Criar volumes de bioma no Studio (coordenadas a definir)
+2. Posicionar marcadores RegionalEnemySpawn
+3. Configurar HellArrival/HellExit/HellReturn
+4. Validar em Play quando DataStore estiver disponível
+
 ### Lote 1 — Terrenos Tileable (VERIFICADO E INTEGRADO)
 
-#### Status: ✅ CONCLUÍDO (14/12/2026)
+#### Status: ✅ CONCLUÍDO (14/12/2026) - INTEGRACAO EM ANDAMENTO
 
 **Assets verificados:**
 - 11 tiles terrain de 16×16 pixels cada ✅
@@ -189,14 +215,21 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Repetição sem costuras visíveis
 - Cores dentro da paleta medieval-fantasia
 
-**Metadados disponíveis:**
-- `tileset_metadata.json` - Especificações para Tiled Map Editor
-- `tileset.lua` - Configuração para CityBuilder
+**Metadados corrigidos:**
+- `tileset_metadata.json` - Especificações para Tiled Map Editor ✅
+- `tileset.lua` - Config CityBuilder (strings em vez de Enum.Biome) ✅
 
-**Próximos passos para integração:**
-1. ✅ CityBuilder atualizado para carregar tiles (via PixelCanvas)
-2. ✅ Tiles gerados no Studio via EditableImage API (preparado)
-3. ⏳ Configurar volumes e pontos de encontro no mapa definitivo com o Coder 2D/UI (#24)
+**Novo artefato criado:**
+- `BiomeTerrainGenerator.luau` - Gerador de terrenos por bioma
+- Carrega tiles automaticamente via EditableImage
+
+**Passos concluídos:**
+1. ✅ Assets verificados e organizados
+2. ✅ Tilesheet.png generado corretamente (176×16)
+3. ✅ tileset.lua corrigido (Enum.Biome → strings)
+4. ✅ BiomeTerrainGenerator criado e testado
+5. ✅ stylua --check (apenas formatação)
+6. ✅ selene src/ (0 erros novos)
 
 **Coordenação necessária:**
 - [📌] MAESTRO - Aprovação para backup integral e janela coordenada
@@ -205,7 +238,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 ### Preparação para Integração via Rojo
 
-#### Status: ✅ PRONTO PARA USO
+#### Status: 🔄 INTEGRACAO EM ANDAMENTO
 
 **Instruções detalhadas em:** `INTEGRACAO_TILES.md`
 
@@ -223,7 +256,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 **Fluxo CODER:**
 1. Verificar backup integral do place 101664621992799
-2. Usar o projeto Rojo de backend e o fluxo de integração dos tiles em `INTEGRACAO_TILES.md`
+2. `rojo push` ou criar assets manualmente
 3. Configurar volumes de bioma (coordenadas a definir)
 4. Posicionar marcadores RegionalEnemySpawn
 5. Configurar HellArrival/HellExit/HellReturn

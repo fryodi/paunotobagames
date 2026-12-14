@@ -188,16 +188,13 @@ function EnvironmentVisuals.new()
 		local size = math.random(3, 6)
 		frame.Size = UDim2.fromOffset(size, size)
 		frame.Parent = snowLayer
-		table.insert(
-			self.Snow,
-			{
-				Frame = frame,
-				X = math.random(),
-				Y = math.random() * 900,
-				Speed = 40 + math.random() * 60,
-				Sway = math.random() * math.pi * 2,
-			}
-		)
+		table.insert(self.Snow, {
+			Frame = frame,
+			X = math.random(),
+			Y = math.random() * 900,
+			Speed = 40 + math.random() * 60,
+			Sway = math.random() * math.pi * 2,
+		})
 	end
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
