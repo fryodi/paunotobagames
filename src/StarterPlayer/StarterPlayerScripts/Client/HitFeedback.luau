@@ -640,6 +640,14 @@ function HitFeedback:Handle(kind, data)
 		end
 	elseif kind == "Dodged" then
 		self:_flash(self.ParryFlash, Color3.fromRGB(150, 220, 255), 0.12)
+	elseif kind == "Fury" then
+		if position then
+			self:GroundRing(position, Color3.fromRGB(230, 90, 80), 5, 0.5)
+		end
+	elseif kind == "HealAura" then
+		if position then
+			self:GroundRing(position, Color3.fromRGB(120, 230, 140), 9, 1.0)
+		end
 	elseif kind == "BossPhase" then
 		self:Shake(0.4)
 		if position then

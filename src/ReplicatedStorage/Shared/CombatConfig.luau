@@ -123,6 +123,7 @@ CombatConfig.Enemies = {
 	},
 }
 
+<<<<<<< Updated upstream
 -- Recompensas entre salas.
 CombatConfig.Rewards = {
 	{ Id = "Damage", Name = "Lamina Afiada", Description = "+15% de dano", Color = Color3.fromRGB(230, 90, 90) },
@@ -138,6 +139,87 @@ CombatConfig.Rewards = {
 		Name = "Bencao",
 		Description = "Cura tudo e +1 parry por invulnerabilidade",
 		Color = Color3.fromRGB(110, 190, 230),
+=======
+-- Recompensas entre salas em forma de cartas de taro. A ordem das categorias
+-- define as cartas: 1 = Fúria, 2 = Vigor, 3 = Fôlego.
+CombatConfig.Tarot = {
+	Countdown = 20,
+	Categories = {
+		{
+			Id = "Fury",
+			Name = "FÚRIA",
+			Arcana = "XVI",
+			Color = Color3.fromRGB(214, 86, 74),
+			Options = {
+				{
+					Id = "FuryDamage",
+					Name = "Chama Crescente",
+					Description = "+10% de dano até o fim das ordas.",
+				},
+				{
+					Id = "FuryOnHurt",
+					Name = "Sangue Fervente",
+					Description = "Ao levar dano, entra em fúria por 6 s: recupera 50% da vida perdida e ganha +20% de dano; ao terminar, perde 30% da stamina.",
+				},
+				{
+					Id = "FuryWeapon",
+					Name = "Lâmina Rubra",
+					Description = "Suas armas dão +%d de dano até o fim das ordas.",
+				},
+			},
+		},
+		{
+			Id = "Vigor",
+			Name = "VIGOR",
+			Arcana = "XIX",
+			Color = Color3.fromRGB(110, 190, 120),
+			Options = {
+				{
+					Id = "VigorHealth",
+					Name = "Coração Robusto",
+					Description = "+10% de vida máxima até o fim das ordas.",
+				},
+				{
+					Id = "VigorResist",
+					Name = "Pele de Pedra",
+					Description = "+12% de resistência aos ataques.",
+				},
+				{
+					Id = "VigorAura",
+					Name = "Aura Vital",
+					Description = "Ao fim de cada onda, uma aura cura 15% da sua vida.",
+				},
+				{
+					Id = "VigorLifesteal",
+					Name = "Sede de Sangue",
+					Description = "Matar um inimigo rouba 5% da sua vida total.",
+				},
+			},
+		},
+		{
+			Id = "Breath",
+			Name = "FÔLEGO",
+			Arcana = "XVIII",
+			Color = Color3.fromRGB(110, 170, 220),
+			Options = {
+				{
+					Id = "StaminaMax",
+					Name = "Fôlego Sorteado",
+					Description = "+%d de stamina máxima até o fim das ordas.",
+				},
+				{
+					Id = "StaminaAura",
+					Name = "Eco de Fôlego",
+					Description = "A cada 15 s deixa uma aura no lugar onde estava; tocar nela recupera 30 de stamina.",
+				},
+				{
+					Id = "StaminaCost",
+					Name = "Passo Leve",
+					Description = "Gasta 25% menos stamina ao correr, atacar e rolar.",
+				},
+			},
+		},
+>>>>>>> Stashed changes
 	},
 }
 

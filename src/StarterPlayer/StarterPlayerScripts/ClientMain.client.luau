@@ -44,6 +44,7 @@ local LootMenu = require(Client:WaitForChild("LootMenu"))
 local WallFade = require(Client:WaitForChild("WallFade"))
 local WorldItems = require(Client:WaitForChild("WorldItems"))
 local CharacterCustomizer = require(Client:WaitForChild("CharacterCustomizer"))
+local TarotCards = require(Client:WaitForChild("TarotCards"))
 
 -- Interface padrao do Roblox atrapalha a identidade visual (lista de jogadores, vida, mochila)
 for _, coreGui in ipairs({
@@ -144,6 +145,7 @@ end)
 local environment = EnvironmentVisuals.new()
 
 local remotes = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Remotes")
+local tarotCards = TarotCards.new(remotes:WaitForChild("TarotChoice"))
 remotes.Feedback.OnClientEvent:Connect(function(kind, data)
 	hitFeedback:Handle(kind, data)
 	if kind == "Damaged" or kind == "GuardBroken" then
@@ -162,11 +164,23 @@ remotes.Feedback.OnClientEvent:Connect(function(kind, data)
 		combatHud:ShowBanner("PARRY!", 1)
 	elseif kind == "GuardBroken" then
 		combatHud:ShowBanner("GUARDA QUEBRADA", 1.2)
+	elseif kind == "Fury" then
+		combatHud:ShowBanner("FÚRIA!", 1.2)
+	elseif kind == "FuryEnded" then
+		-- A stamina vive no cliente; o servidor manda o desconto da fúria.
+		stamina.Current = math.max(0, stamina.Current - ((data and data.StaminaLoss) or 0))
+		combatHud:ShowBanner("FÚRIA ESGOTADA", 1.2)
+	elseif kind == "HealAura" then
+		combatHud:ShowBanner("AURA VITAL", 1.2)
 	end
 end)
 remotes.RunState.OnClientEvent:Connect(function(kind, data)
 	combatHud:HandleRunState(kind, data)
-	if kind == "BossPhase" or kind == "Shockwave" then
+	if kind == "TarotOpen" then
+		tarotCards:Show(data)
+	elseif kind == "TarotResolved" then
+		tarotCards:Resolve(data)
+	elseif kind == "BossPhase" or kind == "Shockwave" then
 		hitFeedback:Handle(kind, data)
 		audio:PlayCombatCue(kind)
 	end
@@ -359,6 +373,7 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 	environment:Update(dt, state)
 	local bossActive = combatHud:Update(dt, stamina, combatState)
 	staminaHud:Update(stamina, dt)
+	tarotCards:Update(dt)
 	worldItems:Update(dt)
 	audio:Update(dt, state, stamina, environment.Daylight, environment.Weather, bossActive)
 

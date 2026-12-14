@@ -281,10 +281,6 @@ function CombatHud:HandleRunState(kind, data)
 		if not data.IsBoss then
 			self.BossFrame.Visible = false
 		end
-	elseif kind == "RewardOpen" then
-		self:ShowHint("Escolha uma recompensa", 4)
-	elseif kind == "RewardClaimed" then
-		self:ShowBanner(data.Name or "Recompensa", 1.8)
 	elseif kind == "BossPhase" then
 		self:ShowBanner("FASE 2", 2)
 	elseif kind == "BossDefeated" then

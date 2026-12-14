@@ -46,6 +46,7 @@ local BlockRequest = getRemote("BlockRequest")
 local RollRequest = getRemote("RollRequest")
 local Feedback = getRemote("Feedback")
 local RunState = getRemote("RunState")
+local TarotChoice = getRemote("TarotChoice")
 
 local function now()
 	return Workspace:GetServerTimeNow()
@@ -106,6 +107,43 @@ local function takeHostileDamage(player, humanoid, damage)
 	end
 end
 
+-- "Sangue Fervente": fúria curta ao levar dano. Ao terminar, o cliente desconta
+-- 30% da stamina (a stamina vive no cliente; o servidor só manda o aviso).
+local function maybeFury(player, humanoid, lost)
+	if not player:GetAttribute("FuryOnHurt") or lost <= 0 or humanoid.Health <= 0 then
+		return
+	end
+	local state = getState(player)
+	local t = now()
+	if state.furyUntil and t < state.furyUntil then
+		return
+	end
+	state.furyUntil = t + 6
+	player:SetAttribute("FuryDamageMul", 1.2)
+	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + lost * 0.5)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	Feedback:FireClient(player, "Fury", { Position = root and root.Position or Vector3.zero })
+	task.delay(6, function()
+		if not state.furyUntil or now() < state.furyUntil - 0.1 then
+			return
+		end
+		state.furyUntil = nil
+		if player.Parent ~= Players then
+			return
+		end
+		player:SetAttribute("FuryDamageMul", 1)
+		local maxStamina = player:GetAttribute("MaxStamina") or 100
+		Feedback:FireClient(player, "FuryEnded", { StaminaLoss = math.floor(maxStamina * 0.3) })
+	end)
+end
+
+-- Aplica o dano já reduzido e dispara a fúria com a vida realmente perdida.
+local function damageHostile(player, humanoid, damage)
+	local before = humanoid.Health
+	takeHostileDamage(player, humanoid, damage)
+	maybeFury(player, humanoid, before - humanoid.Health)
+end
+
 local function applyHit(player, humanoid, root, damage, enemy, canParry, impactCenter)
 	if humanoid.Parent ~= player.Character or root.Parent ~= player.Character or humanoid.Health <= 0 then
 		return
@@ -119,6 +157,7 @@ local function applyHit(player, humanoid, root, damage, enemy, canParry, impactC
 	then
 		return
 	end
+	damage *= 1 - math.clamp(player:GetAttribute("DamageResist") or 0, 0, 0.6)
 	local t = now()
 
 	if t < (player:GetAttribute("InvulnUntil") or 0) then
@@ -139,18 +178,18 @@ local function applyHit(player, humanoid, root, damage, enemy, canParry, impactC
 	if player:GetAttribute("Blocking") then
 		local mirrored = player:GetAttribute("Stamina") or 100
 		if mirrored < 5 then
-			takeHostileDamage(player, humanoid, damage)
+			damageHostile(player, humanoid, damage)
 			player:SetAttribute("Blocking", false)
 			Feedback:FireClient(player, "GuardBroken", { Damage = damage, Position = root.Position })
 			return
 		end
 		local reduced = damage * (1 - P.Block.Reduction)
-		takeHostileDamage(player, humanoid, reduced)
+		damageHostile(player, humanoid, reduced)
 		Feedback:FireClient(player, "GuardHit", { Damage = reduced, Position = root.Position })
 		return
 	end
 
-	takeHostileDamage(player, humanoid, damage)
+	damageHostile(player, humanoid, damage)
 	Feedback:FireClient(player, "Damaged", { Damage = damage, Position = root.Position })
 
 	if enemy and enemy.Part then
@@ -212,10 +251,23 @@ end
 
 local function onMiss() end
 
-local function onDeath(enemy)
+-- "Sede de Sangue": quem mata rouba 5% da própria vida total.
+local function killLifesteal(attacker)
+	if not attacker or attacker.Parent ~= Players or not attacker:GetAttribute("KillLifesteal") then
+		return
+	end
+	local character = attacker.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * 0.05)
+	end
+end
+
+local function onDeath(enemy, attacker)
 	for _, player in ipairs(Players:GetPlayers()) do
 		player:SetAttribute("SkillPoints", (player:GetAttribute("SkillPoints") or 0) + 1)
 	end
+	killLifesteal(attacker)
 	if enemy.Type == "Boss" then
 		broadcast("BossDefeated", { Name = enemy.Def.DisplayName })
 	end
@@ -225,6 +277,7 @@ local function rewardRegionalBoss(enemy, attacker)
 	if enemy.IsBoss and attacker and attacker.Parent == Players then
 		attacker:SetAttribute("SkillPoints", (attacker:GetAttribute("SkillPoints") or 0) + 1)
 	end
+	killLifesteal(attacker)
 end
 
 local function cancelWave()
@@ -364,6 +417,9 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 				if isRiposte then
 					damage = P.Parry.RiposteDamage * state.damageMul * (player:GetAttribute("SkillRiposteMul") or 1)
 				end
+				-- Bônus das cartas: multiplicador temporário da fúria e dano fixo da arma.
+				damage = damage * (player:GetAttribute("FuryDamageMul") or 1)
+					+ (player:GetAttribute("BonusDamage") or 0)
 				if enemy.Controller:Damage(enemy, damage, flatFacing, isRiposte and 1.6 or def.Stagger, player) then
 					local lifesteal = player:GetAttribute("SkillLifesteal") or 0
 					if lifesteal > 0 then
@@ -418,39 +474,84 @@ end)
 
 ------------------------------------------------------------------------------ ondas e recompensas
 
-local rewardPedestals = {}
+-- Bônus das cartas que duram a run inteira. Zerados quando a run recomeça.
+local TAROT_RUN_ATTRIBUTES = {
+	"DamageResist", "HealAura", "KillLifesteal", "FuryOnHurt",
+	"StaminaAura", "BonusDamage", "FuryDamageMul", "StaminaCostMul",
+}
 
-local function clearPedestals()
-	for _, part in ipairs(rewardPedestals) do
-		if part then
-			part:Destroy()
-		end
+local function resetTarotBonuses(player)
+	for _, name in ipairs(TAROT_RUN_ATTRIBUTES) do
+		player:SetAttribute(name, nil)
 	end
-	rewardPedestals = {}
+	getState(player).furyUntil = nil
 end
 
-local function applyReward(player, rewardId)
+-- Sorteia uma opção da categoria. Alguns efeitos sorteiam um número na hora.
+local function rollTarotOption(category)
+	local option = category.Options[math.random(1, #category.Options)]
+	local entry = {
+		Id = option.Id,
+		Name = option.Name,
+		Description = option.Description,
+		Category = category.Name,
+		CategoryId = category.Id,
+		Color = category.Color,
+	}
+	if option.Id == "FuryWeapon" then
+		-- 4-6 (60%), 6-8 (30%), 8-10 (10%)
+		local roll = math.random()
+		local value
+		if roll < 0.6 then
+			value = math.random(4, 6)
+		elseif roll < 0.9 then
+			value = math.random(6, 8)
+		else
+			value = math.random(8, 10)
+		end
+		entry.Value = value
+		entry.Description = string.format(option.Description, value)
+	elseif option.Id == "StaminaMax" then
+		local value = math.random(10, 45)
+		entry.Value = value
+		entry.Description = string.format(option.Description, value)
+	end
+	return entry
+end
+
+local function applyTarotOption(player, option)
 	local state = getState(player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local id = option.Id
 
-	if rewardId == "Damage" then
-		state.damageMul *= 1.15
+	if id == "FuryDamage" then
+		state.damageMul *= 1.10
 		player:SetAttribute("DamageMul", state.damageMul)
-	elseif rewardId == "Health" then
-		local bonus = player:GetAttribute("RunHealthBonus") or 0
-		player:SetAttribute("RunHealthBonus", bonus + 25)
+	elseif id == "FuryOnHurt" then
+		player:SetAttribute("FuryOnHurt", true)
+	elseif id == "FuryWeapon" then
+		player:SetAttribute("BonusDamage", option.Value or 4)
+	elseif id == "VigorHealth" then
+		local bonus = math.floor(P.MaxHealth * 0.10)
+		player:SetAttribute("RunHealthBonus", (player:GetAttribute("RunHealthBonus") or 0) + bonus)
 		if humanoid then
-			humanoid.MaxHealth = P.MaxHealth + bonus + 25 + (player:GetAttribute("SkillHealthBonus") or 0)
-			humanoid.Health = humanoid.MaxHealth
+			humanoid.MaxHealth = P.MaxHealth
+				+ (player:GetAttribute("RunHealthBonus") or 0)
+				+ (player:GetAttribute("SkillHealthBonus") or 0)
+			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + bonus)
 		end
-	elseif rewardId == "Stamina" then
-		local bonus = player:GetAttribute("RunStaminaBonus") or 0
-		player:SetAttribute("RunStaminaBonus", bonus + 15)
-	elseif rewardId == "Heal" then
-		if humanoid then
-			humanoid.Health = humanoid.MaxHealth
-		end
-		player:SetAttribute("InvulnUntil", now() + 2)
+	elseif id == "VigorResist" then
+		player:SetAttribute("DamageResist", math.min(0.6, (player:GetAttribute("DamageResist") or 0) + 0.12))
+	elseif id == "VigorAura" then
+		player:SetAttribute("HealAura", true)
+	elseif id == "VigorLifesteal" then
+		player:SetAttribute("KillLifesteal", true)
+	elseif id == "StaminaMax" then
+		player:SetAttribute("RunStaminaBonus", (player:GetAttribute("RunStaminaBonus") or 0) + (option.Value or 10))
+	elseif id == "StaminaAura" then
+		player:SetAttribute("StaminaAura", true)
+	elseif id == "StaminaCost" then
+		player:SetAttribute("StaminaCostMul", 0.75)
 	end
 end
 
@@ -471,7 +572,6 @@ local function startWave(index)
 	end
 	runState.waveIndex = index
 	runState.rewardOpen = false
-	clearPedestals()
 
 	local count = #wave.Enemies
 	for i, typeName in ipairs(wave.Enemies) do
@@ -487,83 +587,78 @@ local function startWave(index)
 	broadcast("WaveStarted", { Index = index, Total = #Config.Waves, Name = wave.Name, IsBoss = wave.IsBoss == true })
 end
 
-local function spawnRewardPedestals()
+-- Abre as três cartas de taro (Fúria, Vigor, Fôlego). Sem escolha em Countdown
+-- segundos, o servidor sorteia uma carta pelo jogador.
+local function openTarot()
+	local player = Players:GetPlayers()[1]
+	if not player then
+		return
+	end
 	runState.rewardOpen = true
 
-	local pool = {}
-	for _, reward in ipairs(Config.Rewards) do
-		table.insert(pool, reward)
+	-- Aura Vital: cura no fim da onda, antes das cartas.
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and player:GetAttribute("HealAura") then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * 0.15)
+		local root = character:FindFirstChild("HumanoidRootPart")
+		Feedback:FireClient(player, "HealAura", { Position = root and root.Position or Vector3.zero })
 	end
-	local chosen = {}
-	for _ = 1, 3 do
-		local index = math.random(1, #pool)
-		table.insert(chosen, table.remove(pool, index))
+
+	local offered = {}
+	for _, category in ipairs(Config.Tarot.Categories) do
+		table.insert(offered, rollTarotOption(category))
 	end
 
-	local claimed = false
-	local origin = runState.arena and runState.arena.Center or Config.Arena.Center
-	for i, reward in ipairs(chosen) do
-		local angle = -math.pi / 2 + (i - 2) * 0.55
-		local position = origin + Vector3.new(math.cos(angle) * 10, 1, math.sin(angle) * 10)
+	local token = { Player = player, Options = offered }
+	runState.tarot = token
 
-		local part = Instance.new("Part")
-		part.Name = "Reward_" .. reward.Id
-		part.Anchored = true
-		part.CanCollide = false
-		part.Size = Vector3.new(2.4, 2.4, 0.4)
-		part.Position = position
-		part.Color = reward.Color
-		part.Material = Enum.Material.Neon
-		part:SetAttribute("RewardId", reward.Id)
-
-		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromOffset(220, 80)
-		gui.StudsOffset = Vector3.new(0, 1.8, 0)
-		gui.AlwaysOnTop = true
-		gui.MaxDistance = 200
-		gui.Parent = part
-
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.Arcade
-		label.TextScaled = true
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextStrokeTransparency = 0.2
-		label.Text = reward.Name .. "\n" .. reward.Description
-		label.Parent = gui
-
-		part.Parent = Workspace
-		table.insert(rewardPedestals, part)
-
-		part.Touched:Connect(function(hit)
-			if claimed then
-				return
-			end
-			local character = hit:FindFirstAncestorOfClass("Model")
-			local player = character and Players:GetPlayerFromCharacter(character)
-			if player then
-				claimed = true
-				applyReward(player, reward.Id)
-				player:SetAttribute("SkillPoints", (player:GetAttribute("SkillPoints") or 0) + 1)
-				broadcast("RewardClaimed", { Name = reward.Name })
-				clearPedestals()
-				local waveIndex = runState.waveIndex
-				task.delay(1.8, function()
-					if runState.active and runState.waveIndex == waveIndex then
-						startWave(waveIndex + 1)
-					end
-				end)
+	local function finish(index, auto)
+		if runState.tarot ~= token then
+			return
+		end
+		runState.tarot = nil
+		local option = offered[index] or offered[1]
+		if player.Parent == Players then
+			applyTarotOption(player, option)
+			player:SetAttribute("SkillPoints", (player:GetAttribute("SkillPoints") or 0) + 1)
+		end
+		broadcast("TarotResolved", { Index = index, Auto = auto, Name = option.Name, Category = option.Category })
+		local waveIndex = runState.waveIndex
+		task.delay(1.8, function()
+			if runState.active and runState.waveIndex == waveIndex then
+				startWave(waveIndex + 1)
 			end
 		end)
 	end
+	token.Finish = finish
 
-	broadcast("RewardOpen", { Count = #chosen })
+	broadcast("TarotOpen", {
+		Options = offered,
+		Countdown = Config.Tarot.Countdown,
+		Owner = player.UserId,
+	})
+
+	task.delay(Config.Tarot.Countdown, function()
+		if runState.tarot == token then
+			finish(math.random(1, #offered), true)
+		end
+	end)
 end
+
+TarotChoice.OnServerEvent:Connect(function(player, index)
+	local token = runState.tarot
+	if not token or token.Player ~= player then
+		return
+	end
+	if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #token.Options then
+		return
+	end
+	token.Finish(index, false)
+end)
 
 local function startRun()
 	enemyAI:Clear()
-	clearPedestals()
 	local center = arenaCenter()
 	runState.arena = { Center = center, Radius = Config.Arena.Radius }
 	ZoneService.BeginEncounter("wave", center, Config.Arena.Radius)
@@ -592,12 +687,13 @@ task.spawn(function()
 						player:SetAttribute("RunHealthBonus", 0)
 						player:SetAttribute("DamageMul", 1)
 						player:SetAttribute("RunStaminaBonus", 0)
+						resetTarotBonuses(player)
 						player:LoadCharacter()
 						task.wait(1)
 						startRun()
 					end
 				else
-					spawnRewardPedestals()
+					openTarot()
 				end
 			end
 		end
@@ -619,6 +715,8 @@ local function onCharacter(player, character)
 	player:SetAttribute("RiposteUntil", 0)
 	player:SetAttribute("RiposteEnemy", nil)
 	state.riposteEnemy = nil
+	state.furyUntil = nil
+	player:SetAttribute("FuryDamageMul", nil)
 	player:SetAttribute("InvulnUntil", 0)
 
 	if Config.WavesEnabled == false then
@@ -641,7 +739,7 @@ local function onCharacter(player, character)
 		runState.active = false
 		endArena()
 		enemyAI:Clear()
-		clearPedestals()
+		runState.tarot = nil
 		task.delay(5, function()
 			if player.Parent then
 				local s = getState(player)
@@ -649,6 +747,7 @@ local function onCharacter(player, character)
 				player:SetAttribute("RunHealthBonus", 0)
 				player:SetAttribute("DamageMul", 1)
 				player:SetAttribute("RunStaminaBonus", 0)
+				resetTarotBonuses(player)
 				if not Players.CharacterAutoLoads and player.Character == character then
 					player:LoadCharacter()
 				end
