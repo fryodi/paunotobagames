@@ -123,23 +123,6 @@ CombatConfig.Enemies = {
 	},
 }
 
-<<<<<<< Updated upstream
--- Recompensas entre salas.
-CombatConfig.Rewards = {
-	{ Id = "Damage", Name = "Lamina Afiada", Description = "+15% de dano", Color = Color3.fromRGB(230, 90, 90) },
-	{
-		Id = "Health",
-		Name = "Vigor",
-		Description = "+25 de vida maxima e cura total",
-		Color = Color3.fromRGB(110, 210, 120),
-	},
-	{ Id = "Stamina", Name = "Folego", Description = "+15 de stamina maxima", Color = Color3.fromRGB(230, 210, 90) },
-	{
-		Id = "Heal",
-		Name = "Bencao",
-		Description = "Cura tudo e +1 parry por invulnerabilidade",
-		Color = Color3.fromRGB(110, 190, 230),
-=======
 -- Recompensas entre salas em forma de cartas de taro. A ordem das categorias
 -- define as cartas: 1 = Fúria, 2 = Vigor, 3 = Fôlego.
 CombatConfig.Tarot = {
@@ -219,7 +202,6 @@ CombatConfig.Tarot = {
 				},
 			},
 		},
->>>>>>> Stashed changes
 	},
 }
 
