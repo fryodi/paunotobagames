@@ -359,7 +359,7 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 			then
 				local damage = def.Damage * state.damageMul * (player:GetAttribute("SkillDamageMul") or 1)
 				if isDash then
-					damage *= P.Dash.CritMul -- investida = acerto crítico
+					damage = damage * P.Dash.CritMul -- investida = acerto crítico
 				end
 				if isRiposte then
 					damage = P.Parry.RiposteDamage * state.damageMul * (player:GetAttribute("SkillRiposteMul") or 1)
@@ -434,7 +434,7 @@ local function applyReward(player, rewardId)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 
 	if rewardId == "Damage" then
-		state.damageMul *= 1.15
+		state.damageMul = state.damageMul * 1.15
 		player:SetAttribute("DamageMul", state.damageMul)
 	elseif rewardId == "Health" then
 		local bonus = player:GetAttribute("RunHealthBonus") or 0

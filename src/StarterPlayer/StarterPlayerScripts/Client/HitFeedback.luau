@@ -87,7 +87,7 @@ function HitFeedback.new()
 				local offset = Vector3.new((math.random() - 0.5) * 2, (math.random() - 0.5) * 2, 0) * self.ShakeAmount
 				camera.CFrame = camera.CFrame * CFrame.new(offset)
 			end
-			self.ShakeAmount *= math.exp(-dt * 9)
+			self.ShakeAmount = self.ShakeAmount * math.exp(-dt * 9)
 		else
 			self.ShakeAmount = 0
 		end

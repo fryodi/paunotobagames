@@ -494,11 +494,11 @@ function CityBuilder.Build()
 					local halfW = (edge.facing == "North" or edge.facing == "South") and width / 2 or depth / 2
 					local halfD = (edge.facing == "North" or edge.facing == "South") and depth / 2 or width / 2
 					if not overlapsReserved(center.X, center.Z, halfW, halfD) then
-						houseCount += 1
+						houseCount = houseCount + 1
 						local houseFolder = subfolder(housesFolder, ("House_%03d"):format(houseCount))
 						buildHouse(houseFolder, facingCFrame(center, edge.facing), width, depth, rng:NextInteger(1, 2), rng)
 					end
-					cursor += width + rng:NextInteger(1, 3)
+					cursor = cursor + width + rng:NextInteger(1, 3)
 				end
 			end
 
