@@ -1,0 +1,155 @@
+{
+  "name": "terrain_tiles",
+  "version": "1.0.0",
+  "description": "Tilesets de terreno para o jogo Endrew Story - 11 biomas",
+  "image": "tilesheet.png",
+  "tile_width": 16,
+  "tile_height": 16,
+  "margin": 0,
+  "spacing": 0,
+  "columns": 11,
+  "image_width": 176,
+  "tile_count": 11,
+  "tiles": [
+    {
+      "id": 0,
+      "tile": "plains/grass_tile.png",
+      "biome": "Plains",
+      "folder": "plains",
+      "terrain_type": "grass",
+      "color_palette": ["#3a5a2e", "#5a4636", "#4a6b8f"],
+      "properties": {
+        "walkable": true,
+        "collide": false
+      }
+    },
+    {
+      "id": 1,
+      "tile": "temperate_forest/forest_ground_tile.png",
+      "biome": "TemperateForest",
+      "folder": "temperate_forest",
+      "terrain_type": "forest_floor",
+      "color_palette": ["#3a5a2e", "#5a4636", "#4a6b8f"],
+      "properties": {
+        "walkable": true,
+        "collide": false
+      }
+    },
+    {
+      "id": 2,
+      "tile": "tundra/snow_tile.png",
+      "biome": "Tundra",
+      "folder": "tundra",
+      "terrain_type": "snow",
+      "color_palette": ["#f5f5dc", "#4a6b8f", "#4a4a4a"],
+      "properties": {
+        "walkable": true,
+        "collide": false
+      }
+    },
+    {
+      "id": 3,
+      "tile": "snowy_mountains/mountain_rock_tile.png",
+      "biome": "SnowyMountains",
+      "folder": "snowy_mountains",
+      "terrain_type": "rock",
+      "color_palette": ["#4a4a4a", "#5a4636", "#4a6b8f"],
+      "properties": {
+        "walkable": true,
+        "collide": false
+      }
+    },
+    {
+      "id": 4,
+      "tile": "desert/sand_tile.png",
+      "biome": "Desert",
+      "folder": "desert",
+      "terrain_type": "sand",
+      "color_palette": ["#d2b48c", "#a0522d", "#4a6b8f"],
+      "properties": {
+        "walkable": true,
+        "collide": false
+      }
+    },
+    {
+      "id": 5,
+      "tile": "canyons/canyon_rock_tile.png",
+      "biome": "Canyons",
+      "folder": "canyons",
+      "terrain_type": "canyon_rock",
+      "color_palette": ["#a0522d", "#8b4513", "#4a6b8f"],
+      "properties": {
+        "walkable": true,
+        "collide": false
+      }
+    },
+    {
+      "id": 6,
+      "tile": "swamp/swamp_mud_tile.png",
+      "biome": "Swamp",
+      "folder": "swamp",
+      "terrain_type": "mud",
+      "color_palette": ["#3a2e25", "#556b2f", "#6b8e23"],
+      "properties": {
+        "walkable": true,
+        "collide": false,
+        "slippery": false
+      }
+    },
+    {
+      "id": 7,
+      "tile": "corrupted_forest/corrupted_soil_tile.png",
+      "biome": "CorruptedForest",
+      "folder": "corrupted_forest",
+      "terrain_type": "corrupted_soil",
+      "color_palette": ["#0a0a0a", "#8b0000", "#556b2f"],
+      "properties": {
+        "walkable": true,
+        "collide": false,
+        "corrupted": true
+      }
+    },
+    {
+      "id": 8,
+      "tile": "volcanic/ash_ground_tile.png",
+      "biome": "Volcanic",
+      "folder": "volcanic",
+      "terrain_type": "ash",
+      "color_palette": ["#4a4a4a", "#0a0a0a", "#cc5533"],
+      "properties": {
+        "walkable": true,
+        "collide": false,
+        "hot": true
+      }
+    },
+    {
+      "id": 9,
+      "tile": "crystal_lands/crystal_ground_tile.png",
+      "biome": "CrystalLands",
+      "folder": "crystal_lands",
+      "terrain_type": "crystal",
+      "color_palette": ["#4cbec8", "#7a4c8f", "#4a4a4a"],
+      "properties": {
+        "walkable": true,
+        "collide": false,
+        "resonant": true
+      }
+    },
+    {
+      "id": 10,
+      "tile": "inferno/hell_ground_tile.png",
+      "biome": "Inferno",
+      "folder": "inferno",
+      "terrain_type": "hell_ash",
+      "color_palette": ["#0a0a0a", "#8b0000", "#cc5533", "#4a4a4a"],
+      "properties": {
+        "walkable": true,
+        "collide": false,
+        "hot": true,
+        "hell": true
+      }
+    }
+  ],
+  "generated_at": "2026-12-14T20:06:00Z",
+  "generator": "codex-imagegen-mcp via ChatGPT Plus"
+}

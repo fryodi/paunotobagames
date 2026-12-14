@@ -71,11 +71,31 @@ local GROUPS = {
 		Label = "ROUPAS",
 		Icon = C(46, 122, 152),
 		Options = {
-			{ Name = "Azul", Swatch = C(46, 122, 152), Palette = { T = C(46, 122, 152), t = C(34, 92, 122), U = C(72, 152, 180) } },
-			{ Name = "Verde", Swatch = C(46, 110, 60), Palette = { T = C(46, 110, 60), t = C(30, 80, 40), U = C(80, 150, 90) } },
-			{ Name = "Vermelha", Swatch = C(140, 45, 45), Palette = { T = C(140, 45, 45), t = C(100, 30, 30), U = C(180, 70, 70) } },
-			{ Name = "Roxa", Swatch = C(90, 50, 120), Palette = { T = C(90, 50, 120), t = C(60, 30, 90), U = C(130, 80, 160) } },
-			{ Name = "Mostarda", Swatch = C(160, 120, 40), Palette = { T = C(160, 120, 40), t = C(115, 85, 25), U = C(200, 160, 70) } },
+			{
+				Name = "Azul",
+				Swatch = C(46, 122, 152),
+				Palette = { T = C(46, 122, 152), t = C(34, 92, 122), U = C(72, 152, 180) },
+			},
+			{
+				Name = "Verde",
+				Swatch = C(46, 110, 60),
+				Palette = { T = C(46, 110, 60), t = C(30, 80, 40), U = C(80, 150, 90) },
+			},
+			{
+				Name = "Vermelha",
+				Swatch = C(140, 45, 45),
+				Palette = { T = C(140, 45, 45), t = C(100, 30, 30), U = C(180, 70, 70) },
+			},
+			{
+				Name = "Roxa",
+				Swatch = C(90, 50, 120),
+				Palette = { T = C(90, 50, 120), t = C(60, 30, 90), U = C(130, 80, 160) },
+			},
+			{
+				Name = "Mostarda",
+				Swatch = C(160, 120, 40),
+				Palette = { T = C(160, 120, 40), t = C(115, 85, 25), U = C(200, 160, 70) },
+			},
 		},
 	},
 	{
@@ -83,10 +103,26 @@ local GROUPS = {
 		Label = "CAPA",
 		Icon = C(236, 178, 60),
 		Options = {
-			{ Name = "Amarelo", Swatch = C(236, 178, 60), Palette = { Y = C(236, 178, 60), y = C(194, 136, 40), V = C(190, 146, 54), v = C(140, 104, 34) } },
-			{ Name = "Vermelho", Swatch = C(190, 60, 50), Palette = { Y = C(190, 60, 50), y = C(140, 40, 35), V = C(150, 46, 44), v = C(104, 30, 32) } },
-			{ Name = "Verde", Swatch = C(70, 150, 80), Palette = { Y = C(70, 150, 80), y = C(45, 110, 55), V = C(58, 118, 64), v = C(38, 84, 46) } },
-			{ Name = "Azul", Swatch = C(60, 100, 180), Palette = { Y = C(60, 100, 180), y = C(40, 70, 130), V = C(48, 80, 148), v = C(32, 56, 108) } },
+			{
+				Name = "Amarelo",
+				Swatch = C(236, 178, 60),
+				Palette = { Y = C(236, 178, 60), y = C(194, 136, 40), V = C(190, 146, 54), v = C(140, 104, 34) },
+			},
+			{
+				Name = "Vermelho",
+				Swatch = C(190, 60, 50),
+				Palette = { Y = C(190, 60, 50), y = C(140, 40, 35), V = C(150, 46, 44), v = C(104, 30, 32) },
+			},
+			{
+				Name = "Verde",
+				Swatch = C(70, 150, 80),
+				Palette = { Y = C(70, 150, 80), y = C(45, 110, 55), V = C(58, 118, 64), v = C(38, 84, 46) },
+			},
+			{
+				Name = "Azul",
+				Swatch = C(60, 100, 180),
+				Palette = { Y = C(60, 100, 180), y = C(40, 70, 130), V = C(48, 80, 148), v = C(32, 56, 108) },
+			},
 		},
 	},
 }
@@ -293,7 +329,8 @@ function CharacterCustomizer:_build(clientFolder)
 		local dot = makeFrame(button, {
 			Position = UDim2.fromOffset(8, 11),
 			Size = UDim2.fromOffset(16, 16),
-			BackgroundColor3 = category.Key == "Overview" and COLORS.gold or (groupByKey(category.Key) and groupByKey(category.Key).Icon or COLORS.muted),
+			BackgroundColor3 = category.Key == "Overview" and COLORS.gold
+				or (groupByKey(category.Key) and groupByKey(category.Key).Icon or COLORS.muted),
 			BorderSizePixel = 2,
 			BorderColor3 = COLORS.stoneDark,
 		})
@@ -513,14 +550,22 @@ function CharacterCustomizer:_refreshOptions()
 		hint.TextYAlignment = Enum.TextYAlignment.Top
 		hint.Text = "Escolha uma categoria a esquerda. Q / E ou as setas trocam a opcao."
 		hint.Parent = self.OptionsBody
-		if self.ArrowLeft then self.ArrowLeft.Visible = false end
-		if self.ArrowRight then self.ArrowRight.Visible = false end
+		if self.ArrowLeft then
+			self.ArrowLeft.Visible = false
+		end
+		if self.ArrowRight then
+			self.ArrowRight.Visible = false
+		end
 		return
 	end
 
 	if category.Key == "Loadout" then
-		if self.ArrowLeft then self.ArrowLeft.Visible = true end
-		if self.ArrowRight then self.ArrowRight.Visible = true end
+		if self.ArrowLeft then
+			self.ArrowLeft.Visible = true
+		end
+		if self.ArrowRight then
+			self.ArrowRight.Visible = true
+		end
 		self.OptionsTitle.Text = "SKIN  (" .. selected .. "/" .. #SkinConfig.Skins .. ")"
 		for index, preset in ipairs(SkinConfig.Skins) do
 			local column = (index - 1) % 3
@@ -530,7 +575,8 @@ function CharacterCustomizer:_refreshOptions()
 				Position = UDim2.fromOffset(column * 78, row * 78),
 				Size = UDim2.fromOffset(68, 68),
 				Text = "",
-				BackgroundColor3 = preset.Look and preset.Look.HasOutfit == false and palette.S or (palette.T or COLORS.panelDark),
+				BackgroundColor3 = preset.Look and preset.Look.HasOutfit == false and palette.S
+					or (palette.T or COLORS.panelDark),
 			})
 			button.Activated:Connect(function()
 				self:_choose(index)
@@ -551,8 +597,12 @@ function CharacterCustomizer:_refreshOptions()
 		return
 	end
 
-	if self.ArrowLeft then self.ArrowLeft.Visible = true end
-	if self.ArrowRight then self.ArrowRight.Visible = true end
+	if self.ArrowLeft then
+		self.ArrowLeft.Visible = true
+	end
+	if self.ArrowRight then
+		self.ArrowRight.Visible = true
+	end
 	self.OptionsTitle.Text = category.Label .. "  (" .. selected .. "/" .. #group.Options .. ")"
 
 	for index, option in ipairs(group.Options) do

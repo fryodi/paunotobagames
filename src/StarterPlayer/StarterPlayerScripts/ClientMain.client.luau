@@ -46,7 +46,12 @@ local WorldItems = require(Client:WaitForChild("WorldItems"))
 local CharacterCustomizer = require(Client:WaitForChild("CharacterCustomizer"))
 
 -- Interface padrao do Roblox atrapalha a identidade visual (lista de jogadores, vida, mochila)
-for _, coreGui in ipairs({ Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu }) do
+for _, coreGui in ipairs({
+	Enum.CoreGuiType.PlayerList,
+	Enum.CoreGuiType.Health,
+	Enum.CoreGuiType.Backpack,
+	Enum.CoreGuiType.EmotesMenu,
+}) do
 	pcall(function()
 		StarterGui:SetCoreGuiEnabled(coreGui, false)
 	end)
@@ -76,7 +81,8 @@ local function showSetupNotice()
 	label.TextWrapped = true
 	label.TextSize = 18
 	label.Font = Enum.Font.GothamMedium
-	label.Text = "A arte pixel e gerada por codigo e precisa da API de imagens.\nAtive: Game Settings > Security > Allow Mesh / Image APIs"
+	label.Text =
+		"A arte pixel e gerada por codigo e precisa da API de imagens.\nAtive: Game Settings > Security > Allow Mesh / Image APIs"
 	label.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
@@ -89,16 +95,16 @@ local customizer = CharacterCustomizer.new(Client, inputContext)
 local appearance = customizer:Run()
 
 local slot1Action = inputContext:WaitForChild("Slot1")
-local armed = false              -- espada na mão (botão 1)
+local armed = false -- espada na mão (botão 1)
 local slot1WasDown = false
 local attackElapsed = 0
 local dustTimer = 0
 local wasRolling = false
 local wasPickup = false
 local wasLunging = false
-local hurtTime = 0          -- tempo restante da animação de dano
-local deathTime = nil       -- tempo desde a morte (animação Death)
-local lastFoot = nil        -- última posição dos pés antes de morrer
+local hurtTime = 0 -- tempo restante da animação de dano
+local deathTime = nil -- tempo desde a morte (animação Death)
+local lastFoot = nil -- última posição dos pés antes de morrer
 local lastFacing = "Down"
 
 local cameraController = CameraController.new(Config.Camera, Config.StudsPerPixel)

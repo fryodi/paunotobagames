@@ -19,8 +19,12 @@ local parry = require(ReplicatedStorage.Shared.CombatConfig).Player.Parry
 local HUD_WIDTH, HUD_HEIGHT = 410, 157
 
 local function artworkRegion(parent, atlasWidth, atlasHeight, x, y, width, height)
-	local region = Theme.block(parent, UDim2.fromScale(width / atlasWidth, height / atlasHeight),
-		UDim2.fromScale(x / atlasWidth, y / atlasHeight), Theme.Ink)
+	local region = Theme.block(
+		parent,
+		UDim2.fromScale(width / atlasWidth, height / atlasHeight),
+		UDim2.fromScale(x / atlasWidth, y / atlasHeight),
+		Theme.Ink
+	)
 	region.BackgroundTransparency = 1
 	return region
 end
@@ -67,13 +71,13 @@ function CombatHud.new()
 	local scale = Theme.fit(gui, hud, HUD_WIDTH, HUD_HEIGHT)
 	local healthRegion = artworkRegion(hud, 597, 228, 232, 44, 326, 20)
 	local hpFill = Theme.cover(healthRegion)
-	local hpText = Theme.label(hud, "", UDim2.fromScale(.49, .105), UDim2.fromScale(.43, .18), 17)
+	local hpText = Theme.label(hud, "", UDim2.fromScale(0.49, 0.105), UDim2.fromScale(0.43, 0.18), 17)
 	hpText.Name = "HealthText"
 	hpText.TextStrokeTransparency = 0.2
 	hpText.TextStrokeColor3 = Theme.Ink
 	local parryRegion = artworkRegion(hud, 597, 228, 232, 89, 289, 20)
 	local parryFill = Theme.cover(parryRegion)
-	local parryText = Theme.label(hud, "Parry", UDim2.fromScale(.45, .105), UDim2.fromScale(.43, .38), 16)
+	local parryText = Theme.label(hud, "Parry", UDim2.fromScale(0.45, 0.105), UDim2.fromScale(0.43, 0.38), 16)
 	parryText.TextStrokeTransparency = 0.2
 	parryText.TextStrokeColor3 = Theme.Ink
 	local staminaMount = artworkRegion(hud, 597, 228, 232, 134, 220, 21)
@@ -192,7 +196,8 @@ function CombatHud:_createTouchControls(gui, playerGui)
 	local parry = makeButton("TouchParry", "PAR", UDim2.new(1, -80, 1, -200), UDim2.fromOffset(64, 64))
 	local block = makeButton("TouchBlock", "DEF", UDim2.new(1, -160, 1, -170), UDim2.fromOffset(60, 60))
 
-	local context = ReplicatedStorage:FindFirstChild("Input") and ReplicatedStorage.Input:FindFirstChild("GameplayContext")
+	local context = ReplicatedStorage:FindFirstChild("Input")
+		and ReplicatedStorage.Input:FindFirstChild("GameplayContext")
 	if context then
 		local function bind(actionName, button)
 			local action = context:FindFirstChild(actionName)
@@ -307,7 +312,8 @@ function CombatHud:Update(dt, stamina, combatState)
 		end
 		local ratio = humanoid.Health / math.max(humanoid.MaxHealth, 1)
 		Theme.setCover(self.HpFill, ratio)
-		self.HpText.Text = string.format("Vida   %d / %d", math.floor(humanoid.Health + 0.5), math.floor(humanoid.MaxHealth + 0.5))
+		self.HpText.Text =
+			string.format("Vida   %d / %d", math.floor(humanoid.Health + 0.5), math.floor(humanoid.MaxHealth + 0.5))
 	end
 
 	if combatState then

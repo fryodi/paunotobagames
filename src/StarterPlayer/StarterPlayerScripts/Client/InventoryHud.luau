@@ -28,7 +28,6 @@ local SLOT_LAYOUT = {
 	[4] = { Col = 0, Row = 1 }, -- esquerda
 }
 
-
 function InventoryHud.new(config, player)
 	local self = setmetatable({
 		Config = config,
@@ -122,7 +121,13 @@ function InventoryHud:_buildBag()
 	self.SelectedSlot = 1
 
 	for index = 1, self.SlotCount do
-		local slot = Theme.button(surface, "BagSlot" .. index, "", UDim2.fromOffset(53, 62), UDim2.fromOffset(8 + (index - 1) * 58, 43))
+		local slot = Theme.button(
+			surface,
+			"BagSlot" .. index,
+			"",
+			UDim2.fromOffset(53, 62),
+			UDim2.fromOffset(8 + (index - 1) * 58, 43)
+		)
 		Theme.art(slot, "Quick" .. index)
 		Theme.trim(slot, false)
 		local art = Instance.new("ImageLabel")
@@ -176,7 +181,8 @@ function InventoryHud:_buildBag()
 end
 
 function InventoryHud:BindSkills(toggle)
-	local shortcut = Theme.button(self.Gui, "SkillsShortcut", "Habilidades", UDim2.fromOffset(104, 29), UDim2.new(0, 130, 1, -42))
+	local shortcut =
+		Theme.button(self.Gui, "SkillsShortcut", "Habilidades", UDim2.fromOffset(104, 29), UDim2.new(0, 130, 1, -42))
 	Theme.trim(shortcut, false)
 	shortcut.Activated:Connect(function()
 		self.Bag.Visible = false
@@ -314,7 +320,9 @@ end
 function InventoryHud:PlayFly(key, fromScreen, onArrive)
 	local def = self.Items.Defs[key]
 	if not def then
-		if onArrive then onArrive() end
+		if onArrive then
+			onArrive()
+		end
 		return
 	end
 
@@ -364,7 +372,9 @@ function InventoryHud:PlayFly(key, fromScreen, onArrive)
 			ghost.Position = UDim2.fromOffset(x, y)
 			ghost.ZIndex = 29
 			ghost.Parent = self.Gui
-			TweenService:Create(ghost, TweenInfo.new(0.25), { BackgroundTransparency = 1, Size = UDim2.fromOffset(1, 1) }):Play()
+			TweenService
+				:Create(ghost, TweenInfo.new(0.25), { BackgroundTransparency = 1, Size = UDim2.fromOffset(1, 1) })
+				:Play()
 			task.delay(0.3, function()
 				ghost:Destroy()
 			end)
@@ -374,7 +384,9 @@ function InventoryHud:PlayFly(key, fromScreen, onArrive)
 			connection:Disconnect()
 			icon:Destroy()
 			self:FlashSlot(def.Slot)
-			if onArrive then onArrive() end
+			if onArrive then
+				onArrive()
+			end
 		end
 	end)
 end

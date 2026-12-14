@@ -14,36 +14,36 @@ Config.StudsPerPixel = 1 / 8
 Config.World = {
 	DayLengthSeconds = 24 * 60,
 	StartHour = 8,
-	FieldName = "GrassField",   -- Part do campo no Workspace
-	GroundY = 0,                -- altura da superfície do campo
-	GrassTilePixels = 64,       -- a textura repete a cada 64 px (= 8 studs)
-	GrassUpscale = 8,           -- cada pixel de arte vira um bloco 8x8 (mantém a nitidez na GPU)
+	FieldName = "GrassField", -- Part do campo no Workspace
+	GroundY = 0, -- altura da superfície do campo
+	GrassTilePixels = 64, -- a textura repete a cada 64 px (= 8 studs)
+	GrassUpscale = 8, -- cada pixel de arte vira um bloco 8x8 (mantém a nitidez na GPU)
 	GrassSeed = 20261212,
-	DirtSeed = 20261213,       -- seed do tile de barro do caminho
+	DirtSeed = 20261213, -- seed do tile de barro do caminho
 	DirtPath = {
 		Name = "DirtPath",
 		TextureName = "DirtTexture",
-		Width = 16,              -- studs (2 tiles de 8 studs)
-		Thickness = 0.10,        -- part fina, quase rente ao chão
-		Embed = 0.03,            -- quanto a part afunda na grama (evita z-fighting)
+		Width = 16, -- studs (2 tiles de 8 studs)
+		Thickness = 0.10, -- part fina, quase rente ao chão
+		Embed = 0.03, -- quanto a part afunda na grama (evita z-fighting)
 		Asset = "rbxassetid://121509432171595", -- tile de barro pixel art (512x512)
 	},
 }
 
 Config.Camera = {
-	PitchDegrees = 80,          -- 90 = totalmente de cima; menor = mais inclinada
-	ViewHeightStuds = 40,       -- altura visível (~15 tiles), enquadramento parecido com a referência
-	Distance = 150,             -- distância da câmera ao personagem
-	PreferOrthographic = true,  -- usa a câmera ortográfica (beta) se existir; senão FOV estreito
+	PitchDegrees = 80, -- 90 = totalmente de cima; menor = mais inclinada
+	ViewHeightStuds = 40, -- altura visível (~15 tiles), enquadramento parecido com a referência
+	Distance = 150, -- distância da câmera ao personagem
+	PreferOrthographic = true, -- usa a câmera ortográfica (beta) se existir; senão FOV estreito
 }
 
 Config.Character = {
-	WalkSpeed = 7,              -- studs/s (~3,5 tiles/s)
-	RunSpeed = 12,              -- studs/s (~6 tiles/s)
-	FrameWidth = 16,            -- px por quadro do sprite
+	WalkSpeed = 7, -- studs/s (~3,5 tiles/s)
+	RunSpeed = 12, -- studs/s (~6 tiles/s)
+	FrameWidth = 16, -- px por quadro do sprite
 	FrameHeight = 32,
-	FeetInsetPx = 2,            -- linhas transparentes abaixo dos pés dentro do quadro
-	SpritePixelsPerStud = 32,   -- resolução do SurfaceGui (4x o pixel de arte)
+	FeetInsetPx = 2, -- linhas transparentes abaixo dos pés dentro do quadro
+	SpritePixelsPerStud = 32, -- resolução do SurfaceGui (4x o pixel de arte)
 	Clips = {
 		Idle = { Frames = 2, Fps = 1.5 },
 		Attack = { Frames = 3, Fps = 10 },
@@ -59,7 +59,27 @@ Config.Character = {
 		WalkSword = { Frames = 60, Fps = 60 },
 		RunSword = { Frames = 30, Fps = 60 },
 		AttackSword = { Frames = 8, Durations = { 0.03, 0.04, 0.04, 0.04, 0.05, 0.05, 0.05, 0.06 } },
-		AttackSwordHeavy = { Frames = 16, Durations = { 0.05, 0.05, 0.05, 0.05, 0.06, 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.05, 0.06, 0.06, 0.06, 0.07 } },
+		AttackSwordHeavy = {
+			Frames = 16,
+			Durations = {
+				0.05,
+				0.05,
+				0.05,
+				0.05,
+				0.06,
+				0.05,
+				0.05,
+				0.05,
+				0.06,
+				0.06,
+				0.06,
+				0.05,
+				0.06,
+				0.06,
+				0.06,
+				0.07,
+			},
+		},
 		AttackSwordDash = { Frames = 10, Durations = { 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06, 0.05, 0.08 } },
 		-- Dano: recuo curto; Morte: dobra os joelhos, cai e fica no chão (último quadro segura)
 		Hurt = { Frames = 4, Durations = { 0.06, 0.08, 0.10, 0.14 } },
@@ -70,32 +90,32 @@ Config.Character = {
 }
 
 Config.Stamina = {
-	Min = 70,                    -- sorteio do PRIMEIRO login (fica salvo para sempre na conta)
+	Min = 70, -- sorteio do PRIMEIRO login (fica salvo para sempre na conta)
 	Max = 150,
-	RunDrainPerSecond = 18,      -- gasto por segundo CORRENDO DE VERDADE (shift + movendo)
+	RunDrainPerSecond = 18, -- gasto por segundo CORRENDO DE VERDADE (shift + movendo)
 	RegenPerSecond = 14,
-	RegenDelay = 1.0,            -- segundos sem gastar antes de começar a recuperar
+	RegenDelay = 1.0, -- segundos sem gastar antes de começar a recuperar
 	ExhaustRecoverFraction = 0.2, -- após zerar, só volta a correr com 20% da stamina
 	-- Persistência do máximo por conta: o sorteio do primeiro login vira a stamina para sempre.
 	Persistence = {
 		DataStore = "PlayerStamina",
 		Scope = "v1",
-		KeyPrefix = "User_",     -- prefixo + UserId (permite exclusão automática RTBF)
-		Attempts = 3,            -- tentativas por operação em caso de falha passageira
-		RetryDelay = 1.5,        -- segundos entre tentativas
+		KeyPrefix = "User_", -- prefixo + UserId (permite exclusão automática RTBF)
+		Attempts = 3, -- tentativas por operação em caso de falha passageira
+		RetryDelay = 1.5, -- segundos entre tentativas
 	},
 }
 
 Config.Roll = {
-	Duration = 1.5,              -- duração da animação/rolamento
-	Cooldown = 0.55,             -- recarga, contada a partir do FIM do rolamento
+	Duration = 1.5, -- duração da animação/rolamento
+	Cooldown = 0.55, -- recarga, contada a partir do FIM do rolamento
 	StaminaCost = 35,
 	-- velocidade (studs/s) por trecho: { até_o_tempo, velocidade }
 	Speeds = {
-		{ 0.12, 4 },             -- agacha
-		{ 0.82, 13 },            -- mortal (impulso)
-		{ 1.10, 5 },             -- aterrissa de joelhos
-		{ 1.50, 0 },             -- ajoelhado e levantando
+		{ 0.12, 4 }, -- agacha
+		{ 0.82, 13 }, -- mortal (impulso)
+		{ 1.10, 5 }, -- aterrissa de joelhos
+		{ 1.50, 0 }, -- ajoelhado e levantando
 	},
 }
 
@@ -124,10 +144,10 @@ Config.Audio = {
 		-- "Convict Lake 1": ar calmo com pássaros distantes, 36 s, em loop
 		BedAsset = "rbxassetid://9112761455",
 		BedVolume = 0.16,
-		FadeIn = 3.5,             -- segundos para o ambiente subir de volume ao entrar
+		FadeIn = 3.5, -- segundos para o ambiente subir de volume ao entrar
 		BirdAsset = "rbxassetid://105990653889537", -- canto de pássaro avulso
 		BirdVolume = 0.20,
-		BirdMinDelay = 8,         -- intervalo (s) entre cantos, sorteado entre Min e Max
+		BirdMinDelay = 8, -- intervalo (s) entre cantos, sorteado entre Min e Max
 		BirdMaxDelay = 20,
 	},
 	Footstep = {
@@ -156,11 +176,11 @@ Config.Audio = {
 			},
 		},
 		Volume = 0.40,
-		StepDistance = 3.4,       -- studs andados entre um passo e outro
-		MinInterval = 0.18,       -- trava para não metralhar passos em velocidade alta
+		StepDistance = 3.4, -- studs andados entre um passo e outro
+		MinInterval = 0.18, -- trava para não metralhar passos em velocidade alta
 		WalkPitch = 1.0,
-		RunPitch = 1.25,          -- correndo o passo fica mais rápido (e um pouco mais alto)
-		PitchJitter = 0.05,       -- variação aleatória para não soar repetitivo
+		RunPitch = 1.25, -- correndo o passo fica mais rápido (e um pouco mais alto)
+		PitchJitter = 0.05, -- variação aleatória para não soar repetitivo
 	},
 	Roll = {
 		JumpAsset = "rbxassetid://135162567109750",
@@ -170,14 +190,14 @@ Config.Audio = {
 	},
 	Breath = {
 		Asset = "rbxassetid://100147087354736", -- respiração ofegante, em loop
-		Volume = 0.16,            -- volume máximo (stamina zerada)
+		Volume = 0.16, -- volume máximo (stamina zerada)
 		MinSpeed = 0.85,
-		MaxSpeed = 1.50,          -- quanto mais cansado, mais rápida a respiração
-		MinFatigue = 0.08,        -- só respira depois de gastar pelo menos isso da stamina
-		FadeSpeed = 5,            -- suavidade do fade in/out do som
+		MaxSpeed = 1.50, -- quanto mais cansado, mais rápida a respiração
+		MinFatigue = 0.08, -- só respira depois de gastar pelo menos isso da stamina
+		FadeSpeed = 5, -- suavidade do fade in/out do som
 	},
 	IdleFatigue = {
-		MaxSpeedMul = 2.3,        -- animação de idle acelera até 2,3x com stamina zerada
+		MaxSpeedMul = 2.3, -- animação de idle acelera até 2,3x com stamina zerada
 	},
 	Punch = {
 		-- sons do soco sem espada
@@ -219,14 +239,14 @@ Config.Audio = {
 
 -- Itens do mundo e inventário.
 Config.Items = {
-	SlotCount = 4,                -- 4 slots em cruz: cima, esquerda, direita, baixo
-	PickupRadius = 8,             -- studs (distância horizontal) para o prompt e para pegar
-	PickupHeight = 5,             -- diferença vertical máxima entre item e HumanoidRootPart
-	SearchHoldTime = 3,          -- segundos segurando E para vasculhar
+	SlotCount = 4, -- 4 slots em cruz: cima, esquerda, direita, baixo
+	PickupRadius = 8, -- studs (distância horizontal) para o prompt e para pegar
+	PickupHeight = 5, -- diferença vertical máxima entre item e HumanoidRootPart
+	SearchHoldTime = 3, -- segundos segurando E para vasculhar
 	SkeletonAsset = "rbxassetid://134365376671147", -- esqueleto pixel art deitado no chão
 	SpawnPosition = Vector3.new(3, 0, 6), -- ponto fixo da espada inicial (X, chão, Z)
-	PickupCooldown = 0.35,        -- trava no cliente/servidor entre tentativas
-	DropFolder = "DroppedItems",  -- pasta no Workspace com os itens no chão
+	PickupCooldown = 0.35, -- trava no cliente/servidor entre tentativas
+	DropFolder = "DroppedItems", -- pasta no Workspace com os itens no chão
 	Defs = {
 		StarterSword = {
 			Name = "Espada Quebrada",
@@ -242,14 +262,14 @@ Config.UI = {
 	Stamina = {
 		Left = 20,
 		Bottom = 20,
-		Width = 244,             -- 3 + 20 blocos de 10 + 19 vãos de 2 + 3 = 244 px
+		Width = 244, -- 3 + 20 blocos de 10 + 19 vãos de 2 + 3 = 244 px
 		Height = 24,
-		Segments = 20,            -- blocos (pixels grossos) da barra
+		Segments = 20, -- blocos (pixels grossos) da barra
 	},
 	Inventory = {
 		Left = 20,
-		GapAboveStamina = 22,     -- espaço entre o inventário e o topo da barra
-		SlotSize = 60,            -- moldura 12x12 px em escala 5x
+		GapAboveStamina = 22, -- espaço entre o inventário e o topo da barra
+		SlotSize = 60, -- moldura 12x12 px em escala 5x
 		SlotGap = 4,
 		SlotAsset = "rbxassetid://133030228832001", -- moldura pixel art do slot (12x12 em 5x = 60x60)
 	},

@@ -201,8 +201,11 @@ function WorldItems:Update(dt)
 				if root then
 					local delta = part.Position - root.Position
 					local distance = Vector3.new(delta.X, 0, delta.Z).Magnitude
-					if math.abs(delta.Y) <= self.Items.PickupHeight
-						and distance <= self.Items.PickupRadius and (not bestDistance or distance < bestDistance) then
+					if
+						math.abs(delta.Y) <= self.Items.PickupHeight
+						and distance <= self.Items.PickupRadius
+						and (not bestDistance or distance < bestDistance)
+					then
 						best, bestDistance = part, distance
 					end
 				end
@@ -241,7 +244,8 @@ function WorldItems:Update(dt)
 	if best then
 		local entry = self.Tracked[best]
 		if entry and entry.Progress then
-			entry.Progress.Size = UDim2.fromScale(math.clamp(self.HoldTime / (self.Items.SearchHoldTime or 3), 0, 1), 0.16)
+			entry.Progress.Size =
+				UDim2.fromScale(math.clamp(self.HoldTime / (self.Items.SearchHoldTime or 3), 0, 1), 0.16)
 		end
 	end
 

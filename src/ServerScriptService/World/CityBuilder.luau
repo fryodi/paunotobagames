@@ -90,7 +90,8 @@ end
 -- para o bloco ficar texturizado visto de qualquer ângulo.
 local function applyPixelTexture(part, kind)
 	local studs = TEXTURE_STUDS[kind] or 6
-	local faces = { Enum.NormalId.Top, Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
+	local faces =
+		{ Enum.NormalId.Top, Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 	for _, face in ipairs(faces) do
 		if faceArea(part.Size, face) >= 1 then
 			local texture = Instance.new("Texture")
@@ -107,7 +108,11 @@ end
 
 -- Só peças com alguma face grande recebem textura (evita milhares de detalhes minúsculos).
 local function isTexturable(size)
-	return math.max(faceArea(size, Enum.NormalId.Top), faceArea(size, Enum.NormalId.Front), faceArea(size, Enum.NormalId.Left)) >= 8
+	return math.max(
+		faceArea(size, Enum.NormalId.Top),
+		faceArea(size, Enum.NormalId.Front),
+		faceArea(size, Enum.NormalId.Left)
+	) >= 8
 end
 
 local function facingCFrame(position, facing)
@@ -166,7 +171,14 @@ local function blockAt(parent, position, size, color, material, shape)
 end
 
 local function cylinder(parent, position, radius, height, color, material)
-	local part = newPart(parent, CFrame.new(position), Vector3.new(height, radius * 2, radius * 2), color, material, Enum.PartType.Cylinder)
+	local part = newPart(
+		parent,
+		CFrame.new(position),
+		Vector3.new(height, radius * 2, radius * 2),
+		color,
+		material,
+		Enum.PartType.Cylinder
+	)
 	return part
 end
 
@@ -188,16 +200,23 @@ local function windowOn(parent, cf, x, y, z, w, h, interior)
 	end
 	box(parent, cf, x, y - 0.55, z, w + 1.2, 0.25, wall + 0.9, PALETTE.stoneDark, Enum.Material.Cobblestone)
 	if interior then
-		local light = box(parent, cf, x, 0.75, z - 1.6, w + 1.2, 0.05, 3.2, Color3.fromRGB(255, 226, 150), Enum.Material.Neon)
+		local light =
+			box(parent, cf, x, 0.75, z - 1.6, w + 1.2, 0.05, 3.2, Color3.fromRGB(255, 226, 150), Enum.Material.Neon)
 		light.Transparency = 0.55
 	end
 end
 
 local function barrel(parent, position)
 	local p = position
-	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.9, 2.2, PALETTE.wood, Enum.Material.WoodPlanks).CFrame = CFrame.new(p + Vector3.new(0, 1.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.95, 0.25, PALETTE.iron, Enum.Material.Metal).CFrame = CFrame.new(p + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.95, 0.25, PALETTE.iron, Enum.Material.Metal).CFrame = CFrame.new(p + Vector3.new(0, 1.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.9, 2.2, PALETTE.wood, Enum.Material.WoodPlanks).CFrame = CFrame.new(
+		p + Vector3.new(0, 1.1, 0)
+	) * CFrame.Angles(0, 0, math.rad(90))
+	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.95, 0.25, PALETTE.iron, Enum.Material.Metal).CFrame = CFrame.new(
+		p + Vector3.new(0, 0.4, 0)
+	) * CFrame.Angles(0, 0, math.rad(90))
+	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.95, 0.25, PALETTE.iron, Enum.Material.Metal).CFrame = CFrame.new(
+		p + Vector3.new(0, 1.8, 0)
+	) * CFrame.Angles(0, 0, math.rad(90))
 end
 
 local function crate(parent, position, size)
@@ -213,14 +232,22 @@ local function tree(parent, position, rng)
 	for i = 1, 3 do
 		local radius = 4.2 - i * 0.7
 		local y = crown.Y + (i - 1) * 2
-		newPart(parent, CFrame.new(crown.X, y, crown.Z), Vector3.new(radius * 2, 2.6, radius * 2), i == 1 and PALETTE.leaf or PALETTE.leafLight, Enum.Material.Grass, Enum.PartType.Ball)
+		newPart(
+			parent,
+			CFrame.new(crown.X, y, crown.Z),
+			Vector3.new(radius * 2, 2.6, radius * 2),
+			i == 1 and PALETTE.leaf or PALETTE.leafLight,
+			Enum.Material.Grass,
+			Enum.PartType.Ball
+		)
 	end
 end
 
 local function lampPost(parent, position)
 	box(parent, CFrame.new(position), 0, 0, 0, 0.5, 8, 0.5, PALETTE.iron, Enum.Material.Metal)
 	box(parent, CFrame.new(position), 0, 8, 0, 1.4, 1.4, 1.4, PALETTE.iron, Enum.Material.Metal)
-	local glow = box(parent, CFrame.new(position), 0, 8.1, 0, 0.9, 0.9, 0.9, Color3.fromRGB(255, 214, 130), Enum.Material.Neon)
+	local glow =
+		box(parent, CFrame.new(position), 0, 8.1, 0, 0.9, 0.9, 0.9, Color3.fromRGB(255, 214, 130), Enum.Material.Neon)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 200, 120)
 	light.Range = 18
@@ -261,8 +288,10 @@ local function cart(parent, position, facing)
 end
 
 local function well(parent, position)
-	cylinder(parent, position + Vector3.new(0, 0.8, 0), 3, 1.6, PALETTE.stone, Enum.Material.Cobblestone).CFrame = CFrame.new(position + Vector3.new(0, 0.8, 0))
-	cylinder(parent, position + Vector3.new(0, 1.5, 0), 2.2, 0.3, PALETTE.water, Enum.Material.Glass).CFrame = CFrame.new(position + Vector3.new(0, 1.5, 0))
+	cylinder(parent, position + Vector3.new(0, 0.8, 0), 3, 1.6, PALETTE.stone, Enum.Material.Cobblestone).CFrame =
+		CFrame.new(position + Vector3.new(0, 0.8, 0))
+	cylinder(parent, position + Vector3.new(0, 1.5, 0), 2.2, 0.3, PALETTE.water, Enum.Material.Glass).CFrame =
+		CFrame.new(position + Vector3.new(0, 1.5, 0))
 	box(parent, CFrame.new(position), -2.2, 1.6, 0, 0.5, 5, 0.5, PALETTE.woodDark, Enum.Material.Wood)
 	box(parent, CFrame.new(position), 2.2, 1.6, 0, 0.5, 5, 0.5, PALETTE.woodDark, Enum.Material.Wood)
 	box(parent, CFrame.new(position), 0, 6.2, 0, 5.4, 0.5, 3.4, PALETTE.roofDark, Enum.Material.WoodPlanks)
@@ -380,10 +409,22 @@ function CityBuilder.Build()
 	local streetRoads = subfolder(streetsFolder, "Roads")
 	blockAt(streetFloor, Vector3.new(0, 0.05, 0), Vector3.new(330, 0.1, 330), PALETTE.cobble, Enum.Material.Cobblestone)
 	for _, x in ipairs(STREET_X) do
-		blockAt(streetRoads, Vector3.new(x, 0.12, 0), Vector3.new(14, 0.1, 330), PALETTE.cobbleDark, Enum.Material.Cobblestone)
+		blockAt(
+			streetRoads,
+			Vector3.new(x, 0.12, 0),
+			Vector3.new(14, 0.1, 330),
+			PALETTE.cobbleDark,
+			Enum.Material.Cobblestone
+		)
 	end
 	for _, z in ipairs(STREET_Z) do
-		blockAt(streetRoads, Vector3.new(0, 0.12, z), Vector3.new(330, 0.1, 14), PALETTE.cobbleDark, Enum.Material.Cobblestone)
+		blockAt(
+			streetRoads,
+			Vector3.new(0, 0.12, z),
+			Vector3.new(330, 0.1, 14),
+			PALETTE.cobbleDark,
+			Enum.Material.Cobblestone
+		)
 	end
 
 	-- praca central
@@ -391,9 +432,20 @@ function CityBuilder.Build()
 	local plazaProps = subfolder(plazaFolder, "Props")
 	local plazaTrees = subfolder(plazaFolder, "Trees")
 	blockAt(plazaFloor, Vector3.new(0, 0.16, 0), Vector3.new(68, 0.1, 68), PALETTE.stone, Enum.Material.Cobblestone)
-	for _, offset in ipairs({ Vector3.new(0, 0.2, -33), Vector3.new(0, 0.2, 33), Vector3.new(-33, 0.2, 0), Vector3.new(33, 0.2, 0) }) do
+	for _, offset in ipairs({
+		Vector3.new(0, 0.2, -33),
+		Vector3.new(0, 0.2, 33),
+		Vector3.new(-33, 0.2, 0),
+		Vector3.new(33, 0.2, 0),
+	}) do
 		local horizontal = offset.Z ~= 0
-		blockAt(plazaFloor, offset, horizontal and Vector3.new(68, 0.1, 1.2) or Vector3.new(1.2, 0.1, 68), PALETTE.stoneDark, Enum.Material.Cobblestone)
+		blockAt(
+			plazaFloor,
+			offset,
+			horizontal and Vector3.new(68, 0.1, 1.2) or Vector3.new(1.2, 0.1, 68),
+			PALETTE.stoneDark,
+			Enum.Material.Cobblestone
+		)
 	end
 
 	well(plazaProps, Vector3.new(-16, 0.2, -14))
@@ -429,12 +481,24 @@ function CityBuilder.Build()
 		box(wallFolder, CFrame.new(88, wallY, z), 0, 0, 0, 154, 15, 5, PALETTE.stone, Enum.Material.Brick)
 		for x = -160, 160, 8 do
 			if math.abs(x) > 12 then
-				box(wallFolder, CFrame.new(x, wallY + 15, z), 0, 0, 0, 5, 2.2, 5, PALETTE.stoneDark, Enum.Material.Brick)
+				box(
+					wallFolder,
+					CFrame.new(x, wallY + 15, z),
+					0,
+					0,
+					0,
+					5,
+					2.2,
+					5,
+					PALETTE.stoneDark,
+					Enum.Material.Brick
+				)
 			end
 		end
 		-- torres do portao
 		for _, tx in ipairs({ -13, 13 }) do
-			cylinder(wallFolder, Vector3.new(tx, 11, z), 5, 22, PALETTE.stoneDark, Enum.Material.Brick).CFrame = CFrame.new(tx, 11, z)
+			cylinder(wallFolder, Vector3.new(tx, 11, z), 5, 22, PALETTE.stoneDark, Enum.Material.Brick).CFrame =
+				CFrame.new(tx, 11, z)
 			box(wallFolder, CFrame.new(tx, 22, z), 0, 0, 0, 8, 1.4, 8, PALETTE.roofDark, Enum.Material.Slate)
 		end
 	end
@@ -445,9 +509,16 @@ function CityBuilder.Build()
 			box(wallFolder, CFrame.new(x, wallY + 15, z), 0, 0, 0, 5, 2.2, 5, PALETTE.stoneDark, Enum.Material.Brick)
 		end
 	end
-	for _, corner in ipairs({ Vector3.new(-165, 0, -165), Vector3.new(165, 0, -165), Vector3.new(-165, 0, 165), Vector3.new(165, 0, 165) }) do
-		cylinder(wallFolder, corner + Vector3.new(0, 12, 0), 7, 24, PALETTE.stoneDark, Enum.Material.Brick).CFrame = CFrame.new(corner + Vector3.new(0, 12, 0))
-		cylinder(wallFolder, corner + Vector3.new(0, 25, 0), 8, 2, PALETTE.roofDark, Enum.Material.Slate).CFrame = CFrame.new(corner + Vector3.new(0, 25, 0))
+	for _, corner in ipairs({
+		Vector3.new(-165, 0, -165),
+		Vector3.new(165, 0, -165),
+		Vector3.new(-165, 0, 165),
+		Vector3.new(165, 0, 165),
+	}) do
+		cylinder(wallFolder, corner + Vector3.new(0, 12, 0), 7, 24, PALETTE.stoneDark, Enum.Material.Brick).CFrame =
+			CFrame.new(corner + Vector3.new(0, 12, 0))
+		cylinder(wallFolder, corner + Vector3.new(0, 25, 0), 8, 2, PALETTE.roofDark, Enum.Material.Slate).CFrame =
+			CFrame.new(corner + Vector3.new(0, 25, 0))
 	end
 
 	-- arvores fora da muralha
@@ -468,10 +539,34 @@ function CityBuilder.Build()
 			local z1 = STREET_Z[j + 1] - STREET_HALF - 1
 
 			local edges = {
-				{ facing = "West", start = Vector3.new(x0, 0, z0), dir = Vector3.new(0, 0, 1), length = z1 - z0, offset = Vector3.new(0, 0, 0) },
-				{ facing = "East", start = Vector3.new(x1, 0, z0), dir = Vector3.new(0, 0, 1), length = z1 - z0, offset = Vector3.new(0, 0, 0) },
-				{ facing = "South", start = Vector3.new(x0, 0, z0), dir = Vector3.new(1, 0, 0), length = x1 - x0, offset = Vector3.new(0, 0, 0) },
-				{ facing = "North", start = Vector3.new(x0, 0, z1), dir = Vector3.new(1, 0, 0), length = x1 - x0, offset = Vector3.new(0, 0, 0) },
+				{
+					facing = "West",
+					start = Vector3.new(x0, 0, z0),
+					dir = Vector3.new(0, 0, 1),
+					length = z1 - z0,
+					offset = Vector3.new(0, 0, 0),
+				},
+				{
+					facing = "East",
+					start = Vector3.new(x1, 0, z0),
+					dir = Vector3.new(0, 0, 1),
+					length = z1 - z0,
+					offset = Vector3.new(0, 0, 0),
+				},
+				{
+					facing = "South",
+					start = Vector3.new(x0, 0, z0),
+					dir = Vector3.new(1, 0, 0),
+					length = x1 - x0,
+					offset = Vector3.new(0, 0, 0),
+				},
+				{
+					facing = "North",
+					start = Vector3.new(x0, 0, z1),
+					dir = Vector3.new(1, 0, 0),
+					length = x1 - x0,
+					offset = Vector3.new(0, 0, 0),
+				},
 			}
 
 			for _, edge in ipairs(edges) do
@@ -496,7 +591,14 @@ function CityBuilder.Build()
 					if not overlapsReserved(center.X, center.Z, halfW, halfD) then
 						houseCount += 1
 						local houseFolder = subfolder(housesFolder, ("House_%03d"):format(houseCount))
-						buildHouse(houseFolder, facingCFrame(center, edge.facing), width, depth, rng:NextInteger(1, 2), rng)
+						buildHouse(
+							houseFolder,
+							facingCFrame(center, edge.facing),
+							width,
+							depth,
+							rng:NextInteger(1, 2),
+							rng
+						)
 					end
 					cursor += width + rng:NextInteger(1, 3)
 				end
@@ -526,7 +628,18 @@ local function tableProp(parent, cf, x, z, w, d)
 	box(parent, cf, x, 2.2, z, w, 0.35, d, PALETTE.wood, Enum.Material.WoodPlanks)
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, sz in ipairs({ -1, 1 }) do
-			box(parent, cf, x + sx * (w / 2 - 0.3), 0.5, z + sz * (d / 2 - 0.3), 0.3, 1.7, 0.3, PALETTE.woodDark, Enum.Material.Wood)
+			box(
+				parent,
+				cf,
+				x + sx * (w / 2 - 0.3),
+				0.5,
+				z + sz * (d / 2 - 0.3),
+				0.3,
+				1.7,
+				0.3,
+				PALETTE.woodDark,
+				Enum.Material.Wood
+			)
 		end
 	end
 end
@@ -612,7 +725,18 @@ local function storyBuilding(parent, cf, opts)
 
 	-- piso e fundacao
 	box(parent, cf, 0, 0, 0, width + 1, 0.5, depth + 1, PALETTE.stoneDark, Enum.Material.Cobblestone)
-	box(parent, cf, 0, 0.5, 0, width, 0.2, depth, opts.FloorColor or PALETTE.wood, opts.FloorMaterial or Enum.Material.WoodPlanks)
+	box(
+		parent,
+		cf,
+		0,
+		0.5,
+		0,
+		width,
+		0.2,
+		depth,
+		opts.FloorColor or PALETTE.wood,
+		opts.FloorMaterial or Enum.Material.WoodPlanks
+	)
 
 	-- paredes de fundo e laterais
 	box(parent, cf, 0, 0.5, -depth / 2, width, height, 1, wallColor, wallMaterial)
@@ -633,13 +757,33 @@ local function storyBuilding(parent, cf, opts)
 	-- cantos de pedra
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, sz in ipairs({ -1, 1 }) do
-			box(parent, cf, sx * width / 2, 0.5, sz * depth / 2, 1.4, height, 1.4, PALETTE.stoneDark, Enum.Material.Brick)
+			box(
+				parent,
+				cf,
+				sx * width / 2,
+				0.5,
+				sz * depth / 2,
+				1.4,
+				height,
+				1.4,
+				PALETTE.stoneDark,
+				Enum.Material.Brick
+			)
 		end
 	end
 
 	-- janelas laterais
 	for _, sx in ipairs({ -1, 1 }) do
-		windowOn(parent, cf * CFrame.new(sx * width / 2, 0, 0) * CFrame.Angles(0, sx * math.rad(90), 0), 0, 5, 0, 2.6, 3.2, true)
+		windowOn(
+			parent,
+			cf * CFrame.new(sx * width / 2, 0, 0) * CFrame.Angles(0, sx * math.rad(90), 0),
+			0,
+			5,
+			0,
+			2.6,
+			3.2,
+			true
+		)
 	end
 
 	-- beiral (sem telhado inteiro: o interior continua visivel de cima)
@@ -683,10 +827,16 @@ local function buildChurch(parent, position)
 	parent = subfolder(parent, "Igreja")
 	local cf = facingCFrame(position, "South")
 	storyBuilding(parent, cf, {
-		Width = 28, Depth = 26, Height = 17, DoorWidth = 7,
-		WallColor = PALETTE.stone, WallMaterial = Enum.Material.Brick,
-		FloorColor = PALETTE.stoneDark, FloorMaterial = Enum.Material.Cobblestone,
-		RoofColor = PALETTE.roofSlate, Sign = "IGREJA DE SAO MIGUEL",
+		Width = 28,
+		Depth = 26,
+		Height = 17,
+		DoorWidth = 7,
+		WallColor = PALETTE.stone,
+		WallMaterial = Enum.Material.Brick,
+		FloorColor = PALETTE.stoneDark,
+		FloorMaterial = Enum.Material.Cobblestone,
+		RoofColor = PALETTE.roofSlate,
+		Sign = "IGREJA DE SAO MIGUEL",
 		Interior = function(inner)
 			-- altar
 			box(inner, cf, 0, 0.7, -9, 8, 2.6, 3, PALETTE.stone, Enum.Material.Marble)
@@ -725,8 +875,12 @@ local function buildTownHall(parent, position)
 	parent = subfolder(parent, "Casa do Conselho")
 	local cf = facingCFrame(position, "East")
 	storyBuilding(parent, cf, {
-		Width = 26, Depth = 24, Height = 14, DoorWidth = 6,
-		WallColor = PALETTE.plasterCool, RoofColor = PALETTE.roofSlate,
+		Width = 26,
+		Depth = 24,
+		Height = 14,
+		DoorWidth = 6,
+		WallColor = PALETTE.plasterCool,
+		RoofColor = PALETTE.roofSlate,
 		Sign = "CASA DO CONSELHO",
 		Interior = function(inner)
 			tableProp(inner, cf, 0, 0, 10, 4)
@@ -747,8 +901,12 @@ local function buildTavern(parent, position)
 	parent = subfolder(parent, "Taverna")
 	local cf = facingCFrame(position, "West")
 	storyBuilding(parent, cf, {
-		Width = 24, Depth = 22, Height = 13, DoorWidth = 6,
-		WallColor = PALETTE.plasterWarm, RoofColor = PALETTE.roof,
+		Width = 24,
+		Depth = 22,
+		Height = 13,
+		DoorWidth = 6,
+		WallColor = PALETTE.plasterWarm,
+		RoofColor = PALETTE.roof,
 		Sign = "O JAVALI DOURADO",
 		Interior = function(inner)
 			-- balcao
@@ -772,10 +930,16 @@ local function buildBlacksmith(parent, position)
 	parent = subfolder(parent, "Ferraria")
 	local cf = facingCFrame(position, "West")
 	storyBuilding(parent, cf, {
-		Width = 22, Depth = 22, Height = 12, DoorWidth = 7,
-		WallColor = PALETTE.stoneDark, WallMaterial = Enum.Material.Brick,
-		FloorColor = PALETTE.stone, FloorMaterial = Enum.Material.Cobblestone,
-		RoofColor = PALETTE.roofDark, Sign = "FERRARIA",
+		Width = 22,
+		Depth = 22,
+		Height = 12,
+		DoorWidth = 7,
+		WallColor = PALETTE.stoneDark,
+		WallMaterial = Enum.Material.Brick,
+		FloorColor = PALETTE.stone,
+		FloorMaterial = Enum.Material.Cobblestone,
+		RoofColor = PALETTE.roofDark,
+		Sign = "FERRARIA",
 		Interior = function(inner)
 			-- forja
 			box(inner, cf, -7, 0.7, -6, 6, 4, 5, PALETTE.stoneDark, Enum.Material.Cobblestone)
@@ -805,20 +969,37 @@ local function buildApothecary(parent, position)
 	parent = subfolder(parent, "Boticario")
 	local cf = facingCFrame(position, "East")
 	storyBuilding(parent, cf, {
-		Width = 22, Depth = 22, Height = 12, DoorWidth = 6,
-		WallColor = PALETTE.plaster, RoofColor = PALETTE.roof,
+		Width = 22,
+		Depth = 22,
+		Height = 12,
+		DoorWidth = 6,
+		WallColor = PALETTE.plaster,
+		RoofColor = PALETTE.roof,
 		Sign = "BOTICARIO",
 		Interior = function(inner)
 			box(inner, cf, -6, 0.7, 5, 10, 3, 2, PALETTE.wood, Enum.Material.WoodPlanks)
 			shelf(inner, cf, 7, -8, 8)
 			shelf(inner, cf, 7, -3, 8)
 			shelf(inner, cf, 7, 2, 8)
-			local colors = { Color3.fromRGB(120, 200, 120), Color3.fromRGB(200, 90, 90), Color3.fromRGB(90, 140, 220), Color3.fromRGB(220, 200, 90) }
+			local colors = {
+				Color3.fromRGB(120, 200, 120),
+				Color3.fromRGB(200, 90, 90),
+				Color3.fromRGB(90, 140, 220),
+				Color3.fromRGB(220, 200, 90),
+			}
 			for i = 0, 6 do
 				bottle(inner, cf, 4.2 + (i % 3) * 2.4, 2.5, -8 + math.floor(i / 3) * 5, colors[i % #colors + 1])
 			end
 			-- caldeirao
-			cylinder(inner, cf.Position + cf:VectorToWorldSpace(Vector3.new(-7, 0.5, -5)), 2, 2.4, PALETTE.iron, Enum.Material.Metal).CFrame = cf * CFrame.new(-7, 1.7, -5)
+			cylinder(
+				inner,
+				cf.Position + cf:VectorToWorldSpace(Vector3.new(-7, 0.5, -5)),
+				2,
+				2.4,
+				PALETTE.iron,
+				Enum.Material.Metal
+			).CFrame = cf
+				* CFrame.new(-7, 1.7, -5)
 			box(inner, cf, -7, 2.5, -5, 3.2, 0.3, 3.2, Color3.fromRGB(90, 160, 90), Enum.Material.Neon)
 			candle(inner, cf, -3, -6)
 		end,
@@ -829,8 +1010,12 @@ local function buildInn(parent, position)
 	parent = subfolder(parent, "Estalagem")
 	local cf = facingCFrame(position, "North")
 	storyBuilding(parent, cf, {
-		Width = 24, Depth = 22, Height = 13, DoorWidth = 6,
-		WallColor = PALETTE.plasterWarm, RoofColor = PALETTE.roofSlate,
+		Width = 24,
+		Depth = 22,
+		Height = 13,
+		DoorWidth = 6,
+		WallColor = PALETTE.plasterWarm,
+		RoofColor = PALETTE.roofSlate,
 		Sign = "ESTALAGEM DO VIAJANTE",
 		Interior = function(inner)
 			box(inner, cf, 7, 0.7, 6, 8, 3.2, 2, PALETTE.wood, Enum.Material.WoodPlanks)
@@ -853,6 +1038,5 @@ function buildLandmarks(parent, rng)
 	buildApothecary(parent, Vector3.new(-50, 0, 24))
 	buildInn(parent, Vector3.new(24, 0, 50))
 end
-
 
 return CityBuilder

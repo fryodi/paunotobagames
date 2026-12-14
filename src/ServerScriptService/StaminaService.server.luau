@@ -87,9 +87,10 @@ end
 local function updateMaxStamina(player)
 	local base = player:GetAttribute("BaseMaxStamina")
 	if base then
-		player:SetAttribute("MaxStamina", base
-			+ (player:GetAttribute("SkillStaminaBonus") or 0)
-			+ (player:GetAttribute("RunStaminaBonus") or 0))
+		player:SetAttribute(
+			"MaxStamina",
+			base + (player:GetAttribute("SkillStaminaBonus") or 0) + (player:GetAttribute("RunStaminaBonus") or 0)
+		)
 	end
 end
 

@@ -14,9 +14,15 @@ local SkillTreeConfig = require(ReplicatedStorage.Shared.SkillTreeConfig)
 
 local Theme = require(script.Parent.HudTheme)
 local SKILL_ART = {
-	Furia = "Sword", Lamina = "Sword", Mestre = "Sword",
-	Vigor = "Shield", Guardiao = "Shield", Vitalidade = "Shield",
-	Folego = "Flask", Reflexo = "Flask", Vampiro = "Flame",
+	Furia = "Sword",
+	Lamina = "Sword",
+	Mestre = "Sword",
+	Vigor = "Shield",
+	Guardiao = "Shield",
+	Vitalidade = "Shield",
+	Folego = "Flask",
+	Reflexo = "Flask",
+	Vampiro = "Flame",
 }
 
 local SkillTreeUI = {}

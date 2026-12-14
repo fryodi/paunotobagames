@@ -230,7 +230,7 @@ function PlayerController:Update(dt)
 		roll:Start(Vector3.new(move.X, 0, -move.Y).Unit, self.Facing)
 	end
 
-local rollSpeed = roll:Update(dt)
+	local rollSpeed = roll:Update(dt)
 	if rollSpeed ~= nil then
 		self.Stamina:Update(dt, false, false, true)
 		humanoid.WalkSpeed = rollSpeed

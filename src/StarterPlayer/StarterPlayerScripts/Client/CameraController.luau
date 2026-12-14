@@ -51,7 +51,11 @@ function CameraController.new(cameraConfig, studsPerPixel)
 		camera.FieldOfView = math.deg(2 * math.atan((cameraConfig.ViewHeightStuds / 2) / self.Distance))
 	end
 
-	print(("[PixelGame] Câmera: %s"):format(self.IsOrthographic and "ortográfica" or "perspectiva com FOV estreito (fallback)"))
+	print(
+		("[PixelGame] Câmera: %s"):format(
+			self.IsOrthographic and "ortográfica" or "perspectiva com FOV estreito (fallback)"
+		)
+	)
 	return self
 end
 

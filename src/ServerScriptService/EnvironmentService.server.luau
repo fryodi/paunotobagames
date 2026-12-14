@@ -10,7 +10,10 @@ local Workspace = game:GetService("Workspace")
 local worldConfig = require(ReplicatedStorage.Shared.Config).World
 
 -- O cliente calcula a hora a partir da mesma origem, inclusive ao entrar no meio do ciclo.
-Workspace:SetAttribute("WorldDayEpoch", Workspace:GetServerTimeNow() - worldConfig.StartHour / 24 * worldConfig.DayLengthSeconds)
+Workspace:SetAttribute(
+	"WorldDayEpoch",
+	Workspace:GetServerTimeNow() - worldConfig.StartHour / 24 * worldConfig.DayLengthSeconds
+)
 Lighting.ClockTime = worldConfig.StartHour
 Lighting.GlobalShadows = true
 Lighting.ShadowSoftness = 0.28

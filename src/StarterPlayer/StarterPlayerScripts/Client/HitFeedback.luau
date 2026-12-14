@@ -41,11 +41,29 @@ end
 
 local function attackStyle(kind)
 	if kind == "Heavy" then
-		return { Range = Config.Player.Heavy.Range, Arc = Config.Player.Heavy.ArcDegrees, Color = Color3.fromRGB(255, 170, 90), Duration = 0.24, Sweep = 42 }
+		return {
+			Range = Config.Player.Heavy.Range,
+			Arc = Config.Player.Heavy.ArcDegrees,
+			Color = Color3.fromRGB(255, 170, 90),
+			Duration = 0.24,
+			Sweep = 42,
+		}
 	elseif kind == "Riposte" then
-		return { Range = Config.Player.Parry.RiposteRange, Arc = 120, Color = Color3.fromRGB(255, 220, 110), Duration = 0.16, Sweep = 30 }
+		return {
+			Range = Config.Player.Parry.RiposteRange,
+			Arc = 120,
+			Color = Color3.fromRGB(255, 220, 110),
+			Duration = 0.16,
+			Sweep = 30,
+		}
 	end
-	return { Range = Config.Player.Light.Range, Arc = Config.Player.Light.ArcDegrees, Color = Color3.fromRGB(220, 235, 255), Duration = 0.16, Sweep = 34 }
+	return {
+		Range = Config.Player.Light.Range,
+		Arc = Config.Player.Light.ArcDegrees,
+		Color = Color3.fromRGB(220, 235, 255),
+		Duration = 0.16,
+		Sweep = 34,
+	}
 end
 
 local swordImages = {}
@@ -220,9 +238,10 @@ function HitFeedback:Slash(origin, facing, kind)
 	image.Parent = gui
 	part.Parent = Workspace
 
-	local sweep = TweenService:Create(part, TweenInfo.new(style.Duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		CFrame = base * CFrame.Angles(0, math.rad(style.Sweep / 2), 0),
-	})
+	local sweep =
+		TweenService:Create(part, TweenInfo.new(style.Duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = base * CFrame.Angles(0, math.rad(style.Sweep / 2), 0),
+		})
 	sweep:Play()
 	TweenService:Create(image, TweenInfo.new(style.Duration * 1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		ImageTransparency = 1,
@@ -310,12 +329,40 @@ end
 
 -- Estilos dos golpes de espada: arco leve, arco pesado e estocada da investida.
 local SWORD_STYLES = {
-	Light = { Radius = 26, Spread = 55, Thickness = 5, Width = 4.2, Height = 4.2, Sweep = 36, Duration = 0.22,
-		Core = Color3.fromRGB(240, 250, 255), Edge = Color3.fromRGB(150, 200, 235), Tint = Color3.fromRGB(215, 238, 255) },
-	Heavy = { Radius = 30, Spread = 82, Thickness = 9, Width = 6.2, Height = 6.2, Sweep = 52, Duration = 0.3,
-		Core = Color3.fromRGB(255, 250, 230), Edge = Color3.fromRGB(255, 170, 90), Tint = Color3.fromRGB(255, 222, 172) },
-	Dash = { Streak = true, Width = 5.0, Height = 1.8, Sweep = 0, Duration = 0.24,
-		Core = Color3.fromRGB(240, 250, 255), Edge = Color3.fromRGB(120, 220, 255), Tint = Color3.fromRGB(182, 240, 255) },
+	Light = {
+		Radius = 26,
+		Spread = 55,
+		Thickness = 5,
+		Width = 4.2,
+		Height = 4.2,
+		Sweep = 36,
+		Duration = 0.22,
+		Core = Color3.fromRGB(240, 250, 255),
+		Edge = Color3.fromRGB(150, 200, 235),
+		Tint = Color3.fromRGB(215, 238, 255),
+	},
+	Heavy = {
+		Radius = 30,
+		Spread = 82,
+		Thickness = 9,
+		Width = 6.2,
+		Height = 6.2,
+		Sweep = 52,
+		Duration = 0.3,
+		Core = Color3.fromRGB(255, 250, 230),
+		Edge = Color3.fromRGB(255, 170, 90),
+		Tint = Color3.fromRGB(255, 222, 172),
+	},
+	Dash = {
+		Streak = true,
+		Width = 5.0,
+		Height = 1.8,
+		Sweep = 0,
+		Duration = 0.24,
+		Core = Color3.fromRGB(240, 250, 255),
+		Edge = Color3.fromRGB(120, 220, 255),
+		Tint = Color3.fromRGB(182, 240, 255),
+	},
 }
 
 local function makeSwordVfx(style)
@@ -461,7 +508,13 @@ function HitFeedback:GroundRing(position, color, diameter, duration)
 			local ring = PixelCanvas.new(64, 64)
 			for angle = 0, 359 do
 				local rad = math.rad(angle)
-				ring:Fill(math.floor(32 + math.cos(rad) * 27), math.floor(32 + math.sin(rad) * 27), 3, 3, Color3.new(1, 1, 1))
+				ring:Fill(
+					math.floor(32 + math.cos(rad) * 27),
+					math.floor(32 + math.sin(rad) * 27),
+					3,
+					3,
+					Color3.new(1, 1, 1)
+				)
 			end
 			return Content.fromObject(ring:ToEditableImage())
 		end)
@@ -520,8 +573,16 @@ function HitFeedback:Handle(kind, data)
 	if kind == "Hit" then
 		self:Shake(data.Heavy and 0.55 or 0.3)
 		if position then
-			self:HitSpark(position, data.Heavy and Color3.fromRGB(255, 170, 90) or Color3.fromRGB(255, 240, 190), data.Heavy and 12 or 7)
-			self:DamageNumber(position, data.Damage or 0, data.Heavy and Color3.fromRGB(255, 170, 90) or Color3.fromRGB(255, 240, 190))
+			self:HitSpark(
+				position,
+				data.Heavy and Color3.fromRGB(255, 170, 90) or Color3.fromRGB(255, 240, 190),
+				data.Heavy and 12 or 7
+			)
+			self:DamageNumber(
+				position,
+				data.Damage or 0,
+				data.Heavy and Color3.fromRGB(255, 170, 90) or Color3.fromRGB(255, 240, 190)
+			)
 		end
 	elseif kind == "Damaged" then
 		self:Shake(0.6)
@@ -568,7 +629,11 @@ function HitFeedback:Handle(kind, data)
 			text.Text = "PARRY!"
 			text.Parent = bb
 			TweenService:Create(bb, TweenInfo.new(0.5), { StudsOffsetWorldSpace = Vector3.new(0, 3, 0) }):Play()
-			TweenService:Create(text, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			TweenService:Create(
+				text,
+				TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ TextTransparency = 1, TextStrokeTransparency = 1 }
+			):Play()
 			task.delay(0.6, function()
 				anchor:Destroy()
 			end)

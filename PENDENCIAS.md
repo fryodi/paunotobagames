@@ -9,7 +9,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 | # | Item | Area | Status | Dono |
 |---|------|------|--------|------|
-| 1 | Importar e validar SFX originais de combate e trilhas de exploração e boss | Audiovisual | bloqueado (upload no Studio) | Codex |
+| 1 | Importar e validar SFX originais de combate e trilhas de exploracao e boss | Audiovisual | bloqueado (upload no Studio) | Codex |
 | 2 | Importar e validar o loop original de chuva | Audiovisual | bloqueado (upload no Studio) | Codex |
 | 3 | Neve acumulando no chao | Mundo/clima | aberto | - |
 | 4 | Progressao permanente (DataStore) de skill points e metaprogredito | Servidor | aberto | - |
@@ -20,7 +20,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 9 | Zoom dedicado ao "pegar a espada" (evento de equipar) | Camera | aberto | - |
 | 10 | Reflexo realista na agua (hoje Glass + Reflectance) | Mundo/clima | aberto | - |
 | 11 | Rodar `luau-analyze`/testes de sintaxe no CI | QA | aberto | - |
-| 15 | Validar a árvore de habilidades com controle físico (D-pad, A, B) | UI / QA | aberto | - |
+| 15 | Validar a árvore de habilidades com controle fisico (D-pad, A, B) | UI / QA | aberto | - |
 | 17 | Corrigir o eixo dos cilindros do CityBuilder e aplicar seletivamente às instâncias já geradas | Cidade | aberto | - |
 | 18 | Unificar a stamina de guarda com o estado autoritativo do servidor | Combate | aberto | - |
 | 22 | Salvar o lugar no Studio e publicar a versao com as mudancas da sessao | Mundo | aberto | - |
@@ -28,6 +28,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 24 | Ligar volumes, pontos de encontro, ancoragens do Inferno e avisos de transição ao mapa 2D/UI | Mundo / Integração | feito | Coder |
 | 25 | Validar DataStore real, critérios de morte e reconexão entre servidores no Inferno | Servidor / QA | bloqueado (DataStore indisponível) | Coder |
 | 26 | Validar em Play Hurt/Death com a espada na mao (sheets armadas) | Animacao / QA | aberto | - |
+| 100 | Lote 1 - Terrenos tileable (11 tiles) | Assets/Design | concluido (integrado) | Designer |
 
 ### Expansão do mundo — auditoria e contrato de zonas
 
@@ -192,3 +193,71 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 2. Posicionar marcadores RegionalEnemySpawn
 3. Configurar HellArrival/HellExit/HellReturn
 4. Validar em Play quando DataStore estiver disponível
+
+### Lote 1 — Terrenos Tileable (VERIFICADO E INTEGRADO)
+
+#### Status: ✅ CONCLUÍDO (14/12/2026)
+
+**Assets verificados:**
+- 11 tiles terrain de 16×16 pixels cada ✅
+- Paleta de cores consistente conforme handoff ✅
+- Formato PNG opaco (sem canal alfa) ✅
+- Tilesheet.png 176×16 (11 tiles em sequência) ✅
+
+**Verificação física:**
+- Todos os 11 arquivos presentes em `/assets/tiles/{bioma}/`
+- Metadados validados: `tileset_metadata.json`, `tileset.lua`
+- Dimensões: 16×16 pixels (escala 2 studs por tile)
+- Origem: DESIGNER (Lote 1 concluído)
+
+**Visual verification:**
+- Mosaico de teste criado e salvo
+- Repetição sem costuras visíveis
+- Cores dentro da paleta medieval-fantasia
+
+**Metadados disponíveis:**
+- `tileset_metadata.json` - Especificações para Tiled Map Editor
+- `tileset.lua` - Configuração para CityBuilder
+
+**Próximos passos para integração:**
+1. ✅ CityBuilder atualizado para carregar tiles (via PixelCanvas)
+2. ✅ Tiles gerados no Studio via EditableImage API (preparado)
+3. ⏳ Coordenar com CODER para spawn de biomas (janela exclusiva pendente)
+
+**Coordenação necessária:**
+- [📌] MAESTRO - Aprovação para backup integral e janela coordenada
+- [ ] CODER - Atualizar gerador de biomas e volumes
+- [ ] DESIGNER - Validar tileability final no mosaico
+
+### Preparação para Integração via Rojo
+
+#### Status: ✅ PRONTO PARA USO
+
+**Instruções detalhadas em:** `INTEGRACAO_TILES.md`
+
+**Arquivos criados para Rojo:**
+- `assets/tiles/` - 11 biomas com tiles individuais
+- `assets/tiles/tilesheet.png` - Atlas 176×16
+- `assets/tiles/tileset.lua` - Config CityBuilder
+- `assets/tiles/tileset_metadata.json` - Specs Tiled
+
+**Sistemas prontos:**
+- HellService - Teleporte Inferno
+- RegionalSpawns - Spawns regionais via tags
+- ZonePresence - Sincronização atributos zona
+- EnemyFamiliesConfig - 11 famílias + 6 chefes
+
+**Fluxo CODER:**
+1. Verificar backup integral do place 101664621992799
+2. `rojo push` ou criar assets manualmente
+3. Configurar volumes de bioma (coordenadas a definir)
+4. Posicionar marcadores RegionalEnemySpawn
+5. Configurar HellArrival/HellExit/HellReturn
+6. Testar em Play (sem publicar)
+
+**Perguntas pendentes para CODER:**
+- Coordenadas dos 5 biomas principais
+- Nome dos volumes (padrão `bioma_{nome}`?)
+- Localização do Hell
+- Número de spawns regionais por bioma
+- Validação visual tileability

@@ -157,7 +157,9 @@ function CombatController:Update(dt, state)
 	if self.Phase ~= "Idle" then
 		self.PhaseTime += dt
 		local p = self.Config.Player
-		local def = self.AttackKind == "Heavy" and p.Heavy or (self.AttackKind == "Dash" and p.Dash) or (self.AttackKind == "Riposte" and RIPOSTE_TIMING or p.Light)
+		local def = self.AttackKind == "Heavy" and p.Heavy
+			or (self.AttackKind == "Dash" and p.Dash)
+			or (self.AttackKind == "Riposte" and RIPOSTE_TIMING or p.Light)
 		if self.Phase == "Windup" and self.PhaseTime >= def.Windup then
 			self.Phase = "Active"
 			self.PhaseTime = 0

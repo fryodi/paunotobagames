@@ -60,13 +60,21 @@ function HudTheme.trim(panel, leafy)
 	bottom.BackgroundTransparency = 0.35
 	for _, corner in ipairs({ Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) }) do
 		local x, y = corner.X, corner.Y
-		HudTheme.block(panel, UDim2.fromOffset(5, 5), UDim2.new(x, x == 0 and 2 or -7, y, y == 0 and 2 or -7), HudTheme.Gold)
+		HudTheme.block(
+			panel,
+			UDim2.fromOffset(5, 5),
+			UDim2.new(x, x == 0 and 2 or -7, y, y == 0 and 2 or -7),
+			HudTheme.Gold
+		)
 		if leafy then
 			for i = 1, 4 do
 				local direction = x == 0 and 1 or -1
-				local leaf = HudTheme.block(panel, UDim2.fromOffset(4, 4),
+				local leaf = HudTheme.block(
+					panel,
+					UDim2.fromOffset(4, 4),
 					UDim2.new(x, direction * (i * 4 + 2) - 2, y, (y == 0 and 1 or -1) * (i % 2 * 4 - 2) - 2),
-					i % 2 == 0 and Color3.fromRGB(106, 117, 62) or Color3.fromRGB(68, 80, 44))
+					i % 2 == 0 and Color3.fromRGB(106, 117, 62) or Color3.fromRGB(68, 80, 44)
+				)
 				leaf.ZIndex = panel.ZIndex + 1
 			end
 		end

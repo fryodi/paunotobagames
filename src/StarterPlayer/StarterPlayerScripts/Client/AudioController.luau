@@ -145,7 +145,8 @@ function AudioController:Start()
 	for name, set in pairs(cfg.Footstep.Sets) do
 		local players = {}
 		for i, asset in ipairs(set.Assets) do
-			players[i] = createPlayer(folder, output, "Step" .. name .. i, asset, set.Volume or cfg.Footstep.Volume, false)
+			players[i] =
+				createPlayer(folder, output, "Step" .. name .. i, asset, set.Volume or cfg.Footstep.Volume, false)
 		end
 		self.StepSets[name] = { Players = players, Index = 0, Volume = set.Volume or cfg.Footstep.Volume }
 	end
@@ -159,13 +160,29 @@ function AudioController:Start()
 	self.PunchSwing = createPool(folder, output, "PunchSwing", punch.SwingAsset, punch.SwingVolume, 2)
 	self.PunchHit = createPool(folder, output, "PunchHit", punch.HitAsset, punch.HitVolume, 2)
 	local sword = cfg.Sword
-	self.SwordLight = createPool(folder, output, "SwordLight", original.SwingLight or sword.SwingLightAsset, sword.SwingLightVolume, 3)
-	self.SwordHeavy = createPool(folder, output, "SwordHeavy", original.SwingHeavy or sword.SwingHeavyAsset, sword.SwingHeavyVolume, 2)
-	self.SwordDash = createPool(folder, output, "SwordDash", original.SwingHeavy or sword.DashAsset, sword.DashVolume, 2)
+	self.SwordLight = createPool(
+		folder,
+		output,
+		"SwordLight",
+		original.SwingLight or sword.SwingLightAsset,
+		sword.SwingLightVolume,
+		3
+	)
+	self.SwordHeavy = createPool(
+		folder,
+		output,
+		"SwordHeavy",
+		original.SwingHeavy or sword.SwingHeavyAsset,
+		sword.SwingHeavyVolume,
+		2
+	)
+	self.SwordDash =
+		createPool(folder, output, "SwordDash", original.SwingHeavy or sword.DashAsset, sword.DashVolume, 2)
 	self.SwordDraw = createPool(folder, output, "SwordDraw", sword.DrawAsset, sword.DrawVolume, 1)
 	local pickup = cfg.Pickup
 	self.PickupSparkle = createPlayer(folder, output, "PickupSparkle", pickup.SparkleAsset, pickup.SparkleVolume, false)
-	self.Achievement = createPlayer(folder, output, "Achievement", pickup.AchievementAsset, pickup.AchievementVolume, false)
+	self.Achievement =
+		createPlayer(folder, output, "Achievement", pickup.AchievementAsset, pickup.AchievementVolume, false)
 	self.FlyWhoosh = createPlayer(folder, output, "FlyWhoosh", pickup.WhooshAsset, pickup.WhooshVolume, false)
 	self.ItemReceived = createPlayer(folder, output, "ItemReceived", pickup.ReceivedAsset, pickup.ReceivedVolume, false)
 
@@ -313,7 +330,8 @@ function AudioController:Update(dt, state, stamina, daylight, weather, bossActiv
 	-- pássaros de vez em quando
 	self.ChirpTimer -= dt
 	if birdsActive and self.ChirpTimer <= 0 then
-		self.ChirpTimer = cfg.Ambient.BirdMinDelay + math.random() * (cfg.Ambient.BirdMaxDelay - cfg.Ambient.BirdMinDelay)
+		self.ChirpTimer = cfg.Ambient.BirdMinDelay
+			+ math.random() * (cfg.Ambient.BirdMaxDelay - cfg.Ambient.BirdMinDelay)
 		local chirp = self.Chirps[math.random(#self.Chirps)]
 		chirp.Volume = cfg.Ambient.BirdVolume * (0.7 + math.random() * 0.5)
 		chirp.PlaybackSpeed = 0.85 + math.random() * 0.35

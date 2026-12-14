@@ -25,10 +25,58 @@ local NIGHT_TINT = Color3.fromRGB(168, 160, 196)
 
 -- Atmosfera soturna (estilo Dark Souls): sem vida, cinza com roxo.
 local SEASONS = {
-	Spring = { Brightness = 1.35, Ambient = Color3.fromRGB(58, 52, 66), Outdoor = Color3.fromRGB(92, 86, 102), Tint = Color3.fromRGB(228, 220, 238), Saturation = -0.45, Contrast = 0.16, Haze = 2.6, Density = 0.44, AtmosphereColor = Color3.fromRGB(126, 120, 138), Foliage = Color3.fromRGB(56, 74, 52), FoliageLight = Color3.fromRGB(80, 102, 72) },
-	Summer = { Brightness = 1.45, Ambient = Color3.fromRGB(60, 54, 68), Outdoor = Color3.fromRGB(96, 90, 106), Tint = Color3.fromRGB(232, 224, 240), Saturation = -0.42, Contrast = 0.18, Haze = 2.3, Density = 0.4, AtmosphereColor = Color3.fromRGB(132, 126, 144), Foliage = Color3.fromRGB(52, 70, 48), FoliageLight = Color3.fromRGB(74, 96, 66) },
-	Autumn = { Brightness = 1.25, Ambient = Color3.fromRGB(56, 48, 62), Outdoor = Color3.fromRGB(88, 80, 98), Tint = Color3.fromRGB(226, 214, 232), Saturation = -0.48, Contrast = 0.18, Haze = 2.9, Density = 0.48, AtmosphereColor = Color3.fromRGB(122, 112, 134), Foliage = Color3.fromRGB(92, 62, 38), FoliageLight = Color3.fromRGB(116, 82, 50) },
-	Winter = { Brightness = 1.15, Ambient = Color3.fromRGB(54, 50, 64), Outdoor = Color3.fromRGB(84, 80, 96), Tint = Color3.fromRGB(224, 220, 238), Saturation = -0.5, Contrast = 0.14, Haze = 3.2, Density = 0.5, AtmosphereColor = Color3.fromRGB(120, 116, 132), Foliage = Color3.fromRGB(178, 180, 190), FoliageLight = Color3.fromRGB(204, 206, 214) },
+	Spring = {
+		Brightness = 1.35,
+		Ambient = Color3.fromRGB(58, 52, 66),
+		Outdoor = Color3.fromRGB(92, 86, 102),
+		Tint = Color3.fromRGB(228, 220, 238),
+		Saturation = -0.45,
+		Contrast = 0.16,
+		Haze = 2.6,
+		Density = 0.44,
+		AtmosphereColor = Color3.fromRGB(126, 120, 138),
+		Foliage = Color3.fromRGB(56, 74, 52),
+		FoliageLight = Color3.fromRGB(80, 102, 72),
+	},
+	Summer = {
+		Brightness = 1.45,
+		Ambient = Color3.fromRGB(60, 54, 68),
+		Outdoor = Color3.fromRGB(96, 90, 106),
+		Tint = Color3.fromRGB(232, 224, 240),
+		Saturation = -0.42,
+		Contrast = 0.18,
+		Haze = 2.3,
+		Density = 0.4,
+		AtmosphereColor = Color3.fromRGB(132, 126, 144),
+		Foliage = Color3.fromRGB(52, 70, 48),
+		FoliageLight = Color3.fromRGB(74, 96, 66),
+	},
+	Autumn = {
+		Brightness = 1.25,
+		Ambient = Color3.fromRGB(56, 48, 62),
+		Outdoor = Color3.fromRGB(88, 80, 98),
+		Tint = Color3.fromRGB(226, 214, 232),
+		Saturation = -0.48,
+		Contrast = 0.18,
+		Haze = 2.9,
+		Density = 0.48,
+		AtmosphereColor = Color3.fromRGB(122, 112, 134),
+		Foliage = Color3.fromRGB(92, 62, 38),
+		FoliageLight = Color3.fromRGB(116, 82, 50),
+	},
+	Winter = {
+		Brightness = 1.15,
+		Ambient = Color3.fromRGB(54, 50, 64),
+		Outdoor = Color3.fromRGB(84, 80, 96),
+		Tint = Color3.fromRGB(224, 220, 238),
+		Saturation = -0.5,
+		Contrast = 0.14,
+		Haze = 3.2,
+		Density = 0.5,
+		AtmosphereColor = Color3.fromRGB(120, 116, 132),
+		Foliage = Color3.fromRGB(178, 180, 190),
+		FoliageLight = Color3.fromRGB(204, 206, 214),
+	},
 }
 
 local WEATHERS = {
@@ -126,7 +174,10 @@ function EnvironmentVisuals.new()
 		frame.BorderSizePixel = 0
 		frame.Size = UDim2.fromOffset(2, math.random(14, 30))
 		frame.Parent = rainLayer
-		table.insert(self.Rain, { Frame = frame, X = math.random(), Y = math.random() * 900, Speed = 620 + math.random() * 380 })
+		table.insert(
+			self.Rain,
+			{ Frame = frame, X = math.random(), Y = math.random() * 900, Speed = 620 + math.random() * 380 }
+		)
 	end
 
 	for i = 1, 55 do
@@ -137,7 +188,16 @@ function EnvironmentVisuals.new()
 		local size = math.random(3, 6)
 		frame.Size = UDim2.fromOffset(size, size)
 		frame.Parent = snowLayer
-		table.insert(self.Snow, { Frame = frame, X = math.random(), Y = math.random() * 900, Speed = 40 + math.random() * 60, Sway = math.random() * math.pi * 2 })
+		table.insert(
+			self.Snow,
+			{
+				Frame = frame,
+				X = math.random(),
+				Y = math.random() * 900,
+				Speed = 40 + math.random() * 60,
+				Sway = math.random() * math.pi * 2,
+			}
+		)
 	end
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
