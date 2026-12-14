@@ -22,6 +22,7 @@ local overworld = table.freeze({
 })
 local volumes = {}
 local protectedVolumes = {}
+local hellVolumes = {}
 
 local function isFinite(number)
 	return math.abs(number) < math.huge
@@ -99,12 +100,16 @@ function ZoneService.RegisterVolume(id, definition)
 	if not policy.Hostile then
 		protectedVolumes[id] = volume
 	end
+	if volume.Type == "Hell" then
+		hellVolumes[id] = volume
+	end
 	return volume
 end
 
 function ZoneService.UnregisterVolume(id)
 	volumes[id] = nil
 	protectedVolumes[id] = nil
+	hellVolumes[id] = nil
 end
 
 function ZoneService.GetZone(position)
@@ -137,6 +142,19 @@ function ZoneService.CanHostileTraverse(from, to, clearance)
 		end
 	end
 	return true
+end
+
+function ZoneService.IsHell(position)
+	for _, volume in pairs(hellVolumes) do
+		if intersects(volume, position, position, Vector3.zero) then
+			return true
+		end
+	end
+	return false
+end
+
+function ZoneService.CanEngage(from, to, clearance)
+	return ZoneService.CanHostileTraverse(from, to, clearance) and ZoneService.IsHell(from) == ZoneService.IsHell(to)
 end
 
 function ZoneService.CanSpawnHostile(position, controlled, clearance)

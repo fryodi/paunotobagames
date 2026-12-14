@@ -13,6 +13,8 @@ local Config = require(ReplicatedStorage.Shared.CombatConfig)
 local PlayerConfig = require(ReplicatedStorage.Shared.Config)
 local EnemyAI = require(ServerScriptService.Combat.EnemyAI)
 local ZoneService = require(ServerScriptService.World.ZoneService)
+local RegionalSpawns = require(ServerScriptService.World.RegionalSpawns)
+local HellService = require(ServerScriptService.World.HellService)
 
 local P = Config.Player
 
@@ -60,6 +62,7 @@ local function getState(player)
 end
 
 local enemyAI
+local regionalAI
 local runState = { waveIndex = 0, active = false, rewardOpen = false }
 
 local function broadcast(kind, data)
@@ -68,15 +71,23 @@ end
 
 ------------------------------------------------------------------------------ dano no jogador
 
+local function takeHostileDamage(player, humanoid, damage)
+	humanoid:TakeDamage(damage)
+	if humanoid.Health <= 0 then
+		HellService.RecordCombatDeath(player, humanoid)
+	end
+end
+
 local function applyHit(player, humanoid, root, damage, enemy, canParry, impactCenter)
-	if not humanoid or not humanoid.Parent or humanoid.Health <= 0 then
+	if humanoid.Parent ~= player.Character or root.Parent ~= player.Character or humanoid.Health <= 0 then
 		return
 	end
 	local enemyPosition = enemy.Part.Position
 	local impact = impactCenter or enemyPosition
 	if
-		not ZoneService.CanHostileTraverse(enemyPosition, impact)
-		or not ZoneService.CanHostileTraverse(impact, root.Position)
+		math.abs(impact.Y - root.Position.Y) > 6
+		or not ZoneService.CanEngage(enemyPosition, impact)
+		or not ZoneService.CanEngage(impact, root.Position)
 	then
 		return
 	end
@@ -92,7 +103,7 @@ local function applyHit(player, humanoid, root, damage, enemy, canParry, impactC
 		state.riposteEnemy = enemy.Id
 		player:SetAttribute("RiposteUntil", t + P.Parry.RiposteWindow)
 		player:SetAttribute("RiposteEnemy", enemy.Id)
-		enemyAI:Damage(enemy, 0, nil, 2.2)
+		enemy.Controller:Damage(enemy, 0, nil, 2.2)
 		Feedback:FireClient(player, "Parried", { Position = enemy.Part.Position })
 		return
 	end
@@ -100,18 +111,18 @@ local function applyHit(player, humanoid, root, damage, enemy, canParry, impactC
 	if player:GetAttribute("Blocking") then
 		local mirrored = player:GetAttribute("Stamina") or 100
 		if mirrored < 5 then
-			humanoid:TakeDamage(damage)
+			takeHostileDamage(player, humanoid, damage)
 			player:SetAttribute("Blocking", false)
 			Feedback:FireClient(player, "GuardBroken", { Damage = damage, Position = root.Position })
 			return
 		end
 		local reduced = damage * (1 - P.Block.Reduction)
-		humanoid:TakeDamage(reduced)
+		takeHostileDamage(player, humanoid, reduced)
 		Feedback:FireClient(player, "GuardHit", { Damage = reduced, Position = root.Position })
 		return
 	end
 
-	humanoid:TakeDamage(damage)
+	takeHostileDamage(player, humanoid, damage)
 	Feedback:FireClient(player, "Damaged", { Damage = damage, Position = root.Position })
 
 	if enemy and enemy.Part then
@@ -154,7 +165,7 @@ local function onAreaStrike(enemy, center, radius, damage)
 	end
 end
 
-local function onChargeStrike(enemy, target, damage)
+local function onChargeStrike(enemy, target, damage, lunge)
 	local part = enemy.Part
 	if not part then
 		return
@@ -162,10 +173,10 @@ local function onChargeStrike(enemy, target, damage)
 	local from = part.Position
 	local to = Vector3.new(target.Root.Position.X, part.Position.Y, target.Root.Position.Z)
 	local dir = (to - from)
-	if not ZoneService.CanHostileTraverse(from, target.Root.Position) then
+	if not ZoneService.CanEngage(from, target.Root.Position) then
 		return
 	end
-	if dir.Magnitude > 0.1 and not enemyAI:Move(enemy, from + dir.Unit * math.min(14, dir.Magnitude)) then
+	if dir.Magnitude > 0.1 and not enemy.Controller:Move(enemy, from + dir.Unit * math.min(lunge, dir.Magnitude)) then
 		return
 	end
 	applyHit(target.Player, target.Humanoid, target.Root, damage, enemy, false)
@@ -179,6 +190,12 @@ local function onDeath(enemy)
 	end
 	if enemy.Type == "Boss" then
 		broadcast("BossDefeated", { Name = enemy.Def.DisplayName })
+	end
+end
+
+local function rewardRegionalBoss(enemy, attacker)
+	if enemy.IsBoss and attacker and attacker.Parent == Players then
+		attacker:SetAttribute("SkillPoints", (attacker:GetAttribute("SkillPoints") or 0) + 1)
 	end
 end
 
@@ -208,10 +225,12 @@ local function onBossShockwave(enemy)
 			end
 		end
 	end
-	broadcast("Shockwave", { Position = center })
+	if enemy.Controller == enemyAI then
+		broadcast("Shockwave", { Position = center })
+	end
 end
 
-enemyAI = EnemyAI.new({
+local callbacks = {
 	OnMeleeStrike = onMeleeStrike,
 	OnAreaStrike = onAreaStrike,
 	OnChargeStrike = onChargeStrike,
@@ -220,7 +239,18 @@ enemyAI = EnemyAI.new({
 	OnInvalidated = cancelWave,
 	OnBossPhase = onBossPhase,
 	OnBossShockwave = onBossShockwave,
+}
+enemyAI = EnemyAI.new(callbacks)
+regionalAI = EnemyAI.new({
+	OnMeleeStrike = onMeleeStrike,
+	OnAreaStrike = onAreaStrike,
+	OnChargeStrike = onChargeStrike,
+	OnMiss = onMiss,
+	OnDeath = rewardRegionalBoss,
+	OnBossShockwave = onBossShockwave,
 })
+RegionalSpawns.Start(regionalAI)
+HellService.Start()
 
 ------------------------------------------------------------------------------ ataques do jogador
 
@@ -282,7 +312,11 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 	local hitCount = 0
 	local halfArc = math.cos(math.rad(def.ArcDegrees / 2))
 
-	for _, enemy in pairs(enemyAI:GetLiving()) do
+	local enemies = enemyAI:GetLiving()
+	for _, enemy in regionalAI:GetLiving() do
+		table.insert(enemies, enemy)
+	end
+	for _, enemy in enemies do
 		if enemy.Part and (not isRiposte or enemy.Id == state.riposteEnemy) then
 			local delta = enemy.Part.Position - position
 			local flat = Vector3.new(delta.X, 0, delta.Z)
@@ -291,7 +325,8 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 			if
 				dist <= reach
 				and (dist < 0.1 or flat.Unit:Dot(flatFacing) >= halfArc)
-				and ZoneService.CanHostileTraverse(position, enemy.Part.Position)
+				and math.abs(delta.Y) <= 6
+				and ZoneService.CanEngage(position, enemy.Part.Position)
 			then
 				local damage = def.Damage * state.damageMul * (player:GetAttribute("SkillDamageMul") or 1)
 				if isDash then
@@ -300,7 +335,7 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 				if isRiposte then
 					damage = P.Parry.RiposteDamage * state.damageMul * (player:GetAttribute("SkillRiposteMul") or 1)
 				end
-				if enemyAI:Damage(enemy, damage, flatFacing, isRiposte and 1.6 or def.Stagger) then
+				if enemy.Controller:Damage(enemy, damage, flatFacing, isRiposte and 1.6 or def.Stagger, player) then
 					local lifesteal = player:GetAttribute("SkillLifesteal") or 0
 					if lifesteal > 0 then
 						entry.Humanoid.Health = math.min(entry.Humanoid.MaxHealth, entry.Humanoid.Health + lifesteal)
@@ -554,7 +589,14 @@ local function onCharacter(player, character)
 	end
 
 	humanoid.Died:Once(function()
-		if not runState.active then
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if not runState.active or not root or ZoneService.IsHell(root.Position) then
+			return
+		end
+		if
+			not ZoneService.CanEngage(Config.Arena.Center, root.Position)
+			or (root.Position - Config.Arena.Center).Magnitude > Config.Arena.Radius + 6
+		then
 			return
 		end
 		broadcast("RunLost")
@@ -568,7 +610,9 @@ local function onCharacter(player, character)
 				player:SetAttribute("RunHealthBonus", 0)
 				player:SetAttribute("DamageMul", 1)
 				player:SetAttribute("RunStaminaBonus", 0)
-				player:LoadCharacter()
+				if not Players.CharacterAutoLoads and player.Character == character then
+					player:LoadCharacter()
+				end
 				task.wait(1.5)
 				startRun()
 			end
