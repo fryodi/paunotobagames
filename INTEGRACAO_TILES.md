@@ -2,7 +2,7 @@
 
 ## Preparação Completa para Rojo
 
-**Status:** ✅ PRONTO PARA INTEGRAÇÃO (aguarda janela exclusiva)
+Os PNGs e metadados estão versionados. O backend foi testado com geometria temporária em Play. A montagem do mapa definitivo, a importação dos PNGs e os avisos do HUD permanecem na pendência #24.
 
 ## 1. Assets Criados
 
@@ -39,73 +39,53 @@ assets/tiles/
 
 ## 2. Fluxo de Trabalho para CODER
 
-### PASSO 1: Verificar Backup Integral
-```bash
-# No Studio (por favor, verifique com o MAESTRO)
-# 1. File > Export Place As...
-# 2. Salvar em local verificável
-# 3. Confirmar integridade
+### PASSO 1 — Preservar o lugar
+
+Em Edit, use **Arquivo → Baixar uma cópia** para exportar o lugar como `.rbxl`. Abra o arquivo em outra janela do Studio e confira as fontes, a geometria e a hierarquia. Use uma duplicata desse arquivo nos testes.
+
+### PASSO 2 — Sincronizar o backend no Studio
+
+Na raiz deste repositório:
+
+```sh
+rojo sourcemap backend.project.json --include-non-scripts
+rojo build backend.project.json -o /tmp/endrew-backend.rbxlx
+rojo serve backend.project.json
 ```
 
-### PASSO 2: Criar Assets no Studio (sem alterar mapa)
-```bash
-# Usar Rojo para aplicar mudanças:
-rojo push
+O projeto `backend.project.json` mapeia apenas os scripts listados em
+`ServerScriptService`. A opção `$ignoreUnknownInstances` protege os objetos
+desconhecidos nos caminhos mapeados. O build gera um arquivo de validação de
+mapeamento. O arquivo que contém o mundo é a cópia exportada pelo Studio.
 
-# OU manualmente no Studio:
-# 1. Criar pasta Assets no Explorer se não existir
-# 2. Arrastrar assets/tiles/ para Assets
-# 3. NÃO tocar em Workspace.City ou mapa existente
-```
+1. Abra a duplicata do lugar em Edit. No plugin Rojo, desconecte a sessão atual, se houver, e conecte em `localhost:34873`.
+2. Na revisão de sincronização, confira a lista de mudanças e compare as fontes dos scripts que já existem no Studio. Os caminhos mapeados podem receber novas fontes. Cancele se houver uma remoção ou uma alteração fora da lista esperada.
+3. Confirme que `Workspace.City`, `Terrain`, `SpawnLocation`, `ReplicatedStorage.Input` e os scripts fora do mapeamento continuam no Explorer. Rode Play e valide zona, spawn e saída do Inferno. Para aplicar ao lugar original, obtenha a janela exclusiva e confira uma cópia atual antes de conectar.
+4. Para a correção local de cilindros de uma cópia antiga, compare o sino e o caldeirão com o lugar atualizado. O módulo `CityBuilder` só gera peças quando `Build()` é chamado. Reaplicar a fonte via Rojo é suficiente para futuras gerações. Em 14/12/2026, as duas peças do lugar original foram corrigidas seletivamente no Studio.
 
-### PASSO 3: Importar Tiles como EditableImage
-```lua
--- Criar script de importação no Studio
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
+### PASSO 3 — Integrar os PNGs
 
-local tiles = {
-    { id = "grass", biome = Enum.Biome.Plains, type = "grass" },
-    { id = "forest_ground", biome = Enum.Biome.TemperateForest, type = "forest_floor" },
-    { id = "snow", biome = Enum.Biome.Tundra, type = "snow" },
-    { id = "mountain_rock", biome = Enum.Biome.SnowyMountains, type = "rock" },
-    { id = "sand", biome = Enum.Biome.Desert, type = "sand" },
-    { id = "canyon_rock", biome = Enum.Biome.Canyons, type = "canyon_rock" },
-    { id = "swamp_mud", biome = Enum.Biome.Swamp, type = "mud" },
-    { id = "corrupted_soil", biome = Enum.Biome.CorruptedForest, type = "corrupted_soil" },
-    { id = "ash", biome = Enum.Biome.Volcanic, type = "ash" },
-    { id = "crystal", biome = Enum.Biome.CrystalLands, type = "crystal" },
-    { id = "hell_ash", biome = Enum.Biome.Hell, type = "hell_ash" }
-}
+`assets/tiles/` fornece os arquivos de arte e metadados para a ferramenta de mapa. O projeto Rojo de backend mapeia scripts, e nenhum dos projetos atuais mapeia PNGs de `assets/tiles/`. O Coder 2D/UI define com o Designer o fluxo de importação e os IDs autorizados. Os identificadores de bioma são strings do contrato do mapa.
 
--- Este script deve ser executado no Studio após upload dos assets
-```
+### PASSO 4 — Gerar os volumes do mapa
 
-### PASSO 4: Configurar Volumes de Bioma
-```lua
-local ZoneService = require(game.ServerScriptService.World.ZoneService)
+Para cada objeto da camada `zones`, gere uma `BasePart` ancorada, invisível,
+sem colisão, sem toque e sem consulta no `Workspace`. Use a caixa orientada
+do volume e aplique a tag `ZoneVolume` após preencher os atributos:
 
--- Exemplo de volumes a criar:
-ZoneService.RegisterVolume("bioma_plains", {
-    Name = "Planícies Centrais",
-    Type = "Overworld",
-    Biome = "Plains",
-    CFrame = CFrame.new(500, 12, 500),
-    Size = Vector3.new(500, 32, 500),
-    Priority = 10,
-    Difficulty = 1
-})
+| Atributo | Preenchimento |
+|---|---|
+| `ZoneId` | Identificador estável da região, replicado ao HUD. |
+| `ZoneType` | `Overworld`, `InhabitedKingdom`, `ProtectedVillage`, `DevastatedKingdom`, `Catacomb`, `BossArena` ou `Hell`. |
+| `ZoneVolumeId` | Identificador único da peça. Obrigatório quando várias caixas compartilham o mesmo `ZoneId`. |
+| `ZoneName` | Nome exibido. Opcional, padrão `ZoneId`. |
+| `ZoneBiome` | Chave que `EnemyFamiliesConfig` conhece, por exemplo `Plains`, `AridCanyons`, `VolcanicLands` ou `Hell`. |
+| `ZonePriority` | Prioridade numérica entre volumes da mesma classe de proteção. Dê prioridade maior à arena de chefe sobre o volume do Inferno. |
 
-ZoneService.RegisterVolume("bioma_hell", {
-    Name = "Terra do Inferno",
-    Type = "Hell",
-    Biome = "Hell",
-    CFrame = CFrame.new(-500, 12, -500),
-    Size = Vector3.new(300, 32, 300),
-    Priority = 100,  -- Prioridade alta
-    Difficulty = 5
-})
-```
+Use uma ou mais caixas para aproximar polígonos. Inclua o piso e a altura dos
+personagens no volume. No HUD, leia `ZoneId`, `ZoneName`, `ZoneType`,
+`ZoneBiome`, `InSafeZone` e `InHell` no `Player`. Um chefe dentro do Inferno
+pode aparecer como `ZoneType = BossArena` e `InHell = true`.
 
 ### PASSO 5: Posicionar Spawns Regionais
 ```lua
@@ -123,8 +103,9 @@ ZoneService.RegisterVolume("bioma_hell", {
 -- Criar marcadores:
 -- 1. HellArrival: Attachment ou BasePart ancorado
 -- 2. HellExit: Attachment ou BasePart ancorado 
--- 3. HellReturn: Attachment ou BasePart ancorado (opcional)
--- 4. Adicionar CollectionService.Tags correspondentes
+-- 3. HellReturn: Attachment ou BasePart em zona protegida (opcional)
+-- 4. Aplicar as tags correspondentes aos marcadores na altura da raiz
+-- 5. Chegada e retorno precisam de piso a até 7 studs abaixo
 ```
 
 ## 3. Testes Recomendados
@@ -155,74 +136,9 @@ print("Fora da cidade:", ZoneService.GetZone(Vector3.new(500, 0, 500)))
 -- 3. Limite de 48 inimigos
 ```
 
-## 4. Comandos Rojo Úteis
+## 4. Handoff do mapa definitivo
 
-```bash
-# Build do projeto
-rojo build -o build.rmbl
-
-# Push para o Studio
-rojo push
-
-# Watch (desenvolvimento)
-rojo serve
-
-# Verificar integridade
-rojo build --dry-run
-```
-
-## 5. Arquivos Modificados/Criados
-
-```diff
-assets/
-+ tiles/ (11 subpastas + tilesheet + metadados)
-+ tiles/
-  ├── plains/
-  ├── temperate_forest/
-  ├── tundra/
-  ├── snowy_mountains/
-  ├── desert/
-  ├── canyons/
-  ├── swamp/
-  ├── corrupted_forest/
-  ├── volcanic/
-  ├── crystal_lands/
-  └── inferno/
-
-src/
-├── ServerScriptService/World/HellService.luau (novo)
-├── ServerScriptService/World/HellConfig.luau (novo)
-├── ServerScriptService/World/HellProgress.luau (novo)
-├── ServerScriptService/World/RegionalSpawns.luau (novo)
-├── ServerScriptService/World/ZonePresence.server.luau (novo)
-├── ServerScriptService/Combat/EnemyFamiliesConfig.luau (novo)
-├── ServerScriptService/World/ZoneService.luau (modificado)
-├── ServerScriptService/Combat/EnemyAI.luau (modificado)
-└── ServerScriptService/CombatServer.server.luau (modificado)
-
-PENDENCIAS.md (atualizado)
-```
-
-## 6. Coordenação com CODER
-
-**Quando a janela exclusiva for concedida:**
-
-1. **FAZER:** Copiar assets para o Studio
-2. **FAZER:** Configurar volumes de bioma
-3. **FAZER:** Posicionar marcadores de spawn
-4. **FAZER:** Testar em Play
-5. **NÃO FAZER:** Publicar o jogo
-6. **NÃO FAZER:** Modificar Workspace.City
-
-## 7. Perguntas para CODER
-
-1. **Coordenadas exatas** para cada bioma (5 ilhas)?
-2. **Nome dos volumes** - prefere `bioma_{nome}` ou outro padrão?
-3. **Coordenadas Hell** - localização específica?
-4. **Spawns regionais** - quantos por bioma?
-5. **Validação visual** - preciso testar tileability no Studio?
-
----
-
-**Status:** 📋 PRONTO PARO USO
-**Próximo passo:** Janela exclusiva do MAESTRO/CODER
+O Coder 2D/UI define as coordenadas de biomas e Inferno, a distribuição dos pontos
+de encontro e os avisos no HUD. Em Play, percorra a fronteira de uma zona protegida,
+verifique o limite de 48 inimigos regionais e confira o retorno de cada saída
+do Inferno. O teste de persistência entre servidores continua na pendência #25.

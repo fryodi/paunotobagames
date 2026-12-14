@@ -170,16 +170,16 @@ local function blockAt(parent, position, size, color, material, shape)
 	return newPart(parent, CFrame.new(position), size, color, material, shape)
 end
 
-local function cylinder(parent, position, radius, height, color, material)
-	local part = newPart(
+-- A altura de PartType.Cylinder fica no eixo X local.
+local function verticalCylinder(parent, position, radius, height, color, material)
+	return newPart(
 		parent,
-		CFrame.new(position),
+		CFrame.new(position) * CFrame.Angles(0, 0, math.pi / 2),
 		Vector3.new(height, radius * 2, radius * 2),
 		color,
 		material,
 		Enum.PartType.Cylinder
 	)
-	return part
 end
 
 ------------------------------------------------------------------------------ detalhes
@@ -207,16 +207,9 @@ local function windowOn(parent, cf, x, y, z, w, h, interior)
 end
 
 local function barrel(parent, position)
-	local p = position
-	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.9, 2.2, PALETTE.wood, Enum.Material.WoodPlanks).CFrame = CFrame.new(
-		p + Vector3.new(0, 1.1, 0)
-	) * CFrame.Angles(0, 0, math.rad(90))
-	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.95, 0.25, PALETTE.iron, Enum.Material.Metal).CFrame = CFrame.new(
-		p + Vector3.new(0, 0.4, 0)
-	) * CFrame.Angles(0, 0, math.rad(90))
-	cylinder(parent, p + Vector3.new(0, 1.1, 0), 0.95, 0.25, PALETTE.iron, Enum.Material.Metal).CFrame = CFrame.new(
-		p + Vector3.new(0, 1.8, 0)
-	) * CFrame.Angles(0, 0, math.rad(90))
+	verticalCylinder(parent, position + Vector3.new(0, 1.1, 0), 0.9, 2.2, PALETTE.wood, Enum.Material.WoodPlanks)
+	verticalCylinder(parent, position + Vector3.new(0, 0.4, 0), 0.95, 0.25, PALETTE.iron, Enum.Material.Metal)
+	verticalCylinder(parent, position + Vector3.new(0, 1.8, 0), 0.95, 0.25, PALETTE.iron, Enum.Material.Metal)
 end
 
 local function crate(parent, position, size)
@@ -277,21 +270,26 @@ local function fence(parent, cf, length)
 	box(parent, cf, 0, 2.2, 0, length, 0.3, 0.2, PALETTE.wood, Enum.Material.Wood)
 end
 
-local function cart(parent, position, facing)
+local function _cart(parent, position, facing)
 	local cf = facingCFrame(position, facing)
 	box(parent, cf, 0, 1.5, 0, 5, 1, 3, PALETTE.wood, Enum.Material.WoodPlanks)
 	box(parent, cf, 0, 2.5, -1.2, 5, 0.5, 0.3, PALETTE.woodDark, Enum.Material.Wood)
 	for _, side in ipairs({ -1, 1 }) do
-		cylinder(parent, position + Vector3.new(0, 1.1, side * 1.6), 1.1, 0.3, PALETTE.woodDark, Enum.Material.Wood)
+		newPart(
+			parent,
+			cf * CFrame.new(0, 1.1, side * 1.6) * CFrame.Angles(0, math.pi / 2, 0),
+			Vector3.new(0.3, 2.2, 2.2),
+			PALETTE.woodDark,
+			Enum.Material.Wood,
+			Enum.PartType.Cylinder
+		)
 	end
 	box(parent, cf, 2.4, 0.8, 0, 2.4, 0.4, 0.4, PALETTE.woodDark, Enum.Material.Wood)
 end
 
 local function well(parent, position)
-	cylinder(parent, position + Vector3.new(0, 0.8, 0), 3, 1.6, PALETTE.stone, Enum.Material.Cobblestone).CFrame =
-		CFrame.new(position + Vector3.new(0, 0.8, 0))
-	cylinder(parent, position + Vector3.new(0, 1.5, 0), 2.2, 0.3, PALETTE.water, Enum.Material.Glass).CFrame =
-		CFrame.new(position + Vector3.new(0, 1.5, 0))
+	verticalCylinder(parent, position + Vector3.new(0, 0.8, 0), 3, 1.6, PALETTE.stone, Enum.Material.Cobblestone)
+	verticalCylinder(parent, position + Vector3.new(0, 1.5, 0), 2.2, 0.3, PALETTE.water, Enum.Material.Glass)
 	box(parent, CFrame.new(position), -2.2, 1.6, 0, 0.5, 5, 0.5, PALETTE.woodDark, Enum.Material.Wood)
 	box(parent, CFrame.new(position), 2.2, 1.6, 0, 0.5, 5, 0.5, PALETTE.woodDark, Enum.Material.Wood)
 	box(parent, CFrame.new(position), 0, 6.2, 0, 5.4, 0.5, 3.4, PALETTE.roofDark, Enum.Material.WoodPlanks)
@@ -357,7 +355,6 @@ local RESERVED = {
 local STREET_X = { -140, -70, 0, 70, 140 }
 local STREET_Z = { -140, -70, 0, 70, 140 }
 local STREET_HALF = 7
-local CITY_HALF = 150
 
 local function overlapsReserved(cx, cz, halfW, halfD)
 	for _, r in ipairs(RESERVED) do
@@ -367,6 +364,8 @@ local function overlapsReserved(cx, cz, halfW, halfD)
 	end
 	return false
 end
+
+local buildLandmarks
 
 function CityBuilder.Build()
 	local existing = workspace:FindFirstChild("City")
@@ -497,8 +496,7 @@ function CityBuilder.Build()
 		end
 		-- torres do portao
 		for _, tx in ipairs({ -13, 13 }) do
-			cylinder(wallFolder, Vector3.new(tx, 11, z), 5, 22, PALETTE.stoneDark, Enum.Material.Brick).CFrame =
-				CFrame.new(tx, 11, z)
+			verticalCylinder(wallFolder, Vector3.new(tx, 11, z), 5, 22, PALETTE.stoneDark, Enum.Material.Brick)
 			box(wallFolder, CFrame.new(tx, 22, z), 0, 0, 0, 8, 1.4, 8, PALETTE.roofDark, Enum.Material.Slate)
 		end
 	end
@@ -515,14 +513,12 @@ function CityBuilder.Build()
 		Vector3.new(-165, 0, 165),
 		Vector3.new(165, 0, 165),
 	}) do
-		cylinder(wallFolder, corner + Vector3.new(0, 12, 0), 7, 24, PALETTE.stoneDark, Enum.Material.Brick).CFrame =
-			CFrame.new(corner + Vector3.new(0, 12, 0))
-		cylinder(wallFolder, corner + Vector3.new(0, 25, 0), 8, 2, PALETTE.roofDark, Enum.Material.Slate).CFrame =
-			CFrame.new(corner + Vector3.new(0, 25, 0))
+		verticalCylinder(wallFolder, corner + Vector3.new(0, 12, 0), 7, 24, PALETTE.stoneDark, Enum.Material.Brick)
+		verticalCylinder(wallFolder, corner + Vector3.new(0, 25, 0), 8, 2, PALETTE.roofDark, Enum.Material.Slate)
 	end
 
 	-- arvores fora da muralha
-	for i = 1, 26 do
+	for _ = 1, 26 do
 		local angle = rng:NextNumber() * math.pi * 2
 		local radius = 190 + rng:NextNumber() * 120
 		tree(propTrees, Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius), rng)
@@ -613,7 +609,7 @@ function CityBuilder.Build()
 		end
 	end
 
-	buildLandmarks(landmarksFolder, rng)
+	buildLandmarks(landmarksFolder)
 
 	return {
 		Houses = houseCount,
@@ -867,8 +863,7 @@ local function buildChurch(parent, position)
 	box(parent, cf, 0, 0, -18, 10, 26, 10, PALETTE.stone, Enum.Material.Brick)
 	box(parent, cf, 0, 26, -18, 12, 1.2, 12, PALETTE.roofSlate, Enum.Material.Slate)
 	box(parent, cf, 0, 27.2, -18, 2, 5, 2, PALETTE.gold, Enum.Material.Metal)
-	local bell = box(parent, cf, 0, 21, -18, 2.4, 3, 2.4, PALETTE.gold, Enum.Material.Metal)
-	bell.Shape = Enum.PartType.Cylinder
+	verticalCylinder(parent, cf:PointToWorldSpace(Vector3.new(0, 22.5, -18)), 1.2, 3, PALETTE.gold, Enum.Material.Metal)
 end
 
 local function buildTownHall(parent, position)
@@ -991,15 +986,14 @@ local function buildApothecary(parent, position)
 				bottle(inner, cf, 4.2 + (i % 3) * 2.4, 2.5, -8 + math.floor(i / 3) * 5, colors[i % #colors + 1])
 			end
 			-- caldeirao
-			cylinder(
+			verticalCylinder(
 				inner,
-				cf.Position + cf:VectorToWorldSpace(Vector3.new(-7, 0.5, -5)),
+				cf:PointToWorldSpace(Vector3.new(-7, 1.7, -5)),
 				2,
 				2.4,
 				PALETTE.iron,
 				Enum.Material.Metal
-			).CFrame = cf
-				* CFrame.new(-7, 1.7, -5)
+			)
 			box(inner, cf, -7, 2.5, -5, 3.2, 0.3, 3.2, Color3.fromRGB(90, 160, 90), Enum.Material.Neon)
 			candle(inner, cf, -3, -6)
 		end,
@@ -1030,7 +1024,7 @@ local function buildInn(parent, position)
 	})
 end
 
-function buildLandmarks(parent, rng)
+function buildLandmarks(parent)
 	buildChurch(parent, Vector3.new(0, 0, -50))
 	buildTownHall(parent, Vector3.new(-50, 0, 0))
 	buildTavern(parent, Vector3.new(50, 0, -14))

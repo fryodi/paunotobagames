@@ -1,0 +1,65 @@
+{
+  "name": "endrew-backend-mapa",
+  "serveAddress": "127.0.0.1",
+  "servePort": 34873,
+  "servePlaceIds": [
+    0,
+    101664621992799
+  ],
+  "tree": {
+    "$className": "DataModel",
+    "$ignoreUnknownInstances": true,
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "CombatServer": {
+        "$path": "src/ServerScriptService/CombatServer.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "Combat": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "EnemyAI": {
+          "$path": "src/ServerScriptService/Combat/EnemyAI.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "EnemyFamiliesConfig": {
+          "$path": "src/ServerScriptService/Combat/EnemyFamiliesConfig.luau",
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "World": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "HellConfig": {
+          "$path": "src/ServerScriptService/World/HellConfig.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "HellProgress": {
+          "$path": "src/ServerScriptService/World/HellProgress.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "HellService": {
+          "$path": "src/ServerScriptService/World/HellService.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "RegionalSpawns": {
+          "$path": "src/ServerScriptService/World/RegionalSpawns.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "ZonePresence": {
+          "$path": "src/ServerScriptService/World/ZonePresence.server.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "ZoneService": {
+          "$path": "src/ServerScriptService/World/ZoneService.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "CityBuilder": {
+          "$path": "src/ServerScriptService/World/CityBuilder.luau",
+          "$ignoreUnknownInstances": true
+        }
+      }
+    }
+  }
+}

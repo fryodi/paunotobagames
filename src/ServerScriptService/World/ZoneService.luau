@@ -1,4 +1,5 @@
 -- Zonas consultadas pelo servidor a partir da geometria definida pelo mundo.
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local ZoneService = {}
@@ -24,6 +25,8 @@ local volumes = {}
 local protectedVolumes = {}
 local hellVolumes = {}
 local encounters = {}
+local mapVolumeTag = "ZoneVolume"
+local initialCityVolumeId = "cidade_inicial"
 
 local function isFinite(number)
 	return math.abs(number) < math.huge
@@ -167,7 +170,8 @@ function ZoneService.CanHostileTraverse(from, to, clearance)
 	end
 	for _, volume in pairs(protectedVolumes) do
 		if intersects(volume, from, to, clearance or Vector3.zero) then
-			if not (insideEncounter(from) and insideEncounter(to)) then
+			-- A exceção das ondas legadas vale somente na cidade original.
+			if volume.VolumeId ~= initialCityVolumeId or not (insideEncounter(from) and insideEncounter(to)) then
 				return false
 			end
 		end
@@ -185,7 +189,21 @@ function ZoneService.IsHell(position)
 end
 
 function ZoneService.CanEngage(from, to, clearance)
-	return ZoneService.CanHostileTraverse(from, to, clearance) and ZoneService.IsHell(from) == ZoneService.IsHell(to)
+	if not ZoneService.CanHostileTraverse(from, to, clearance) then
+		return false
+	end
+	local fromHell, toHell = ZoneService.IsHell(from), ZoneService.IsHell(to)
+	if fromHell ~= toHell then
+		return false
+	end
+	if not fromHell then
+		for _, volume in pairs(hellVolumes) do
+			if intersects(volume, from, to, clearance or Vector3.zero) then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 function ZoneService.CanSpawnHostile(position, controlled, clearance)
@@ -203,12 +221,110 @@ end
 -- A cidade persistida tem a muralha em X/Z ±165. Esta adaptação só registra regras,
 -- sem gerar peças nem executar CityBuilder.Build() sobre a cidade já editada.
 if Workspace:FindFirstChild("City") then
-	ZoneService.RegisterVolume("cidade_inicial", {
+	ZoneService.RegisterVolume(initialCityVolumeId, {
 		Name = "Cidade inicial",
 		Type = "InhabitedKingdom",
 		CFrame = CFrame.new(0, 12, 0),
 		Size = Vector3.new(330, 32, 330),
 	})
+end
+
+local mapVolumes = {}
+local mapAttributes =
+	{ ZoneVolumeId = true, ZoneId = true, ZoneType = true, ZoneName = true, ZoneBiome = true, ZonePriority = true }
+
+local function addMapVolume(part)
+	if mapVolumes[part] then
+		return
+	end
+	if not part:IsA("BasePart") then
+		warn("ZoneVolume deve marcar uma peça: " .. part:GetFullName())
+		return
+	end
+
+	local registeredId
+	local function refresh()
+		if registeredId then
+			ZoneService.UnregisterVolume(registeredId)
+			registeredId = nil
+		end
+		if not part:IsDescendantOf(Workspace) then
+			return
+		end
+
+		local zoneId = part:GetAttribute("ZoneId")
+		local volumeId = part:GetAttribute("ZoneVolumeId") or zoneId
+		local kind = part:GetAttribute("ZoneType")
+		local name = part:GetAttribute("ZoneName")
+		local biome = part:GetAttribute("ZoneBiome")
+		local priority = part:GetAttribute("ZonePriority")
+		if
+			not part.Anchored
+			or part.CanCollide
+			or type(zoneId) ~= "string"
+			or zoneId == ""
+			or type(volumeId) ~= "string"
+			or volumeId == ""
+			or type(kind) ~= "string"
+			or not types[kind]
+			or (name ~= nil and (type(name) ~= "string" or name == ""))
+			or (biome ~= nil and (type(biome) ~= "string" or biome == ""))
+			or (priority ~= nil and (type(priority) ~= "number" or not isFinite(priority)))
+		then
+			warn("ZoneVolume inválido: " .. part:GetFullName())
+			return
+		end
+
+		local id = "mapa:" .. volumeId
+		if volumes[id] then
+			warn("ZoneVolume com identificador duplicado: " .. volumeId)
+			return
+		end
+		ZoneService.RegisterVolume(id, {
+			ZoneId = zoneId,
+			Name = name or zoneId,
+			Type = kind,
+			Biome = biome,
+			Priority = priority,
+			CFrame = part.CFrame,
+			Size = part.Size,
+		})
+		registeredId = id
+	end
+
+	local connections = { part.AncestryChanged:Connect(refresh) }
+	for _, property in { "Anchored", "CanCollide", "CFrame", "Size" } do
+		table.insert(connections, part:GetPropertyChangedSignal(property):Connect(refresh))
+	end
+	table.insert(
+		connections,
+		part.AttributeChanged:Connect(function(attribute)
+			if mapAttributes[attribute] then
+				refresh()
+			end
+		end)
+	)
+	mapVolumes[part] = function()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		if registeredId then
+			ZoneService.UnregisterVolume(registeredId)
+		end
+	end
+	refresh()
+end
+
+CollectionService:GetInstanceAddedSignal(mapVolumeTag):Connect(addMapVolume)
+CollectionService:GetInstanceRemovedSignal(mapVolumeTag):Connect(function(part)
+	local remove = mapVolumes[part]
+	if remove then
+		remove()
+		mapVolumes[part] = nil
+	end
+end)
+for _, part in CollectionService:GetTagged(mapVolumeTag) do
+	addMapVolume(part)
 end
 
 return ZoneService
