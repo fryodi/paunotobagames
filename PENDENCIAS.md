@@ -23,11 +23,11 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 15 | Validar a árvore de habilidades com controle físico (D-pad, A, B) | UI / QA | aberto | - |
 | 17 | Corrigir o eixo dos cilindros do CityBuilder e aplicar seletivamente às instâncias já geradas | Cidade | aberto | - |
 | 18 | Unificar a stamina de guarda com o estado autoritativo do servidor | Combate | aberto | - |
-| 21 | InputContext nao vai para o repo: acoes `Interact` (E) e `Slot1` (1) existem so no lugar | Integracao | aberto | - |
 | 22 | Salvar o lugar no Studio e publicar a versao com as mudancas da sessao | Mundo | aberto | - |
 | 23 | Validar zonas autoritativas em Play e aplicar ao lugar com cópia recuperável | Servidor / QA | bloqueado (janela compartilhada) | Coder |
 | 24 | Registrar volumes da expansão e definir arena externa, spawns regionais e avisos de transição | Mundo / Integração | aberto | - |
 | 25 | Definir mortes válidas, persistência e transição recuperável para o Inferno após existir destino e rota de volta | Servidor / Mundo | aberto | - |
+| 26 | Validar em Play Hurt/Death com a espada na mao (sheets armadas) | Animacao / QA | aberto | - |
 
 ### Expansão do mundo — auditoria e contrato de zonas
 
@@ -74,6 +74,9 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 ## Concluido
 
+- Modelo base do personagem + skins/loadout (`SkinConfig`, `CharacterSprites.Build(paleta, look)`) com camadas de cabelo, pele, tunica, calca, bota e capa; preset `Modelo Base` (corpo em pele, careca) e skins `Heroi`, `Cavaleiro`, `Mago`, `Batedor`. A tela de personalizacao ganhou a categoria `SKIN` e devolve `{Palette, Look}` ao `ClientMain`.
+- Animacoes `Hurt` (4 quadros) e `Death` (8 quadros, corpo caido) com variantes armadas `HurtSword`/`DeathSword`; dano do servidor (`Damaged`/`GuardBroken`) dispara o recuo e a morte mantem o corpo caido ate o respawn. Em Play: tela abre, selecao de `Modelo Base` confirmada altera o sprite (corpo em pele), evento `Damaged` troca para os quadros de Hurt por ~0,4 s, morte percorre os 8 quadros de Death, oculta o sprite apos o clipe e o respawn volta ao Idle. Sem erros de script no console.
+- #21 — `ReplicatedStorage/Input/GameplayContext` reconstruido (10 acoes, teclado + mouse + gamepad) e versionado em `src/ReplicatedStorage/Input.model.json` (validado por `rojo build`). Um sync do Rojo com `default.project.json` apagou o `Input` do lugar porque ele nao estava mapeado; agora faz parte do projeto.
 - #19 — O cálculo de vida preserva a recompensa da run ao desbloquear Vigor. Play confirmou 145 de vida máxima com 100 de base, +25 da run simulada e +20 de Vigor. A cura manteve o dano já sofrido.
 - #20 — Cliente e servidor aplicam o mesmo limite vertical à coleta. Play confirmou recusa de uma espada em outro nível, recusa à distância e uma única coleta próxima.
 
@@ -102,6 +105,6 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
   com layout de HUD medieval, previa ao vivo e acoes Aleatorio/Cancelar/Confirmar.
   `CharacterSprites.Build(paleta)` aceita a paleta escolhida. Validado em Play: GUI criada,
   17 botoes, previa renderizando, sem erros.
-- Sincronizacao: o texto de `CharacterCustomizer` no Studio difere do repo em detalhes
-  cosmeticos (comentarios/estrutura), porque o MCP nao permite copiar arquivos exatos.
-  Funcionalmente identicos; reconciliar quando houver um canal de arquivo (Rojo).
+- Sincronizacao: `CharacterCustomizer`, `ClientMain`, `Config`, `CharacterSprites` e
+  `SkinConfig` agora batem byte a byte entre Studio e repo (mesmo tamanho de `Source`);
+  nao ha mais divergencia cosmetica pendente nesses arquivos.

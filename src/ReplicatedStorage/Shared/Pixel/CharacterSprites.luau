@@ -3,8 +3,11 @@
 	entrega como EditableImage. Nada de assets externos.
 
 	Cada quadro = 16 x 32 px. Linhas da sheet = animação x direção:
-	  animações: Idle (2 quadros), Walk (6), Run (8), Roll (10), Attack (3), Pickup (9)
+	  animações: Idle (2), Walk (60), Run (30), Roll (10), Attack (3), Pickup (9), Hurt (4), Death (8)
 	  direções : Down, Up, Left, Right  (Right é o espelho de Left)
+
+	O corpo é montado em camadas: modelo base (pele) + cabelo, roupa, calça/botas e capa.
+	Quais camadas aparecem vem do SkinConfig (loadout de skins); trocar a skin não muda o desenho.
 
 	Rolamento (10 quadros): agacha, impulso, mortal (4 quadros), aterrissa, ajoelhado, levanta, em pé.
 ]]
@@ -24,11 +27,59 @@ local PAL = {
 	K = C(70, 46, 38), k = C(106, 72, 54),                         -- bota
 	L = C(226, 232, 244), M = C(170, 178, 194), D = C(112, 120, 138), -- lâmina / aço
 	G = C(236, 190, 80), W = C(120, 82, 54),                        -- guarda dourada / cabo
+	V = C(150, 46, 44), v = C(104, 30, 32),                        -- capa / sombra
 }
 local OUTLINE = C(40, 26, 36)
 
-local ANIMATIONS = { "Idle", "Walk", "Run", "Roll", "Attack", "Pickup" }
-local ARMED_ANIMATIONS = { "IdleSword", "WalkSword", "RunSword", "AttackSword", "AttackSwordHeavy", "AttackSwordDash" }
+-- Quais camadas do modelo base entram no desenho. O SkinConfig troca isso por skin.
+local DEFAULT_LOOK = {
+	HasHair = true,
+	HasOutfit = true,
+	HasPants = true,
+	HasBoots = true,
+	HasCape = false,
+}
+
+local function mergeLook(overrides)
+	local look = {}
+	for key, value in pairs(DEFAULT_LOOK) do
+		look[key] = value
+	end
+	if overrides then
+		for key, value in pairs(overrides) do
+			look[key] = value
+		end
+	end
+	return look
+end
+
+-- Paleta adaptada ao loadout: sem cabelo/roupa, as peças viram tom de pele.
+local function lookPalette(look)
+	if look.HasHair and look.HasOutfit and look.HasPants and look.HasBoots then
+		return PAL
+	end
+	local palette = {}
+	for key, value in pairs(PAL) do
+		palette[key] = value
+	end
+	if not look.HasHair then
+		palette.H, palette.h = PAL.S, PAL.s
+	end
+	if not look.HasOutfit then
+		palette.T, palette.t, palette.U = PAL.S, PAL.s, PAL.S
+		palette.Y, palette.y = PAL.S, PAL.s
+	end
+	if not look.HasPants then
+		palette.P, palette.p = PAL.S, PAL.s
+	end
+	if not look.HasBoots then
+		palette.K, palette.k = PAL.S, PAL.s
+	end
+	return palette
+end
+
+local ANIMATIONS = { "Idle", "Walk", "Run", "Roll", "Attack", "Pickup", "Hurt", "Death" }
+local ARMED_ANIMATIONS = { "IdleSword", "WalkSword", "RunSword", "AttackSword", "AttackSwordHeavy", "AttackSwordDash", "HurtSword", "DeathSword" }
 local DIRECTIONS = { "Down", "Up", "Left", "Right" }
 
 local FRAME_W, FRAME_H = Config.Character.FrameWidth, Config.Character.FrameHeight
@@ -70,6 +121,44 @@ local HEAD_SIDE = { -- olhando para a esquerda
 	"SESSHsHHHH",
 	"SSBSHsHHH.",
 	".SSSSHHH..",
+}
+
+-- Cabeça do modelo base: careca, só a pele (usada quando a skin não tem cabelo).
+local HEAD_BALD_FRONT = {
+	"..SSSSSS..",
+	".SSSSSSSS.",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	".SSSSSSSS.",
+	"..SSssSS..",
+}
+local HEAD_BALD_BACK = {
+	"..SSSSSS..",
+	".SSSSSSSS.",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	".SSSSSSSS.",
+	"..SSssSS..",
+}
+local HEAD_BALD_SIDE = {
+	"...SSSSS..",
+	"..SSSSSSS.",
+	".SSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSSSSSSSS.",
+	".SSSSSSSS.",
 }
 
 -- Corpo "encolhido" do mortal (12x12). Lateral: olhando para a esquerda; girado em 90° a cada quadro.
@@ -148,30 +237,36 @@ local BALL_BOTTOM = {
 ---------------------------------------------------------------- peças do corpo
 
 -- Perna em 2 partes: coxa e canela+bota (kneeDX articula o joelho).
-local function drawLegFront(c, x, top, bottom, kneeDX)
+local function drawLegFront(c, x, top, bottom, kneeDX, look)
 	kneeDX = kneeDX or 0
+	look = look or DEFAULT_LOOK
 	local mid = math.floor((top + bottom) / 2)
+	local thigh = look.HasPants and PAL.P or PAL.S
+	local thighShade = look.HasPants and PAL.p or PAL.s
 	for y = top, mid - 1 do
 		for dx = 0, 2 do
-			c:Set(x + dx, y, dx == 2 and PAL.p or PAL.P)
+			c:Set(x + dx, y, dx == 2 and thighShade or thigh)
 		end
 	end
 	for y = mid, bottom do
 		local isBoot = y >= bottom - 1
 		for dx = 0, 2 do
 			local color
-			if isBoot then
+			if isBoot and look.HasBoots then
 				color = dx == 0 and PAL.k or PAL.K
-			else
+			elseif look.HasPants then
 				color = dx == 2 and PAL.p or PAL.P
+			else
+				color = dx == 2 and PAL.s or PAL.S
 			end
 			c:Set(x + kneeDX + dx, y, color)
 		end
 	end
 end
 
-local function drawLegSide(c, hx, top, bottom, footOffset, far, kneeDX)
+local function drawLegSide(c, hx, top, bottom, footOffset, far, kneeDX, look)
 	kneeDX = kneeDX or 0
+	look = look or DEFAULT_LOOK
 	local rows = bottom - top + 1
 	local mid = top + math.floor(rows / 2)
 	for i = 0, rows - 1 do
@@ -181,30 +276,37 @@ local function drawLegSide(c, hx, top, bottom, footOffset, far, kneeDX)
 		local isBoot = y >= bottom - 1
 		for dx = 0, 2 do
 			local color
-			if isBoot then
+			if isBoot and look.HasBoots then
 				color = far and PAL.K or ((dx == 0) and PAL.k or PAL.K)
-			else
+			elseif look.HasPants then
 				color = (far or dx == 2) and PAL.p or PAL.P
+			else
+				color = (far or dx == 2) and PAL.s or PAL.S
 			end
 			c:Set(hx + ox + dx, y, color)
 		end
-		if y == bottom then
+		if y == bottom and look.HasBoots then
 			c:Set(hx + ox - 1, y, PAL.K) -- biquinho da bota (para a esquerda)
 		end
 	end
 end
 
-local function drawTorso(c, x0, x1, top, bottom)
+local function drawTorso(c, x0, x1, top, bottom, look)
+	look = look or DEFAULT_LOOK
 	for y = top, bottom do
 		for x = x0, x1 do
 			local shade = (x == x1)
 			local color
-			if y == top then
-				color = shade and PAL.y or PAL.Y
-			elseif y == bottom and bottom - top >= 3 then
-				color = PAL.K -- cinto
+			if look.HasOutfit then
+				if y == top then
+					color = shade and PAL.y or PAL.Y
+				elseif y == bottom and bottom - top >= 3 then
+					color = PAL.K -- cinto
+				else
+					color = shade and PAL.t or PAL.T
+				end
 			else
-				color = shade and PAL.t or PAL.T
+				color = shade and PAL.s or PAL.S
 			end
 			c:Set(x, y, color)
 		end
@@ -213,13 +315,16 @@ end
 
 -- Braço em 2 partes (braço + antebraço/mão). elbowX/elbowY articulam o cotovelo.
 -- Devolve a posição da mão (onde a espada é segurada).
-local function drawArmFront(c, x, top, rows, outerIsLeft, elbowX, elbowY)
+local function drawArmFront(c, x, top, rows, outerIsLeft, elbowX, elbowY, look)
+	look = look or DEFAULT_LOOK
 	local upper = math.max(2, math.floor(rows / 2))
 	local lower = rows - upper
+	local sleeve = look.HasOutfit and PAL.T or PAL.S
+	local sleeveShade = look.HasOutfit and PAL.U or PAL.s
 	for i = 0, upper - 1 do
 		for dx = 0, 1 do
 			local outer = (outerIsLeft and dx == 0) or (not outerIsLeft and dx == 1)
-			c:Set(x + dx, top + i, outer and PAL.T or PAL.U)
+			c:Set(x + dx, top + i, outer and sleeve or sleeveShade)
 		end
 	end
 	local ex = x + (elbowX or 0)
@@ -232,7 +337,7 @@ local function drawArmFront(c, x, top, rows, outerIsLeft, elbowX, elbowY)
 			if isHand then
 				color = outer and PAL.s or PAL.S
 			else
-				color = outer and PAL.T or PAL.U
+				color = outer and sleeve or sleeveShade
 			end
 			c:Set(ex + dx, ey + i, color)
 		end
@@ -240,12 +345,15 @@ local function drawArmFront(c, x, top, rows, outerIsLeft, elbowX, elbowY)
 	return ex, ey + lower - 1
 end
 
-local function drawArmSide(c, x, top, rows, handOffset, far, elbowY)
+local function drawArmSide(c, x, top, rows, handOffset, far, elbowY, look)
+	look = look or DEFAULT_LOOK
 	local upper = math.max(2, math.floor(rows / 2))
 	local lower = rows - upper
+	local sleeve = look.HasOutfit and (far and PAL.t or PAL.T) or (far and PAL.s or PAL.S)
+	local sleeveShade = look.HasOutfit and (far and PAL.t or PAL.U) or (far and PAL.s or PAL.S)
 	for i = 0, upper - 1 do
 		for dx = 0, 1 do
-			c:Set(x + dx, top + i, far and PAL.t or ((dx == 0) and PAL.U or PAL.T))
+			c:Set(x + dx, top + i, (dx == 0) and sleeveShade or sleeve)
 		end
 	end
 	local ex = x + math.round(handOffset * 0.6)
@@ -257,10 +365,8 @@ local function drawArmSide(c, x, top, rows, handOffset, far, elbowY)
 			local color
 			if isHand then
 				color = far and PAL.s or PAL.S
-			elseif far then
-				color = PAL.t
 			else
-				color = (dx == 0) and PAL.U or PAL.T
+				color = (dx == 0) and sleeveShade or sleeve
 			end
 			c:Set(ex + ox + dx, ey + i, color)
 		end
@@ -297,6 +403,33 @@ local function drawSword(c, hx, hy, dx, dy, length)
 		local tip = i >= length - 1
 		c:Set(x, y, tip and PAL.L or PAL.M)
 		c:Set(x + math.round(px), y + math.round(py), tip and PAL.M or PAL.D)
+	end
+end
+
+-- Capa: fica atrás do corpo. De costas (Up) cobre o tronco; de frente (Down) aparece nas
+-- bordas; de lado pende atrás, no lado oposto ao olhar.
+local function drawCape(c, dir, torsoTop, torsoBottom, sway, shift, lean)
+	local top = torsoTop - 1
+	local bottom = torsoBottom + 3
+	if dir == "Up" then
+		for y = top, bottom do
+			for x = 3 + sway + shift, 12 + sway + shift do
+				local edge = (x == 3 + sway + shift) or (x == 12 + sway + shift) or y == bottom
+				c:Set(x, y, edge and PAL.v or PAL.V)
+			end
+		end
+	elseif dir == "Down" then
+		for y = top, bottom do
+			c:Set(3 + sway + shift, y, PAL.V)
+			c:Set(12 + sway + shift, y, PAL.v)
+		end
+	else
+		local x = 10 - lean + sway + shift
+		for y = top, bottom do
+			c:Set(x, y, PAL.V)
+			c:Set(x + 1, y, PAL.v)
+		end
+		c:Set(x, bottom + 1, PAL.v)
 	end
 end
 
@@ -409,6 +542,21 @@ local ATTACK_SWORD_DASH_POSES = {
 	[9] = { crouch = 0, arm = 0, sword = true, swordX = 0, swordY = 1 },
 }
 
+-- Dano: recuo curto (braços sobem, corpo afunda) e volta.
+local HURT_POSES = {
+	[0] = { crouch = 2, lean = -1, arm = -2, elbowY = -1, drop = 1 },
+	[1] = { crouch = 5, lean = -2, arm = -3, elbowY = -2, knee = 2, drop = 1 },
+	[2] = { crouch = 6, lean = -2, arm = -2, elbowY = -2, knee = 3 },
+	[3] = { crouch = 3, lean = -1, arm = -1, elbowY = -1, knee = 1 },
+}
+
+-- Morte: dobra os joelhos, cai para trás e fica estirado no chão.
+local DEATH_POSES = {
+	[0] = { crouch = 1, lean = -1, arm = -2, elbowY = -1 },
+	[1] = { crouch = 4, lean = -2, arm = -3, elbowY = -2, knee = 2 },
+	[2] = { crouch = 7, lean = -2, arm = -2, elbowY = -1, knee = 3 },
+}
+
 -- Brilho em estrela atrás do corpo (conquista).
 local GLOW_COLORS = { C(255, 250, 214), C(255, 231, 148), C(255, 196, 92) }
 local GLOW_RAYS = {
@@ -449,7 +597,8 @@ local function compose(body, shadowRows, glow)
 	return frame
 end
 
-local function renderFrame(dir, pose)
+local function renderFrame(dir, pose, look)
+	look = look or DEFAULT_LOOK
 	local body = PixelCanvas.new(FRAME_W, FRAME_H)
 	local bob, drop, lean, swing = pose.bob or 0, pose.drop or 0, pose.lean or 0, pose.swing or 0
 	local crouch = pose.crouch or 0
@@ -470,9 +619,15 @@ local function renderFrame(dir, pose)
 	local handX, handY
 
 	if dir == "Down" or dir == "Up" then
-		drawLegFront(body, 5 + shift, hipY - lift, FOOT - math.max(0, swing) - lift, math.round(knee * 0.6))
-		drawLegFront(body, 8 + shift, hipY - lift, FOOT - math.max(0, -swing) - lift, -math.round(knee * 0.6))
-		drawTorso(body, 4 + sway + shift, 11 + sway + shift, torsoTop, torsoBottom)
+		drawLegFront(body, 5 + shift, hipY - lift, FOOT - math.max(0, swing) - lift, math.round(knee * 0.6), look)
+		drawLegFront(body, 8 + shift, hipY - lift, FOOT - math.max(0, -swing) - lift, -math.round(knee * 0.6), look)
+		if look.HasCape and dir ~= "Up" then
+			drawCape(body, dir, torsoTop, torsoBottom, sway, shift, lean)
+		end
+		drawTorso(body, 4 + sway + shift, 11 + sway + shift, torsoTop, torsoBottom, look)
+		if look.HasCape and dir == "Up" then
+			drawCape(body, dir, torsoTop, torsoBottom, sway, shift, lean)
+		end
 		local armShift = math.clamp(armSwing, -1, 1)
 		local rightShift = pose.armSame and armShift or -armShift
 		local rightElbowY = elbowY
@@ -482,11 +637,17 @@ local function renderFrame(dir, pose)
 		elseif pose.thrust then
 			rightShift = -math.round(armSwing) -- braço esticado de verdade na estocada
 		end
-		drawArmFront(body, 2 + sway + shift, torsoTop + 1 + armShift, armRows, true, math.round(elbowX * 0.4), math.round(elbowY * 0.4))
+		drawArmFront(body, 2 + sway + shift, torsoTop + 1 + armShift, armRows, true, math.round(elbowX * 0.4), math.round(elbowY * 0.4), look)
 		if not pose.raiseArm then
-			handX, handY = drawArmFront(body, 12 + sway + shift, torsoTop + 1 + rightShift, armRows, false, elbowX, rightElbowY)
+			handX, handY = drawArmFront(body, 12 + sway + shift, torsoTop + 1 + rightShift, armRows, false, elbowX, rightElbowY, look)
 		end
-		body:Stamp(dir == "Down" and HEAD_FRONT or HEAD_BACK, 3 + sway + shift, headTop, PAL)
+		local headTemplate
+		if look.HasHair then
+			headTemplate = (dir == "Down") and HEAD_FRONT or HEAD_BACK
+		else
+			headTemplate = (dir == "Down") and HEAD_BALD_FRONT or HEAD_BALD_BACK
+		end
+		body:Stamp(headTemplate, 3 + sway + shift, headTop, PAL)
 		if pose.raiseArm then
 			drawArmUp(body, 12 + sway + shift, torsoTop + 1)
 			handX, handY = 12 + sway + shift, torsoTop - 8
@@ -494,14 +655,17 @@ local function renderFrame(dir, pose)
 	else -- "Left" (Right é gerado espelhando)
 		local farArm = pose.armSame and armSwing or -armSwing
 		local nearArm = pose.swordSteady and math.round(armSwing * 0.25) or armSwing
-		drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, farArm, true, elbowY)
-		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, swing, true, math.round(knee * 0.6))
-		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, -swing, false, -math.round(knee * 0.6))
-		drawTorso(body, 5 - lean + sway + shift, 10 - lean + sway + shift, torsoTop, torsoBottom)
-		if not pose.raiseArm then
-			handX, handY = drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, nearArm, false, elbowY)
+		drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, farArm, true, elbowY, look)
+		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, swing, true, math.round(knee * 0.6), look)
+		drawLegSide(body, 6 + shift, hipY - lift, FOOT - lift, -swing, false, -math.round(knee * 0.6), look)
+		if look.HasCape then
+			drawCape(body, dir, torsoTop, torsoBottom, sway, shift, lean)
 		end
-		body:Stamp(HEAD_SIDE, 3 - lean + sway + shift, headTop, PAL)
+		drawTorso(body, 5 - lean + sway + shift, 10 - lean + sway + shift, torsoTop, torsoBottom, look)
+		if not pose.raiseArm then
+			handX, handY = drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, nearArm, false, elbowY, look)
+		end
+		body:Stamp(look.HasHair and HEAD_SIDE or HEAD_BALD_SIDE, 3 - lean + sway + shift, headTop, PAL)
 		if pose.raiseArm then
 			drawArmUp(body, 9 - lean + sway + shift, torsoTop + 1)
 			handX, handY = 9 - lean + sway + shift, torsoTop - 8
@@ -526,12 +690,92 @@ local function renderFrame(dir, pose)
 	return compose(body, nil, pose.glow)
 end
 
-local function renderTumble(dir, t)
+-- Copia uma pose acrescentando a espada (sem sujar a tabela original).
+local function withSword(pose)
+	local copy = {}
+	for key, value in pairs(pose) do
+		copy[key] = value
+	end
+	copy.sword = true
+	return copy
+end
+
+-- Corpo deitado no chão (quadros finais da morte). Cabeça à esquerda, pés à direita.
+local function renderLying(dir, look, lift, sword)
+	local body = PixelCanvas.new(FRAME_W, FRAME_H)
+	local top = 23 - (lift or 0)
+	local skin, skinShade = PAL.S, PAL.s
+	local pants = look.HasPants and PAL.P or skin
+	local pantsShade = look.HasPants and PAL.p or skinShade
+	local tunic = look.HasOutfit and PAL.T or skin
+	local tunicShade = look.HasOutfit and PAL.t or skinShade
+
+	-- capa por baixo do corpo
+	if look.HasCape then
+		body:Fill(6, top + 4, 8, 3, PAL.V)
+		body:Fill(6, top + 6, 8, 1, PAL.v)
+	end
+	-- pernas e botas (à direita)
+	body:Fill(11, top + 3, 4, 3, pants)
+	body:Set(14, top + 3, pantsShade)
+	body:Set(14, top + 4, pantsShade)
+	if look.HasBoots then
+		body:Fill(13, top + 4, 2, 2, PAL.K)
+		body:Set(13, top + 4, PAL.k)
+	end
+	-- tronco (entre a cabeça e as pernas)
+	body:Fill(6, top + 2, 6, 4, tunic)
+	body:Fill(6, top + 5, 6, 1, tunicShade)
+	-- braço caído à frente
+	body:Fill(4, top + 5, 3, 2, skin)
+	body:Set(4, top + 5, skinShade)
+	-- cabeça deitada (à esquerda), mais alta que o tronco
+	if look.HasHair then
+		body:Fill(1, top, 6, 3, PAL.H)
+		body:Set(2, top, PAL.h)
+	end
+	body:Fill(1, top + 2, 7, 5, skin)
+	body:Set(1, top + 6, skinShade)
+	if dir == "Down" then
+		body:Set(3, top + 3, PAL.E)
+		body:Set(5, top + 3, PAL.E)
+	elseif dir == "Left" then
+		body:Set(2, top + 4, PAL.E)
+	end
+	if sword then
+		-- espada caída ao lado do corpo
+		body:Fill(3, 28, 5, 1, PAL.M)
+		body:Set(8, 28, PAL.W)
+		body:Set(2, 28, PAL.G)
+	end
+	return compose(body)
+end
+
+local function renderDeathFrame(dir, index, look, sword)
+	local pose = DEATH_POSES[index]
+	if pose then
+		if sword then
+			pose = withSword(pose)
+		end
+		return renderFrame(dir, pose, look)
+	end
+	-- quadros deitado: 3 desce, 4 encosta, 5+ fica no chão
+	local lift = 5
+	if index == 4 then
+		lift = 2
+	elseif index >= 5 then
+		lift = 0
+	end
+	return renderLying(dir, look, lift, sword)
+end
+
+local function renderTumble(dir, t, palette)
 	local body = PixelCanvas.new(FRAME_W, FRAME_H)
 	local ball = PixelCanvas.new(12, 12)
+	palette = palette or PAL
 
 	if dir == "Left" then
-		ball:Stamp(BALL_SIDE, 0, 0, PAL)
+		ball:Stamp(BALL_SIDE, 0, 0, palette)
 		ball = ball:RotatedClockwise(TUMBLE_SIDE_ROTATION[t + 1])
 	else
 		local sequence
@@ -540,27 +784,31 @@ local function renderTumble(dir, t)
 		else
 			sequence = { BALL_BACK, BALL_BOTTOM, BALL_FACE, BALL_TOP } -- rola para longe da câmera
 		end
-		ball:Stamp(sequence[t + 1], 0, 0, PAL)
+		ball:Stamp(sequence[t + 1], 0, 0, palette)
 	end
 
 	body:Blit(ball, 2, 17 - TUMBLE_ARC[t + 1], false)
 	return compose(body)
 end
 
-local function renderRollFrame(dir, index)
+local function renderRollFrame(dir, index, look)
 	if index >= 2 and index <= 5 then
-		return renderTumble(dir, index - 2)
+		return renderTumble(dir, index - 2, lookPalette(look or DEFAULT_LOOK))
 	end
-	return renderFrame(dir, ROLL_POSES[index])
+	return renderFrame(dir, ROLL_POSES[index], look)
 end
 
 ---------------------------------------------------------------- API
 
 local CharacterSprites = {}
 CharacterSprites.Animations = ANIMATIONS
+CharacterSprites.ArmedAnimations = ARMED_ANIMATIONS
 CharacterSprites.Directions = DIRECTIONS
+CharacterSprites.DefaultLook = DEFAULT_LOOK
 
-function CharacterSprites.Build(paletteOverrides)
+function CharacterSprites.Build(paletteOverrides, lookOverrides)
+	-- loadout: quais camadas (cabelo, roupa, capa) entram no desenho
+	local look = mergeLook(lookOverrides)
 	-- personalizacao: sobrescreve cores da paleta durante a geracao e restaura no final
 	local previous = {}
 	if paletteOverrides then
@@ -594,11 +842,15 @@ function CharacterSprites.Build(paletteOverrides)
 			for f = 0, frames - 1 do
 				local frame
 				if anim == "Roll" then
-					frame = renderRollFrame(drawDir, f)
+					frame = renderRollFrame(drawDir, f, look)
 				elseif anim == "Pickup" then
-					frame = renderFrame(drawDir, PICKUP_POSES[f])
+					frame = renderFrame(drawDir, PICKUP_POSES[f], look)
+				elseif anim == "Hurt" then
+					frame = renderFrame(drawDir, HURT_POSES[f], look)
+				elseif anim == "Death" then
+					frame = renderDeathFrame(drawDir, f, look, false)
 				else
-					frame = renderFrame(drawDir, poseFor(anim, f, frames))
+					frame = renderFrame(drawDir, poseFor(anim, f, frames), look)
 				end
 				sheet:Blit(frame, f * FRAME_W, row * FRAME_H, mirrored)
 			end
@@ -615,19 +867,24 @@ function CharacterSprites.Build(paletteOverrides)
 			local mirrored = dir == "Right"
 			local drawDir = mirrored and "Left" or dir
 			for f = 0, frames - 1 do
-				local pose
+				local frame
 				if anim == "AttackSword" then
-					pose = ATTACK_SWORD_POSES[f]
+					frame = renderFrame(drawDir, ATTACK_SWORD_POSES[f], look)
 				elseif anim == "AttackSwordHeavy" then
-					pose = ATTACK_SWORD_HEAVY_POSES[f]
+					frame = renderFrame(drawDir, ATTACK_SWORD_HEAVY_POSES[f], look)
 				elseif anim == "AttackSwordDash" then
-					pose = ATTACK_SWORD_DASH_POSES[f]
+					frame = renderFrame(drawDir, ATTACK_SWORD_DASH_POSES[f], look)
+				elseif anim == "HurtSword" then
+					frame = renderFrame(drawDir, withSword(HURT_POSES[f]), look)
+				elseif anim == "DeathSword" then
+					frame = renderDeathFrame(drawDir, f, look, true)
 				else
-					pose = poseFor(armedBase[anim], f, frames)
+					local pose = poseFor(armedBase[anim], f, frames)
 					pose.sword = true
 					pose.swordSteady = true
+					frame = renderFrame(drawDir, pose, look)
 				end
-				armedSheet:Blit(renderFrame(drawDir, pose), f * FRAME_W, row * FRAME_H, mirrored)
+				armedSheet:Blit(frame, f * FRAME_W, row * FRAME_H, mirrored)
 			end
 		end
 	end

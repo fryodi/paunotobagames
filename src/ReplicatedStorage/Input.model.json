@@ -1,0 +1,280 @@
+{
+  "ClassName": "Folder",
+  "Children": [
+    {
+      "ClassName": "InputContext",
+      "Name": "GameplayContext",
+      "Properties": {
+        "Enabled": true,
+        "Priority": 2000,
+        "Sink": true
+      },
+      "Children": [
+        {
+          "ClassName": "InputAction",
+          "Name": "Move",
+          "Properties": {
+            "Type": "Direction2D"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "Left": "A",
+                "Right": "D",
+                "Up": "W",
+                "Down": "S"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "KeyboardArrows",
+              "Properties": {
+                "Left": "Left",
+                "Right": "Right",
+                "Up": "Up",
+                "Down": "Down"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "Thumbstick1"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Run",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "LeftShift"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonL3"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Roll",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "Space"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonA"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Attack",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "J"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Mouse",
+              "Properties": {
+                "KeyCode": "MouseLeftButton"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonR1"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Heavy",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "K"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Mouse",
+              "Properties": {
+                "KeyCode": "MouseRightButton"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonR2"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Parry",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "F"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonL1"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Block",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "Q"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonL2"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "SkillTree",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "Tab"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonSelect"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "GamepadStart",
+              "Properties": {
+                "KeyCode": "ButtonStart"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Interact",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "E"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonX"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Slot1",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "One"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "DPadUp"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -96,6 +96,10 @@ local dustTimer = 0
 local wasRolling = false
 local wasPickup = false
 local wasLunging = false
+local hurtTime = 0          -- tempo restante da animação de dano
+local deathTime = nil       -- tempo desde a morte (animação Death)
+local lastFoot = nil        -- última posição dos pés antes de morrer
+local lastFacing = "Down"
 
 local cameraController = CameraController.new(Config.Camera, Config.StudsPerPixel)
 local stamina = StaminaController.new(Config, player)
@@ -110,7 +114,7 @@ audio:Start()
 local spriteRenderer, animator, grassImage
 local built = pcall(function()
 	grassImage = WorldVisuals.Apply(Config)
-	local sheet = CharacterSprites.Build(appearance)
+	local sheet = CharacterSprites.Build(appearance and appearance.Palette, appearance and appearance.Look)
 	spriteRenderer = SpriteRenderer.new(sheet, Config.Character, Config.StudsPerPixel)
 	animator = SpriteAnimator.new(Config.Character.Clips)
 end)
@@ -136,6 +140,9 @@ local environment = EnvironmentVisuals.new()
 local remotes = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Remotes")
 remotes.Feedback.OnClientEvent:Connect(function(kind, data)
 	hitFeedback:Handle(kind, data)
+	if kind == "Damaged" or kind == "GuardBroken" then
+		hurtTime = 0.42
+	end
 	if kind == "Hit" and not armed then
 		-- soco: som de mão + poeira no ponto do impacto (só quando acerta)
 		audio:PlayPunchHit()
@@ -287,6 +294,33 @@ end
 RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local state = playerController:Update(dt)
 
+	-- Dano: recuo curto. Morte: mantém o corpo caído (animação Death) até o respawn.
+	if hurtTime > 0 then
+		hurtTime = math.max(0, hurtTime - dt)
+	end
+	if state then
+		lastFoot = state.FootPosition
+		lastFacing = state.Facing
+		deathTime = nil
+	else
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health <= 0 and lastFoot then
+			deathTime = (deathTime or 0) + dt
+			state = {
+				Moving = false,
+				Running = false,
+				Rolling = false,
+				Speed = 0,
+				Facing = lastFacing,
+				Animation = "Death",
+				AnimationTime = deathTime,
+				FootPosition = lastFoot,
+				Dead = true,
+			}
+		end
+	end
+
 	-- Botão 1: saca/guarda a espada (só com a espada no inventário e sem ataque em andamento).
 	local slot1Down = slot1Action:GetState() == true
 	if slot1Down and not slot1WasDown and not combat:IsBusy() and not (state and state.Animation == "Pickup") then
@@ -391,7 +425,23 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 			speedMul = math.clamp(state.Speed / Config.Character.RunSpeed, 0.55, 1.7)
 		end
 		local animation, animationTime = state.Animation, state.AnimationTime
-		if combatState.Phase ~= "Idle" then
+		local hidden = false
+		if state.Dead then
+			-- morte: corpo caído; usa a sheet armada quando a espada está na mão
+			animation = armed and "DeathSword" or "Death"
+			animationTime = state.AnimationTime
+			local total = 0
+			for _, duration in ipairs(Config.Character.Clips[animation].Durations or {}) do
+				total += duration
+			end
+			if animationTime > total + 0.6 then
+				hidden = true
+			end
+		elseif hurtTime > 0 and combatState.Phase == "Idle" and not state.Lunging and state.Animation ~= "Pickup" then
+			-- dano: recuo rápido (não corta ataque, coleta ou investida)
+			animation = armed and "HurtSword" or "Hurt"
+			animationTime = 0.42 - hurtTime
+		elseif combatState.Phase ~= "Idle" then
 			-- ataque: soco sem espada, golpe de espada com ela na mão (nunca os dois juntos)
 			attackElapsed += dt
 			if armed then
@@ -418,8 +468,12 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 				end
 			end
 		end
-		local frame = animator:Update(dt, animation, animationTime, speedMul)
-		spriteRenderer:SetVisible(true)
-		spriteRenderer:Render(foot, cameraController, animation, state.Facing, frame)
+		if hidden then
+			spriteRenderer:SetVisible(false)
+		else
+			local frame = animator:Update(dt, animation, animationTime, speedMul)
+			spriteRenderer:SetVisible(true)
+			spriteRenderer:Render(foot, cameraController, animation, state.Facing, frame)
+		end
 	end
 end)

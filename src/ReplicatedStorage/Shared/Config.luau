@@ -61,6 +61,11 @@ Config.Character = {
 		AttackSword = { Frames = 8, Durations = { 0.03, 0.04, 0.04, 0.04, 0.05, 0.05, 0.05, 0.06 } },
 		AttackSwordHeavy = { Frames = 16, Durations = { 0.05, 0.05, 0.05, 0.05, 0.06, 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.05, 0.06, 0.06, 0.06, 0.07 } },
 		AttackSwordDash = { Frames = 10, Durations = { 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06, 0.05, 0.08 } },
+		-- Dano: recuo curto; Morte: dobra os joelhos, cai e fica no chão (último quadro segura)
+		Hurt = { Frames = 4, Durations = { 0.06, 0.08, 0.10, 0.14 } },
+		HurtSword = { Frames = 4, Durations = { 0.06, 0.08, 0.10, 0.14 } },
+		Death = { Frames = 8, Durations = { 0.08, 0.08, 0.10, 0.12, 0.14, 0.16, 0.20, 0.40 } },
+		DeathSword = { Frames = 8, Durations = { 0.08, 0.08, 0.10, 0.12, 0.14, 0.16, 0.20, 0.40 } },
 	},
 }
 

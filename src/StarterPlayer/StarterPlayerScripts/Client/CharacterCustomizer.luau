@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CharacterSprites = require(ReplicatedStorage.Shared.Pixel.CharacterSprites)
 local Config = require(ReplicatedStorage.Shared.Config)
+local SkinConfig = require(ReplicatedStorage.Shared.SkinConfig)
 
 local CharacterCustomizer = {}
 CharacterCustomizer.__index = CharacterCustomizer
@@ -82,10 +83,10 @@ local GROUPS = {
 		Label = "CAPA",
 		Icon = C(236, 178, 60),
 		Options = {
-			{ Name = "Amarelo", Swatch = C(236, 178, 60), Palette = { Y = C(236, 178, 60), y = C(194, 136, 40) } },
-			{ Name = "Vermelho", Swatch = C(190, 60, 50), Palette = { Y = C(190, 60, 50), y = C(140, 40, 35) } },
-			{ Name = "Verde", Swatch = C(70, 150, 80), Palette = { Y = C(70, 150, 80), y = C(45, 110, 55) } },
-			{ Name = "Azul", Swatch = C(60, 100, 180), Palette = { Y = C(60, 100, 180), y = C(40, 70, 130) } },
+			{ Name = "Amarelo", Swatch = C(236, 178, 60), Palette = { Y = C(236, 178, 60), y = C(194, 136, 40), V = C(190, 146, 54), v = C(140, 104, 34) } },
+			{ Name = "Vermelho", Swatch = C(190, 60, 50), Palette = { Y = C(190, 60, 50), y = C(140, 40, 35), V = C(150, 46, 44), v = C(104, 30, 32) } },
+			{ Name = "Verde", Swatch = C(70, 150, 80), Palette = { Y = C(70, 150, 80), y = C(45, 110, 55), V = C(58, 118, 64), v = C(38, 84, 46) } },
+			{ Name = "Azul", Swatch = C(60, 100, 180), Palette = { Y = C(60, 100, 180), y = C(40, 70, 130), V = C(48, 80, 148), v = C(32, 56, 108) } },
 		},
 	},
 }
@@ -93,6 +94,7 @@ local GROUPS = {
 -- Categorias do menu: a primeira mostra o resumo, as outras cada grupo.
 local CATEGORIES = {
 	{ Key = "Overview", Label = "APARENCIA" },
+	{ Key = "Loadout", Label = "SKIN" },
 	{ Key = "Hair", Label = "CABELO" },
 	{ Key = "Skin", Label = "ROSTO" },
 	{ Key = "Tunic", Label = "ROUPAS" },
@@ -108,7 +110,7 @@ local function copySelection(selection)
 end
 
 local function defaultSelection()
-	local selection = {}
+	local selection = { Loadout = SkinConfig.DefaultSkin }
 	for _, group in ipairs(GROUPS) do
 		selection[group.Key] = 1
 	end
@@ -139,6 +141,7 @@ function CharacterCustomizer.new(clientFolder, inputContext)
 		CategoryButtons = {},
 		SlotTabs = {},
 		OptionButtons = {},
+		Touched = {}, -- categorias que o jogador trocou na mão (vencem a skin)
 	}, CharacterCustomizer)
 
 	self.Selection = self.Slots[self.ActiveSlot]
@@ -150,19 +153,31 @@ end
 
 ------------------------------------------------------------------------------ paleta
 
+function CharacterCustomizer:_preset(selection)
+	local sel = selection or self.Selection
+	return SkinConfig.Skins[sel.Loadout or SkinConfig.DefaultSkin] or SkinConfig.Skins[SkinConfig.DefaultSkin]
+end
+
 function CharacterCustomizer:_palette(selection)
-	local palette = {}
+	local sel = selection or self.Selection
+	local palette = SkinConfig.PaletteFor(self:_preset(sel))
 	for _, group in ipairs(GROUPS) do
-		local option = group.Options[(selection or self.Selection)[group.Key]]
-		for key, value in pairs(option.Palette) do
-			palette[key] = value
+		local option = group.Options[sel[group.Key]]
+		if option and self.Touched[group.Key] then
+			for key, value in pairs(option.Palette) do
+				palette[key] = value
+			end
 		end
 	end
 	return palette
 end
 
+function CharacterCustomizer:_look(selection)
+	return SkinConfig.LookFor(self:_preset(selection))
+end
+
 function CharacterCustomizer:_refreshPreview()
-	local sheet = CharacterSprites.Build(self:_palette())
+	local sheet = CharacterSprites.Build(self:_palette(), self:_look())
 	self.Preview.ImageContent = Content.fromObject(sheet.Image)
 	self.Preview.ImageRectSize = Vector2.new(Config.Character.FrameWidth, Config.Character.FrameHeight)
 	self.Preview.ImageRectOffset = sheet.GetFrameOffset("Idle", "Down", 0)
@@ -460,7 +475,18 @@ function CharacterCustomizer:_refreshOptions()
 
 	if category.Key == "Overview" then
 		self.OptionsTitle.Text = "APARENCIA"
-		local y = 0
+		local preset = self:_preset()
+		local skinLine = Instance.new("TextLabel")
+		skinLine.Position = UDim2.fromOffset(0, 0)
+		skinLine.Size = UDim2.new(1, 0, 0, 26)
+		skinLine.BackgroundTransparency = 1
+		skinLine.Font = Enum.Font.Arcade
+		skinLine.TextSize = 13
+		skinLine.TextColor3 = COLORS.gold
+		skinLine.TextXAlignment = Enum.TextXAlignment.Left
+		skinLine.Text = "  SKIN: " .. preset.Name
+		skinLine.Parent = self.OptionsBody
+		local y = 30
 		for _, entry in ipairs(GROUPS) do
 			local option = entry.Options[self.Selection[entry.Key]]
 			local label = Instance.new("TextLabel")
@@ -489,6 +515,39 @@ function CharacterCustomizer:_refreshOptions()
 		hint.Parent = self.OptionsBody
 		if self.ArrowLeft then self.ArrowLeft.Visible = false end
 		if self.ArrowRight then self.ArrowRight.Visible = false end
+		return
+	end
+
+	if category.Key == "Loadout" then
+		if self.ArrowLeft then self.ArrowLeft.Visible = true end
+		if self.ArrowRight then self.ArrowRight.Visible = true end
+		self.OptionsTitle.Text = "SKIN  (" .. selected .. "/" .. #SkinConfig.Skins .. ")"
+		for index, preset in ipairs(SkinConfig.Skins) do
+			local column = (index - 1) % 3
+			local row = math.floor((index - 1) / 3)
+			local palette = SkinConfig.PaletteFor(preset)
+			local button = makeButton(self.OptionsBody, {
+				Position = UDim2.fromOffset(column * 78, row * 78),
+				Size = UDim2.fromOffset(68, 68),
+				Text = "",
+				BackgroundColor3 = preset.Look and preset.Look.HasOutfit == false and palette.S or (palette.T or COLORS.panelDark),
+			})
+			button.Activated:Connect(function()
+				self:_choose(index)
+			end)
+			local name = Instance.new("TextLabel")
+			name.AnchorPoint = Vector2.new(0.5, 0)
+			name.Position = UDim2.new(0.5, 0, 1, 2)
+			name.Size = UDim2.fromOffset(72, 12)
+			name.BackgroundTransparency = 1
+			name.Font = Enum.Font.Arcade
+			name.TextSize = 9
+			name.TextColor3 = COLORS.muted
+			name.Text = preset.Name
+			name.Parent = button
+			table.insert(self.OptionButtons, button)
+		end
+		self:_refreshSwatchBorders()
 		return
 	end
 
@@ -552,6 +611,7 @@ function CharacterCustomizer:_selectSlot(index)
 	self.ActiveSlot = index
 	self.Selection = self.Slots[index]
 	self.Initial = copySelection(self.Selection)
+	self.Touched = {}
 	self:_refreshAll()
 end
 
@@ -560,27 +620,39 @@ function CharacterCustomizer:_choose(index)
 	if category.Key == "Overview" then
 		return
 	end
-	self.Selection[category.Key] = index
+	if category.Key == "Loadout" then
+		self.Selection.Loadout = index
+		-- skin nova: as cores dela valem até o jogador trocar uma categoria na mão
+		self.Touched = {}
+	else
+		self.Selection[category.Key] = index
+		self.Touched[category.Key] = true
+	end
 	self:_refreshOptions()
 	self:_refreshPreview()
 end
 
 function CharacterCustomizer:_cycleOption(delta)
 	local category = CATEGORIES[self.ActiveCategory]
+	if category.Key == "Loadout" then
+		local current = self.Selection.Loadout or SkinConfig.DefaultSkin
+		local nextIndex = ((current - 1 + delta) % #SkinConfig.Skins) + 1
+		self:_choose(nextIndex)
+		return
+	end
 	local group = groupByKey(category.Key)
 	if not group then
 		return
 	end
 	local current = self.Selection[category.Key]
 	local nextIndex = ((current - 1 + delta) % #group.Options) + 1
-	self.Selection[category.Key] = nextIndex
-	self:_refreshOptions()
-	self:_refreshPreview()
+	self:_choose(nextIndex)
 end
 
 function CharacterCustomizer:_randomize()
 	for _, group in ipairs(GROUPS) do
 		self.Selection[group.Key] = math.random(1, #group.Options)
+		self.Touched[group.Key] = true
 	end
 	self:_refreshOptions()
 	self:_refreshPreview()
@@ -589,6 +661,7 @@ end
 function CharacterCustomizer:_cancel()
 	self.Selection = copySelection(self.Initial)
 	self.Slots[self.ActiveSlot] = self.Selection
+	self.Touched = {}
 	self:_refreshAll()
 end
 
@@ -597,9 +670,9 @@ function CharacterCustomizer:_confirm()
 		return
 	end
 	self.Confirmed = true
-	local palette = self:_palette()
+	local appearance = { Palette = self:_palette(), Look = self:_look() }
 	if self.OnConfirm then
-		self.OnConfirm(palette)
+		self.OnConfirm(appearance)
 	end
 end
 
