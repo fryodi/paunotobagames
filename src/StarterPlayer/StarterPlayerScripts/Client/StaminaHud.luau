@@ -21,7 +21,12 @@ function StaminaHud:Update(stamina, dt)
 		return
 	end
 	local ratio = math.clamp(stamina.Current / stamina.Max, 0, 1)
-	self.Ratio += (ratio - self.Ratio) * math.min(1, dt * 12)
+	if ratio >= 1 then
+		-- Cheia de verdade: sem suavização, para a régua encostar no fim sem faixa escura.
+		self.Ratio = 1
+	else
+		self.Ratio += (ratio - self.Ratio) * math.min(1, dt * 18)
+	end
 	Theme.setCover(self.Cover, self.Ratio)
 	self.Tick.Position = UDim2.fromScale(math.clamp(self.RollCost / stamina.Max, 0, 1), 0)
 	self.Label.Text = string.format("Stamina  %d / %d", math.floor(stamina.Current + 0.5), stamina.Max)

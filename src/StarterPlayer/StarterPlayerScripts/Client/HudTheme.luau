@@ -129,7 +129,17 @@ function HudTheme.cover(parent)
 end
 
 function HudTheme.setCover(cover, ratio)
-	cover.Size = UDim2.fromScale(1 - math.clamp(ratio, 0, 1), 1)
+	ratio = math.clamp(ratio or 0, 0, 1)
+	-- Encaixe exato nas pontas: a cobertura é um retângulo escuro ancorado à direita e
+	-- qualquer fração de pixel continua desenhando uma faixa visível no fim da barra.
+	-- Por isso cheio/vazio têm de virar exatamente 0/1, não "quase".
+	if ratio >= 0.999 then
+		cover.Size = UDim2.fromScale(0, 1)
+	elseif ratio <= 0.001 then
+		cover.Size = UDim2.fromScale(1, 1)
+	else
+		cover.Size = UDim2.fromScale(1 - ratio, 1)
+	end
 end
 
 return HudTheme
