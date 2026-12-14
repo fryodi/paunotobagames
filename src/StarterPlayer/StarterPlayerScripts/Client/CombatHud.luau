@@ -32,7 +32,9 @@ end
 local function notification(gui, name, position, anchor)
 	local panel = Instance.new("CanvasGroup")
 	panel.Name = name
-	panel.Size = UDim2.new(0.66, 0, 0, 34)
+	-- A arte do aviso é 424x96 (bem larga). Antes ela era espremida em 34 px de altura
+	-- e ficava esticada para os lados; agora a altura acompanha a proporção original.
+	panel.Size = UDim2.new(0.66, 0, 0, 86)
 	panel.Position = position
 	panel.AnchorPoint = anchor
 	panel.BackgroundColor3 = Theme.Panel
@@ -41,8 +43,13 @@ local function notification(gui, name, position, anchor)
 	panel.Visible = false
 	panel.Parent = gui
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(380, 34)
+	limit.MaxSize = Vector2.new(380, 86)
 	limit.Parent = panel
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = 424 / 96
+	aspect.AspectType = Enum.AspectType.FitWithinMaxSize
+	aspect.DominantAxis = Enum.DominantAxis.Width
+	aspect.Parent = panel
 	panel.BackgroundTransparency = 1
 	Theme.art(panel, "Notice")
 	local copy = Theme.block(panel, UDim2.new(1, -87, 0.46, 0), UDim2.new(0, 69, 0.34, 0), Theme.Panel)
@@ -117,7 +124,13 @@ function CombatHud.new()
 	resultPlate.BackgroundTransparency = 1
 	Theme.fit(gui, resultPlate, 266, 188)
 	local resultArt = Theme.art(resultPlate, "Death", UDim2.fromOffset(266, 163))
-	local resultTitle = Theme.label(resultPlate, "", UDim2.new(1, -30, 0, 37), UDim2.fromOffset(15, 142), 24)
+	-- A arte da morte não tem madeira na borda de baixo. Espelha a faixa do topo
+	-- (girada 180°) para fechar a moldura por inteiro.
+	local resultBottom = Theme.art(resultPlate, "Death", UDim2.fromOffset(266, 29), UDim2.new(0, 0, 1, -29))
+	resultBottom.ImageRectOffset = Vector2.new(0, 21)
+	resultBottom.ImageRectSize = Vector2.new(266, 29)
+	resultBottom.Rotation = 180
+	local resultTitle = Theme.label(resultPlate, "", UDim2.new(1, -30, 0, 30), UDim2.fromOffset(15, 116), 24)
 
 	self.Gui = gui
 	self.HpFill = hpFill
