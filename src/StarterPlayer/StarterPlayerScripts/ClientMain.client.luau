@@ -145,7 +145,7 @@ end)
 local environment = EnvironmentVisuals.new()
 
 local remotes = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Remotes")
-local tarotCards = TarotCards.new(remotes:WaitForChild("TarotChoice"))
+local tarotCards = TarotCards.new(remotes:WaitForChild("TarotChoice"), audio)
 remotes.Feedback.OnClientEvent:Connect(function(kind, data)
 	hitFeedback:Handle(kind, data)
 	if kind == "Damaged" or kind == "GuardBroken" then
@@ -178,6 +178,11 @@ remotes.RunState.OnClientEvent:Connect(function(kind, data)
 	combatHud:HandleRunState(kind, data)
 	if kind == "TarotOpen" then
 		tarotCards:Show(data)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			hitFeedback:GroundRing(root.Position, Color3.fromRGB(226, 192, 126), 12, 0.9)
+		end
 	elseif kind == "TarotResolved" then
 		tarotCards:Resolve(data)
 	elseif kind == "BossPhase" or kind == "Shockwave" then

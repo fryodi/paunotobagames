@@ -512,6 +512,7 @@ local function rollTarotOption(category)
 		Id = option.Id,
 		Name = option.Name,
 		Description = option.Description,
+		Details = option.Details,
 		Category = category.Name,
 		CategoryId = category.Id,
 		Color = category.Color,
@@ -533,6 +534,18 @@ local function rollTarotOption(category)
 		local value = math.random(10, 45)
 		entry.Value = value
 		entry.Description = string.format(option.Description, value)
+	end
+	-- linhas de detalhe que dependem do valor sorteado
+	if entry.Details then
+		local details = table.create(#entry.Details)
+		for index, detail in ipairs(entry.Details) do
+			if entry.Value and string.find(detail, "%d", 1, true) then
+				details[index] = string.format(detail, entry.Value)
+			else
+				details[index] = detail
+			end
+		end
+		entry.Details = details
 	end
 	return entry
 end
@@ -641,9 +654,15 @@ local function openTarot()
 			applyTarotOption(player, option)
 			ProgressionService.AwardWave(player)
 		end
-		broadcast("TarotResolved", { Index = index, Auto = auto, Name = option.Name, Category = option.Category })
+		broadcast("TarotResolved", {
+			Index = index,
+			Auto = auto,
+			Name = option.Name,
+			Category = option.Category,
+			NextWave = Config.Tarot.NextWaveDelay or 3.5,
+		})
 		local waveIndex = runState.waveIndex
-		task.delay(1.8, function()
+		task.delay(Config.Tarot.NextWaveDelay or 3.5, function()
 			if runState.active and runState.waveIndex == waveIndex then
 				startWave(waveIndex + 1)
 			end

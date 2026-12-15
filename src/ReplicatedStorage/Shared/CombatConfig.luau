@@ -127,6 +127,8 @@ CombatConfig.Enemies = {
 -- define as cartas: 1 = Fúria, 2 = Vigor, 3 = Fôlego.
 CombatConfig.Tarot = {
 	Countdown = 20,
+	-- Tempo entre a escolha da carta e a próxima onda (mostra o cooldown na tela).
+	NextWaveDelay = 3.5,
 	Categories = {
 		{
 			Id = "Fury",
@@ -138,16 +140,19 @@ CombatConfig.Tarot = {
 					Id = "FuryDamage",
 					Name = "Chama Crescente",
 					Description = "+10% de dano até o fim das ordas.",
+					Details = { "Dano: +10%", "Duração: até o fim das ordas" },
 				},
 				{
 					Id = "FuryOnHurt",
 					Name = "Sangue Fervente",
 					Description = "Ao levar dano, entra em fúria por 6 s: recupera 50% da vida perdida e ganha +20% de dano; ao terminar, perde 30% da stamina.",
+					Details = { "Gatilho: ao levar dano", "Duração: 6 s", "Cura: 50% da vida perdida", "Dano: +20%", "Ao terminar: -30% de stamina" },
 				},
 				{
 					Id = "FuryWeapon",
 					Name = "Lâmina Rubra",
 					Description = "Suas armas dão +%d de dano até o fim das ordas.",
+					Details = { "Dano fixo: +%d", "Chance: 60% (4-6), 30% (6-8), 10% (8-10)" },
 				},
 			},
 		},
@@ -161,21 +166,25 @@ CombatConfig.Tarot = {
 					Id = "VigorHealth",
 					Name = "Coração Robusto",
 					Description = "+10% de vida máxima até o fim das ordas.",
+					Details = { "Vida máxima: +10%", "Duração: até o fim das ordas" },
 				},
 				{
 					Id = "VigorResist",
 					Name = "Pele de Pedra",
 					Description = "+12% de resistência aos ataques.",
+					Details = { "Resistência: +12%", "Dano recebido: -12%" },
 				},
 				{
 					Id = "VigorAura",
 					Name = "Aura Vital",
 					Description = "Ao fim de cada onda, uma aura cura 15% da sua vida.",
+					Details = { "Quando: ao fim de cada onda", "Cura: 15% da vida máxima" },
 				},
 				{
 					Id = "VigorLifesteal",
 					Name = "Sede de Sangue",
 					Description = "Matar um inimigo rouba 5% da sua vida total.",
+					Details = { "Ao matar: rouba 5% da vida total" },
 				},
 			},
 		},
@@ -189,16 +198,19 @@ CombatConfig.Tarot = {
 					Id = "StaminaMax",
 					Name = "Fôlego Sorteado",
 					Description = "+%d de stamina máxima até o fim das ordas.",
+					Details = { "Stamina máxima: +%d" },
 				},
 				{
 					Id = "StaminaAura",
 					Name = "Eco de Fôlego",
 					Description = "A cada 15 s deixa uma aura no lugar onde estava; tocar nela recupera 30 de stamina.",
+					Details = { "Intervalo: 15 s", "Ao tocar: +30 de stamina" },
 				},
 				{
 					Id = "StaminaCost",
 					Name = "Passo Leve",
 					Description = "Gasta 25% menos stamina ao correr, atacar e rolar.",
+					Details = { "Correr, atacar e rolar: -25%", "Stamina gasta: x0,75" },
 				},
 			},
 		},
