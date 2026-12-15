@@ -43,7 +43,6 @@ local InventoryHud = require(Client:WaitForChild("InventoryHud"))
 local LootMenu = require(Client:WaitForChild("LootMenu"))
 local WallFade = require(Client:WaitForChild("WallFade"))
 local WorldItems = require(Client:WaitForChild("WorldItems"))
-local MainMenu = require(Client:WaitForChild("MainMenu"))
 local TarotCards = require(Client:WaitForChild("TarotCards"))
 
 -- Interface padrao do Roblox atrapalha a identidade visual (lista de jogadores, vida, mochila)
@@ -114,11 +113,10 @@ local playerController = PlayerController.new(Config, inputContext, stamina)
 local audio = AudioController.new(Config, player)
 audio:Start()
 
--- Menu principal no lugar da antiga personalização: só retorna quando o jogador aperta Jogar.
-inputContext.Enabled = false
-local mainMenu = MainMenu.new(Config, audio)
-local appearance = mainMenu:Run()
+-- Menu principal removido: inicia direto com a skin padrão.
 inputContext.Enabled = true
+local ProfileConfig = require(Shared:WaitForChild("ProfileConfig"))
+local appearance = ProfileConfig.BuildSkin(ProfileConfig.DefaultSkin)
 
 local spriteRenderer, animator, grassImage
 local built = pcall(function()

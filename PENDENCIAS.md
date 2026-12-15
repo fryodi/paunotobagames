@@ -26,7 +26,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 24 | Integrar texturas, navegação visual e avisos de transição no mapa expandido | Mundo / Integração | fazendo (backend validado na cópia de Play) | Coder 2D/UI |
 | 25 | Validar política de mortes e persistência real do Inferno entre servidores | Servidor / QA | bloqueado (DataStore no Studio) | Coder |
 | 26 | Validar em Play Hurt/Death com a espada na mao (sheets armadas) | Animacao / QA | aberto | - |
-| 27 | Validar o menu em Play: salvar skin, iniciar pelo Jogar, volumes e persistência | UI / QA | aberto | opencode |
+| 27 | Validar o menu em Play: salvar skin, iniciar pelo Jogar, volumes e persistência | UI / QA | feito | opencode |
+| 29 | Remover MainMenu ao iniciar — jogo começa direto com skin padrão | UI / QA | feito | opencode |
 | 28 | Usar a mana em habilidades (hoje ela só aparece no perfil) | Gameplay | aberto | - |
 | 100 | Lote 1 - Terrenos tileable (11 tiles) | Assets/Design | concluido (integrado) | Designer |
 
@@ -129,6 +130,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Os recortes de minimapa, moedas, diálogo, pausa e menu inicial estão na pasta de arte. Essas telas ainda dependem de integração com os sistemas do jogo.
 
 ## Concluido
+
+- **#29** — MainMenu removido: o jogo agora inicia direto sem o menu de abertura. O `ClientMain` cria a aparência padrão via `ProfileConfig.BuildSkin(ProfileConfig.DefaultSkin)` e habilita o `InputContext` imediatamente. Validado em Play: o `PlayerGui` não contém mais o `ScreenGui "MainMenu"`; apenas `Freecam`, `HelpOverlay`, `InventoryHud`, `LootMenu`.
 
 - **#17** — A versão 97 corrigiu a orientação do sino, do caldeirão e do gerador de cilindros. A cidade existente conservou 14.058 descendentes.
 - **#23** — Integração inicial de zonas, spawns e saída do Inferno preservada na versão 97. A expansão ganhou uma cópia integral posterior e um mapa jogável separado.
