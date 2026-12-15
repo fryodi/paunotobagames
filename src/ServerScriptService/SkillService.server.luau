@@ -6,9 +6,11 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local SkillTreeConfig = require(ReplicatedStorage.Shared.SkillTreeConfig)
 local CombatConfig = require(ReplicatedStorage.Shared.CombatConfig)
+local ProgressionService = require(ServerScriptService.World.ProgressionService)
 
 local remotes = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Remotes")
 local UnlockSkill = remotes:FindFirstChild("UnlockSkill")
@@ -54,36 +56,11 @@ local function recompute(player)
 	end
 end
 
-UnlockSkill.OnServerEvent:Connect(function(player, nodeId)
-	if type(nodeId) ~= "string" then
-		return
-	end
-	local node = SkillTreeConfig.GetNode(nodeId)
-	if not node then
-		return
-	end
-	if player:GetAttribute("Skill_" .. node.Id) then
-		return
-	end
-	if node.Requires and not player:GetAttribute("Skill_" .. node.Requires) then
-		return
-	end
-	local points = player:GetAttribute("SkillPoints") or 0
-	if points < node.Cost then
-		return
-	end
-	player:SetAttribute("SkillPoints", points - node.Cost)
-	player:SetAttribute("Skill_" .. node.Id, true)
-	recompute(player)
-end)
+UnlockSkill.OnServerEvent:Connect(ProgressionService.Unlock)
+ProgressionService.Changed:Connect(recompute)
 
 local function onPlayer(player)
-	if player:GetAttribute("SkillPoints") == nil then
-		player:SetAttribute("SkillPoints", SkillTreeConfig.StartingPoints)
-	end
-	if player:GetAttribute("SkillDamageMul") == nil then
-		recompute(player)
-	end
+	recompute(player)
 	player.CharacterAdded:Connect(function()
 		task.wait(0.3)
 		recompute(player)

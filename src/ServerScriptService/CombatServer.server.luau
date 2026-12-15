@@ -15,6 +15,7 @@ local EnemyAI = require(ServerScriptService.Combat.EnemyAI)
 local ZoneService = require(ServerScriptService.World.ZoneService)
 local RegionalSpawns = require(ServerScriptService.World.RegionalSpawns)
 local HellService = require(ServerScriptService.World.HellService)
+local ProgressionService = require(ServerScriptService.World.ProgressionService)
 
 local P = Config.Player
 
@@ -70,27 +71,14 @@ local function arenaCenter()
 	local player = Players:GetPlayers()[1]
 	local character = player and player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root then
-		return Vector3.new(root.Position.X, 0, root.Position.Z)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if root and humanoid and humanoid.Health > 0 then
+		return root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 	end
-	return Config.Arena.Center
-end
-
--- A arena da run acompanha o jogador: a horda nasce em volta dele onde ele estiver.
-local function trackArena()
-	if not runState.arena then
-		return
-	end
-	local center = arenaCenter()
-	if (center - runState.arena.Center).Magnitude < 4 then
-		return
-	end
-	runState.arena.Center = center
-	ZoneService.UpdateEncounter("wave", center, runState.arena.Radius)
+	return nil
 end
 
 local function endArena()
-	ZoneService.EndEncounter("wave")
 	runState.arena = nil
 end
 
@@ -152,8 +140,14 @@ local function applyHit(player, humanoid, root, damage, enemy, canParry, impactC
 	local impact = impactCenter or enemyPosition
 	if
 		math.abs(impact.Y - root.Position.Y) > 6
+		or not enemy.Controller:WithinArena(enemy, root.Position)
+		or not enemy.Controller:WithinArena(enemy, impact)
 		or not ZoneService.CanEngage(enemyPosition, impact)
 		or not ZoneService.CanEngage(impact, root.Position)
+		or (
+			enemy.Def.Biome
+			and (not EnemyAI.HasClearPath(enemyPosition, impact) or not EnemyAI.HasClearPath(impact, root.Position))
+		)
 	then
 		return
 	end
@@ -240,7 +234,10 @@ local function onChargeStrike(enemy, target, damage, lunge)
 	local from = part.Position
 	local to = Vector3.new(target.Root.Position.X, part.Position.Y, target.Root.Position.Z)
 	local dir = (to - from)
-	if not ZoneService.CanEngage(from, target.Root.Position) then
+	if
+		not enemy.Controller:WithinArena(enemy, target.Root.Position)
+		or not ZoneService.CanEngage(from, target.Root.Position)
+	then
 		return
 	end
 	if dir.Magnitude > 0.1 and not enemy.Controller:Move(enemy, from + dir.Unit * math.min(lunge, dir.Magnitude)) then
@@ -265,7 +262,7 @@ end
 
 local function onDeath(enemy, attacker)
 	for _, player in ipairs(Players:GetPlayers()) do
-		player:SetAttribute("SkillPoints", (player:GetAttribute("SkillPoints") or 0) + 1)
+		ProgressionService.AwardWave(player)
 	end
 	killLifesteal(attacker)
 	if enemy.Type == "Boss" then
@@ -275,10 +272,12 @@ end
 
 local function rewardRegionalBoss(enemy, attacker)
 	if enemy.IsBoss and attacker and attacker.Parent == Players then
-		attacker:SetAttribute("SkillPoints", (attacker:GetAttribute("SkillPoints") or 0) + 1)
+		ProgressionService.DefeatBoss(attacker, enemy.Type)
 	end
 	killLifesteal(attacker)
 end
+
+local resetTarotBonuses
 
 local function cancelWave()
 	if not runState.active then
@@ -288,8 +287,19 @@ local function cancelWave()
 	runState.waveIndex = 0
 	runState.rewardOpen = false
 	endArena()
+	runState.tarot = nil
 	enemyAI:Clear()
-	warn("Onda cancelada: a arena precisa ficar fora de zonas protegidas.")
+	local player = Players:GetPlayers()[1]
+	if player then
+		resetTarotBonuses(player)
+		player:SetAttribute("RunHealthBonus", 0)
+		player:SetAttribute("RunStaminaBonus", 0)
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.MaxHealth = P.MaxHealth + (player:GetAttribute("SkillHealthBonus") or 0)
+		end
+	end
+	broadcast("RunLost")
 end
 
 local function onBossPhase(enemy)
@@ -408,7 +418,9 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 				dist <= reach
 				and (dist < 0.1 or flat.Unit:Dot(flatFacing) >= halfArc)
 				and math.abs(delta.Y) <= 6
+				and enemy.Controller:WithinArena(enemy, position)
 				and ZoneService.CanEngage(position, enemy.Part.Position)
+				and (not enemy.Def.Biome or EnemyAI.HasClearPath(position, enemy.Part.Position))
 			then
 				local damage = def.Damage * state.damageMul * (player:GetAttribute("SkillDamageMul") or 1)
 				if isDash then
@@ -476,11 +488,17 @@ end)
 
 -- Bônus das cartas que duram a run inteira. Zerados quando a run recomeça.
 local TAROT_RUN_ATTRIBUTES = {
-	"DamageResist", "HealAura", "KillLifesteal", "FuryOnHurt",
-	"StaminaAura", "BonusDamage", "FuryDamageMul", "StaminaCostMul",
+	"DamageResist",
+	"HealAura",
+	"KillLifesteal",
+	"FuryOnHurt",
+	"StaminaAura",
+	"BonusDamage",
+	"FuryDamageMul",
+	"StaminaCostMul",
 }
 
-local function resetTarotBonuses(player)
+function resetTarotBonuses(player)
 	for _, name in ipairs(TAROT_RUN_ATTRIBUTES) do
 		player:SetAttribute(name, nil)
 	end
@@ -566,7 +584,7 @@ local function startWave(index)
 	local arena = runState.arena or { Center = Config.Arena.Center, Radius = Config.Arena.Radius }
 	local center = arena.Center
 	local arenaRadius = arena.Radius
-	if not ZoneService.CanHostileTraverse(center, center, Vector3.new(arenaRadius, 0, arenaRadius)) then
+	if not ZoneService.CanPlaceLegacyArena(center, arenaRadius) then
 		cancelWave()
 		return
 	end
@@ -621,7 +639,7 @@ local function openTarot()
 		local option = offered[index] or offered[1]
 		if player.Parent == Players then
 			applyTarotOption(player, option)
-			player:SetAttribute("SkillPoints", (player:GetAttribute("SkillPoints") or 0) + 1)
+			ProgressionService.AwardWave(player)
 		end
 		broadcast("TarotResolved", { Index = index, Auto = auto, Name = option.Name, Category = option.Category })
 		local waveIndex = runState.waveIndex
@@ -657,11 +675,9 @@ TarotChoice.OnServerEvent:Connect(function(player, index)
 	token.Finish(index, false)
 end)
 
-local function startRun()
+local function startRun(center)
 	enemyAI:Clear()
-	local center = arenaCenter()
 	runState.arena = { Center = center, Radius = Config.Arena.Radius }
-	ZoneService.BeginEncounter("wave", center, Config.Arena.Radius)
 	runState.active = true
 	runState.waveIndex = 0
 	startWave(1)
@@ -670,8 +686,12 @@ end
 task.spawn(function()
 	while true do
 		task.wait(0.3)
-		if runState.active then
-			trackArena()
+		local center = arenaCenter()
+		local eligible = center and ZoneService.CanPlaceLegacyArena(center, Config.Arena.Radius)
+		if runState.active and (not eligible or (center - runState.arena.Center).Magnitude > runState.arena.Radius) then
+			cancelWave()
+		elseif Config.WavesEnabled ~= false and eligible and not runState.active and not runState.cooldown then
+			startRun(center)
 		end
 		if runState.active and not runState.rewardOpen and runState.waveIndex > 0 then
 			if #enemyAI:GetLiving() == 0 then
@@ -690,7 +710,6 @@ task.spawn(function()
 						resetTarotBonuses(player)
 						player:LoadCharacter()
 						task.wait(1)
-						startRun()
 					end
 				else
 					openTarot()
@@ -740,6 +759,7 @@ local function onCharacter(player, character)
 		endArena()
 		enemyAI:Clear()
 		runState.tarot = nil
+		runState.cooldown = true
 		task.delay(5, function()
 			if player.Parent then
 				local s = getState(player)
@@ -751,9 +771,8 @@ local function onCharacter(player, character)
 				if not Players.CharacterAutoLoads and player.Character == character then
 					player:LoadCharacter()
 				end
-				task.wait(1.5)
-				startRun()
 			end
+			runState.cooldown = false
 		end)
 	end)
 end
@@ -765,13 +784,6 @@ local function onPlayer(player)
 	end)
 	if player.Character then
 		onCharacter(player, player.Character)
-	end
-	if Config.WavesEnabled ~= false then
-		task.delay(2, function()
-			if runState.waveIndex == 0 and player.Character then
-				startRun()
-			end
-		end)
 	end
 end
 

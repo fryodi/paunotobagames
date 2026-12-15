@@ -36,10 +36,21 @@ local function nearPlayer(positions, point, radius)
 	return false
 end
 
+local function respawnDelay(marker)
+	local seconds = marker:GetAttribute("RespawnDelay")
+	if type(seconds) == "number" and seconds >= 5 and seconds <= 600 then
+		return seconds
+	end
+	return RESPAWN_DELAY
+end
+
 local function encounter(marker, position)
 	local zone = ZoneService.GetZone(position)
 	local biome = ZoneService.IsHell(position) and "Hell" or zone.Biome
 	local explicit = marker:GetAttribute("EnemyFamily")
+	if explicit ~= nil and type(explicit) ~= "string" then
+		return nil
+	end
 	local family = explicit or Registry.ByBiome[biome]
 	local definition = Registry.Families[family]
 	if not definition or definition.Biome ~= biome then
@@ -54,7 +65,7 @@ local function encounter(marker, position)
 		if type(radius) ~= "number" or not (radius >= 8 and radius <= 100) then
 			return nil
 		end
-		arena = { Center = position, Radius = radius }
+		arena = { Center = position, Radius = radius, ZoneId = zone.Id }
 	elseif definition.Base == "Boss" then
 		return nil
 	end
@@ -105,7 +116,7 @@ function RegionalSpawns.Start(ai)
 				local family, arena = encounter(marker, position)
 				local enemy = point.Enemy
 				if enemy and enemy.Dead then
-					point.ReadyAt = now + RESPAWN_DELAY
+					point.ReadyAt = now + respawnDelay(marker)
 					point.Enemy = nil
 				elseif enemy and enemy.Part then
 					if family ~= enemy.Type or not nearPlayer(positions, position, RETIRE_RADIUS) then
@@ -122,6 +133,9 @@ function RegionalSpawns.Start(ai)
 					point.Enemy = ai:Spawn(family, position, arena)
 					if point.Enemy then
 						active += 1
+					else
+						-- Um marcador sem piso válido não repete o teste a cada ciclo.
+						point.ReadyAt = now + 5
 					end
 				end
 			end

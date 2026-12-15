@@ -63,6 +63,21 @@ mapeamento. O arquivo que contém o mundo é a cópia exportada pelo Studio.
 3. Confirme que `Workspace.City`, `Terrain`, `SpawnLocation`, `ReplicatedStorage.Input` e os scripts fora do mapeamento continuam no Explorer. Rode Play e valide zona, spawn e saída do Inferno. Para aplicar ao lugar original, obtenha a janela exclusiva e confira uma cópia atual antes de conectar.
 4. Para a correção local de cilindros de uma cópia antiga, compare o sino e o caldeirão com o lugar atualizado. O módulo `CityBuilder` só gera peças quando `Build()` é chamado. Reaplicar a fonte via Rojo é suficiente para futuras gerações. Em 14/12/2026, as duas peças do lugar original foram corrigidas seletivamente no Studio.
 
+### Gerar a fundação do arquipélago
+
+Na cópia local sincronizada, execute em Edit pela barra de comandos:
+
+```luau
+local World = game:GetService("ServerScriptService").World
+require(World.ArchipelagoBuilder).Build()
+```
+
+O gerador cria `Workspace.Arquipelago` com as cinco ilhas, biomas, portos,
+criptas, arenas, spawns e a rota de fuga do Inferno. Mantenha a cidade existente.
+A configuração de coordenadas fica em `ArchipelagoConfig.luau`. Repetir o
+comando na mesma cópia retorna a pasta já criada. Valide em Play antes de
+transferir a geometria ou a arte para o lugar principal.
+
 ### PASSO 3 — Integrar os PNGs
 
 `assets/tiles/` fornece os arquivos de arte e metadados para a ferramenta de mapa. O projeto Rojo de backend mapeia scripts, e nenhum dos projetos atuais mapeia PNGs de `assets/tiles/`. O Coder 2D/UI define com o Designer o fluxo de importação e os IDs autorizados. Os identificadores de bioma são strings do contrato do mapa.

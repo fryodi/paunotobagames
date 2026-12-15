@@ -36,6 +36,22 @@ local function planar(v)
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+local solidCast = RaycastParams.new()
+solidCast.RespectCanCollide = true
+
+function EnemyAI.HasClearPath(from, to)
+	local offset = to - from
+	return offset.Magnitude <= 0.001 or workspace:Raycast(from, offset, solidCast) == nil
+end
+
+local function regionalFloor(position)
+	local hit = workspace:Raycast(position + Vector3.yAxis * 2, -Vector3.yAxis * 5, solidCast)
+	if hit and hit.Material ~= Enum.Material.Water and hit.Normal.Y >= 0.65 then
+		return Vector3.new(position.X, hit.Position.Y, position.Z)
+	end
+	return nil
+end
+
 function EnemyAI.new(callbacks)
 	local folder = workspace:FindFirstChild("Enemies")
 	if not folder then
@@ -63,6 +79,12 @@ function EnemyAI:Spawn(typeName, position, arena)
 		return nil
 	end
 
+	if def.Biome then
+		position = regionalFloor(position)
+		if not position then
+			return nil
+		end
+	end
 	local clearance = Vector3.new(def.Radius, def.Height / 2, def.Radius)
 	local center = position + Vector3.new(0, clearance.Y, 0)
 	if not ZoneService.CanSpawnHostile(center, arena ~= nil, clearance) then
@@ -116,9 +138,41 @@ function EnemyAI:Spawn(typeName, position, arena)
 	return enemy
 end
 
+function EnemyAI:WithinArena(enemy, position)
+	local arena = enemy.Arena
+	return not arena
+		or not arena.ZoneId
+		or (
+			ZoneService.GetZone(position).Type == "BossArena"
+			and ZoneService.GetZone(position).Id == arena.ZoneId
+			and planar(position - arena.Center).Magnitude <= arena.Radius
+		)
+end
+
 function EnemyAI:Move(enemy, position)
 	local part = enemy.Part
-	if not ZoneService.CanEngage(part.Position, position, enemy.Clearance) then
+	if enemy.Def.Biome then
+		local feet = regionalFloor(position - Vector3.yAxis * enemy.Clearance.Y)
+		if not feet then
+			return false
+		end
+		position = feet + Vector3.yAxis * enemy.Clearance.Y
+		local travel = planar(position - part.Position)
+		if travel.Magnitude > 0.001 then
+			local steps = math.ceil(travel.Magnitude / 2)
+			for index = 1, steps - 1 do
+				local step = part.Position:Lerp(position, index / steps)
+				if not regionalFloor(step - Vector3.yAxis * enemy.Clearance.Y) then
+					return false
+				end
+			end
+			local body = Vector3.new(enemy.Clearance.X * 2, enemy.Clearance.Y, enemy.Clearance.Z * 2)
+			if workspace:Blockcast(part.CFrame, body, travel, solidCast) then
+				return false
+			end
+		end
+	end
+	if not self:WithinArena(enemy, position) or not ZoneService.CanEngage(part.Position, position, enemy.Clearance) then
 		return false
 	end
 	part.CFrame = CFrame.new(position, position + enemy.Facing)
@@ -183,6 +237,7 @@ function EnemyAI:FindTarget(enemy, characters)
 			dist < bestDist
 			and dist <= enemy.Def.AggroRange
 			and math.abs(entry.Root.Position.Y - pos.Y) <= 6
+			and self:WithinArena(enemy, entry.Root.Position)
 			and ZoneService.CanEngage(pos, entry.Root.Position)
 		then
 			best, bestDist = entry, dist
@@ -310,6 +365,13 @@ function EnemyAI:Step(dt)
 	end
 
 	local characters = next(self.Enemies) and getCharacters() or {}
+	if #characters > 0 then
+		local excluded = {}
+		for _, entry in characters do
+			table.insert(excluded, entry.Root.Parent)
+		end
+		solidCast.FilterDescendantsInstances = excluded
+	end
 	for _, enemy in pairs(self.Enemies) do
 		local part = enemy.Part
 		if part and not enemy.Dead then

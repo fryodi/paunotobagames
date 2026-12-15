@@ -1,6 +1,7 @@
 -- Espelho da classificação para a interface. Combate e spawn consultam ZoneService.
 local Players = game:GetService("Players")
 local ZoneService = require(script.Parent.ZoneService)
+local ProgressionService = require(script.Parent.ProgressionService)
 
 local function setAttribute(player, name, value)
 	if player:GetAttribute(name) ~= value then
@@ -15,6 +16,9 @@ while true do
 		if root and root:IsA("BasePart") then
 			local zone = ZoneService.GetZone(root.Position)
 			local inHell = ZoneService.IsHell(root.Position)
+			if zone.VolumeId and player:GetAttribute("ZoneId") ~= zone.Id then
+				ProgressionService.Discover(player, zone.Id)
+			end
 			setAttribute(player, "ZoneId", zone.Id)
 			setAttribute(player, "ZoneType", zone.Type)
 			setAttribute(player, "ZoneName", zone.Name)

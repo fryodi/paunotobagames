@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(script.Parent.HellConfig)
 local Progress = require(script.Parent.HellProgress)
 local ZoneService = require(script.Parent.ZoneService)
+local studioWithoutDataStore = require(script.Parent.StudioPersistence)
 
 local HellService = {}
 local arrivalTag = "HellArrival"
@@ -18,6 +19,7 @@ local prompts = {}
 local counted = setmetatable({}, { __mode = "k" })
 local random = Random.new()
 local closing = false
+local studioRecords
 
 local store
 local readOptions = Instance.new("DataStoreGetOptions")
@@ -28,10 +30,6 @@ local function key(player)
 end
 
 local function update(player, operation)
-	store = store or DataStoreService:GetDataStore(Config.DataStoreName)
-	if not operation then
-		return Progress.Read(store:GetAsync(key(player), readOptions))
-	end
 	local function transform(value)
 		if operation.Leave then
 			return Progress.Leave(value, operation.Id), { player.UserId }
@@ -44,6 +42,21 @@ local function update(player, operation)
 			return operation.Roll
 		end),
 			{ player.UserId }
+	end
+
+	if studioRecords then
+		local value = studioRecords[player.UserId]
+		if not operation then
+			return Progress.Read(value)
+		end
+		local updated = transform(value)
+		studioRecords[player.UserId] = updated
+		return updated
+	end
+
+	store = store or DataStoreService:GetDataStore(Config.DataStoreName)
+	if not operation then
+		return Progress.Read(store:GetAsync(key(player), readOptions))
 	end
 	return store:UpdateAsync(key(player), transform)
 end
@@ -64,6 +77,9 @@ local function process(player, profile)
 					table.remove(profile.Queue, 1)
 				end
 				backoff = 1
+			elseif not studioRecords and studioWithoutDataStore(result) then
+				studioRecords = {}
+				warn("DataStore infernal indisponível no Studio. O progresso vale somente nesta sessão de Play.")
 			else
 				if backoff == 1 then
 					warn("Progresso infernal indisponível. Repetindo operação: " .. tostring(result))
@@ -204,6 +220,7 @@ local function onCharacter(player, profile, character)
 	if not arrival or arrival == profile.SuppressedArrival or #profile.Queue > 0 then
 		return
 	end
+	character:WaitForChild("HumanoidRootPart", 8)
 	local root = livingCharacter(player, character)
 	local destination = root and entryRoute()
 	if destination then

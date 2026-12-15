@@ -12,23 +12,31 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 1 | Importar e validar SFX originais de combate e trilhas de exploracao e boss | Audiovisual | bloqueado (upload no Studio) | Codex |
 | 2 | Importar e validar o loop original de chuva | Audiovisual | bloqueado (upload no Studio) | Codex |
 | 3 | Neve acumulando no chao | Mundo/clima | aberto | - |
-| 4 | Progressao permanente (DataStore) de skill points e metaprogredito | Servidor | aberto | - |
-| 5 | Balanceamento do boss e curva de dificuldade | Gameplay | aberto | - |
-| 6 | Mais variedade de inimigos, salas e eventos roguelike | Gameplay | aberto | - |
+| 4 | Validar persistência de habilidades, descobertas e chefes entre servidores | Servidor / QA | bloqueado (sem DataStore real em Studio) | Coder |
+| 5 | Balancear os seis chefes e validar a curva das cinco ilhas | Gameplay | fazendo (Coroa do Glaciar validada em Play) | Coder |
+| 6 | Ampliar salas, elites, eventos e recompensas de exploração | Gameplay | fazendo (encontros e criptas da fundação disponíveis) | Coder |
 | 7 | Teste em celular real e revisao de UI responsiva | QA | aberto | - |
 | 8 | Aspecto 3:4 e adaptacao da interface a outras resolucoes | UI | fazendo | opencode |
 | 9 | Zoom dedicado ao "pegar a espada" (evento de equipar) | Camera | aberto | - |
 | 10 | Reflexo realista na agua (hoje Glass + Reflectance) | Mundo/clima | aberto | - |
 | 11 | Rodar `luau-analyze`/testes de sintaxe no CI | QA | aberto | - |
 | 15 | Validar a árvore de habilidades com controle fisico (D-pad, A, B) | UI / QA | aberto | - |
-| 17 | Corrigir o eixo dos cilindros do CityBuilder e aplicar seletivamente às instâncias já geradas | Cidade | aberto | - |
 | 18 | Unificar a stamina de guarda com o estado autoritativo do servidor | Combate | aberto | - |
 | 22 | Salvar o lugar no Studio e publicar a versao com as mudancas da sessao | Mundo | aberto | - |
-| 23 | Aplicar zonas, spawns e Inferno após verificar a cópia integral, e validar em Play | Servidor / QA | feito | Coder |
-| 24 | Ligar volumes, pontos de encontro, ancoragens do Inferno e avisos de transição ao mapa 2D/UI | Mundo / Integração | feito | Coder |
-| 25 | Validar DataStore real, critérios de morte e reconexão entre servidores no Inferno | Servidor / QA | bloqueado (DataStore indisponível) | Coder |
+| 24 | Integrar texturas, navegação visual e avisos de transição no mapa expandido | Mundo / Integração | fazendo (backend validado na cópia de Play) | Coder 2D/UI |
+| 25 | Validar política de mortes e persistência real do Inferno entre servidores | Servidor / QA | bloqueado (DataStore no Studio) | Coder |
 | 26 | Validar em Play Hurt/Death com a espada na mao (sheets armadas) | Animacao / QA | aberto | - |
 | 100 | Lote 1 - Terrenos tileable (11 tiles) | Assets/Design | concluido (integrado) | Designer |
+
+### Fundação jogável do arquipélago
+
+- Depois do salvamento v97, o DataModel original em Edit tinha 99 fontes, 7.901 peças e 14.058 descendentes de `Workspace.City`. As fontes, a hierarquia e a geometria coincidiram na reabertura da cópia `place-101664621992799-pre-expansao-20261214.rbxl`. SHA-256 `72d5af5c242cbf867de876f726f353a164f51972ae2fa1c194cea780f4391122`. O SHA-256 da v90 original também foi revalidado.
+- `ArchipelagoBuilder.Build()` gerou `Workspace.Arquipelago`, com 1.350 descendentes, na cópia `play-expansao-20261214.rbxl`. A fundação cobre cinco ilhas, dez biomas externos, Inferno, cinco portos, cinco criptas, 32 marcadores de encontro e seis chefes. As fases de construção usam o `BiomeTerrainGenerator` entregue pelo Coder 2D/UI. A cidade existente permanece no lugar original da partida.
+- Play na cópia confirmou o primeiro spawn sem hostis, navegação pelo prompt Valdória → Niflheim, porto protegido, `FrostWisp` na tundra e a `GlacierCrown` entrando em fase 2. A morte do chefe concedeu um ponto, e o desbloqueio duplicado de Fúria cobrou apenas uma vez. Os prompts levaram o jogador à cripta e de volta à superfície.
+- Play no mapa expandido também confirmou fuga e respawn após a fuga. Em cenário determinístico de QA, com chance temporária de 100%, quatro mortes causadas por inimigo mantiveram o respawn normal e a quinta levou o personagem aos Portões dos Condenados. Em 21 amostras da rota de fuga havia piso. O prompt devolveu o jogador à cidade e o próximo respawn continuou na cidade. A cópia salva voltou à chance de 25%.
+- A proteção passou a valer também contra as ondas legadas, que ficam no exterior livre. A IA regional valida piso, linha de ataque, colisão do trajeto e raio/identificador de arena. O teste local também estendeu a proteção vertical acima dos telhados, preservando o espaço subterrâneo. A progressão do mundo guarda descobertas, primeira vitória de cada família de chefe e pontos/habilidades em `WorldProgress_v1`. A progressão do Inferno continua em `HellProgress_v1`.
+- O original recusou a API de DataStore anteriormente com `StudioAccessToApisNotAllowed`. A cópia local recusou com `You must publish this place to the web to access DataStore`. A cópia executou o progresso em memória. O teste de gravação e reconexão entre servidores requer um universo de QA separado. A opção de acesso a APIs do lugar principal continuou intacta. Antes do repasse do Studio, a verificação final detectou que as assinaturas das fontes e da geometria da cidade original haviam mudado desde a cópia. Os números de instâncias coincidiram; a expansão foi gravada somente na cópia.
+- Ainda faltam as texturas com IDs autorizados, os avisos no HUD, o acabamento de portos/reinos, rotas marítimas com embarcações e testes de duração e dificuldade de cada chefe. A cópia jogável usa os portos por prompt.
 
 ### Expansão do mundo — auditoria e contrato de zonas
 
@@ -66,13 +74,11 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - [x] Ancoragens HellArrival, HellExit, HellReturn
 - [x] Sistema de famílias de inimigos (11 comuns + 6 chefes)
 - [x] EnemyFamily em atributos (legado EnemyType mantido)
-- [ ] Validação em Play (bloqueado - DataStore indisponível)
+- [ ] Validação da persistência entre servidores (DataStore indisponível no Studio)
 
 #### Próximos passos:
-1. Criar volumes de bioma no Studio (coordenadas a definir)
-2. Posicionar marcadores RegionalEnemySpawn
-3. Configurar HellArrival/HellExit/HellReturn
-4. Validar em Play quando DataStore estiver disponível
+1. Validar texturas e avisos na fundação jogável
+2. Validar persistência num universo de QA separado
 
 ### Contratos de encontros regionais e Inferno
 
@@ -82,6 +88,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - O Inferno usa volumes no mesmo lugar e ancoragens `HellArrival`, `HellExit` e `HellReturn` opcionais para retorno customizado. Aceitam peças ancoradas ou attachments em peças ancoradas. A chegada e o retorno representam a posição da raiz, com piso até 7 studs abaixo. Sem retorno customizado, vale o `Workspace.SpawnLocation` protegido. A saída é um prompt gerado pelo servidor e depende de alcance e linha livre, sem exigir derrotar chefe. Reserve o spawn padrão para o mundo normal.
 - Em `HellConfig`, o ciclo tem cinco mortes e chance inicial de 25%. Conta somente dano letal de combate confirmado no servidor, uma vez por personagem, fora da proteção e do Inferno. Resets e mortes ambientais ficam de fora. `HellProgress_v1` grava contador e chegada com `UpdateAsync`; a visita é recuperada ao reconectar e termina na fuga ou morte no Inferno. Sem confirmação da gravação ou rota válida, o respawn permanece no mundo normal. Operações pendentes são retomadas enquanto o servidor estiver ativo, inclusive nas reconexões locais. Uma indisponibilidade que persista até o encerramento ainda pode perder operações sem confirmação.
 - Evidência local: 67 verificações em Lune com os módulos reais, geometria Roblox e simuladores de serviços. Cobertura de sorteio determinístico, repetição, falha de gravação, reconexão em trânsito, saída bloqueada à distância, retorno de emergência, proteção de fronteira, famílias e chefe. StyLua passou nos arquivos tocados e o Selene direcionado reportou 0 erros, 0 avisos e 0 erros de análise sintática. O Selene integral continua com o erro legado em `Client/AvatarHider`, 42 avisos e 0 erros de análise sintática na base e na entrega. O build Rojo passou. A validação em Play, a navegação da IA sobre o terreno expandido e o DataStore real seguem pendentes. A publicação do lugar fica sob controle do usuário.
+
+- Na base `ae6551d`, Selene integral apontou 3 erros, 39 avisos e zero erros de parsing. Com a expansão, permaneceu o erro legado em `Client/AvatarHider`, com 34 avisos e zero erros de parsing. Os scripts alterados passaram no Selene direcionado. StyLua integral e os dois builds do Rojo passaram.
 
 ### Estado da auditoria e do riposte
 
@@ -118,6 +126,9 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Os recortes de minimapa, moedas, diálogo, pausa e menu inicial estão na pasta de arte. Essas telas ainda dependem de integração com os sistemas do jogo.
 
 ## Concluido
+
+- **#17** — A versão 97 corrigiu a orientação do sino, do caldeirão e do gerador de cilindros. A cidade existente conservou 14.058 descendentes.
+- **#23** — Integração inicial de zonas, spawns e saída do Inferno preservada na versão 97. A expansão ganhou uma cópia integral posterior e um mapa jogável separado.
 
 - HUD de aviso e tela de morte ajustados: o aviso (arte nativa 424x96) era espremido em 380x34 e ficava esticado na horizontal; agora a proporção é travada na da arte (`UIAspectRatioConstraint`, 380x86 no desktop), então ele cresce para cima e para baixo. Na tela de morte, a arte 266x163 não tinha madeira na borda de baixo; a faixa superior da própria arte é espelhada (girada 180°) no rodapé do painel de 188 px, fechando a moldura, e o título subiu para dentro do quadro. Geometria conferida em Play: aviso 379,8x86 e faixa inferior 266x29 em y=159 com recorte (0,21).
 
@@ -189,7 +200,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - [x] Ancoragens HellArrival, HellExit, HellReturn
 - [x] Sistema de famílias de inimigos (11 comuns + 6 chefes)
 - [x] EnemyFamily em atributos (legado EnemyType mantido)
-- [ ] Validação em Play (bloqueado - DataStore indisponível)
+- [ ] Validação da persistência entre servidores (DataStore indisponível no Studio)
 
 **Biomas suportados:** Plains, TemperateForest, Tundra, SnowyMountains, Desert, AridCanyons, Swamp, CorruptedForest, VolcanicLands, CrystalLands, Hell
 
@@ -232,7 +243,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 **Novo artefato criado:**
 - `BiomeTerrainGenerator.luau` - Gerador de terrenos por bioma
-- Carrega tiles automaticamente via EditableImage
+- Usa IDs Roblox autorizados para texturas, quando configurados
 
 **Passos concluídos:**
 1. ✅ Assets verificados e organizados
@@ -267,7 +278,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 **Fluxo CODER:**
 1. Verificar backup integral do place 101664621992799
-2. `rojo push` ou criar assets manualmente
+2. Usar `rojo serve backend.project.json` para fontes e o fluxo de importação autorizado para os PNGs
 3. Configurar volumes de bioma (coordenadas a definir)
 4. Posicionar marcadores RegionalEnemySpawn
 5. Configurar HellArrival/HellExit/HellReturn

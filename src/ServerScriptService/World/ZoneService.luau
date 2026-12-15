@@ -24,7 +24,6 @@ local overworld = table.freeze({
 local volumes = {}
 local protectedVolumes = {}
 local hellVolumes = {}
-local encounters = {}
 local mapVolumeTag = "ZoneVolume"
 local initialCityVolumeId = "cidade_inicial"
 
@@ -36,7 +35,7 @@ local function isFiniteVector(vector)
 	return isFinite(vector.X) and isFinite(vector.Y) and isFinite(vector.Z)
 end
 
-local function intersects(volume, from, to, padding)
+local function clipSegment(volume, from, to, padding)
 	local origin = volume.CFrame:PointToObjectSpace(from)
 	local target = volume.CFrame:PointToObjectSpace(to)
 	local delta = target - origin
@@ -65,7 +64,18 @@ local function intersects(volume, from, to, padding)
 		return first <= last
 	end
 
-	return clip(origin.X, delta.X, bounds.X) and clip(origin.Y, delta.Y, bounds.Y) and clip(origin.Z, delta.Z, bounds.Z)
+	if
+		clip(origin.X, delta.X, bounds.X)
+		and clip(origin.Y, delta.Y, bounds.Y)
+		and clip(origin.Z, delta.Z, bounds.Z)
+	then
+		return first, last
+	end
+	return nil, nil
+end
+
+local function intersects(volume, from, to, padding)
+	return clipSegment(volume, from, to, padding) ~= nil
 end
 
 function ZoneService.RegisterVolume(id, definition)
@@ -135,34 +145,6 @@ function ZoneService.GetZone(position)
 	return best or overworld
 end
 
--- Encontros controlados pelo servidor (ondas de combate). Dentro do raio do encontro a
--- proteção territorial não bloqueia o combate; fora dele as regras normais continuam.
-function ZoneService.BeginEncounter(id, center, radius)
-	encounters[id] = { Center = center, Radius = radius }
-end
-
-function ZoneService.UpdateEncounter(id, center, radius)
-	local encounter = encounters[id]
-	if encounter then
-		encounter.Center = center
-		encounter.Radius = radius
-	end
-end
-
-function ZoneService.EndEncounter(id)
-	encounters[id] = nil
-end
-
-local function insideEncounter(position)
-	for _, encounter in pairs(encounters) do
-		local delta = Vector3.new(position.X - encounter.Center.X, 0, position.Z - encounter.Center.Z)
-		if delta.Magnitude <= encounter.Radius then
-			return true
-		end
-	end
-	return false
-end
-
 -- A interseção também bloqueia pontos externos em lados opostos de uma zona protegida.
 function ZoneService.CanHostileTraverse(from, to, clearance)
 	if not isFiniteVector(from) or not isFiniteVector(to) then
@@ -170,10 +152,7 @@ function ZoneService.CanHostileTraverse(from, to, clearance)
 	end
 	for _, volume in pairs(protectedVolumes) do
 		if intersects(volume, from, to, clearance or Vector3.zero) then
-			-- A exceção das ondas legadas vale somente na cidade original.
-			if volume.VolumeId ~= initialCityVolumeId or not (insideEncounter(from) and insideEncounter(to)) then
-				return false
-			end
+			return false
 		end
 	end
 	return true
@@ -202,20 +181,50 @@ function ZoneService.CanEngage(from, to, clearance)
 				return false
 			end
 		end
+		return true
 	end
-	return true
+
+	-- Uma rota entre dois volumes infernais deve permanecer coberta pela dimensão.
+	local spans = {}
+	for _, volume in hellVolumes do
+		local first, last = clipSegment(volume, from, to, Vector3.zero)
+		if first then
+			if first == 0 and last == 1 then
+				return true
+			end
+			table.insert(spans, { first, last })
+		end
+	end
+	table.sort(spans, function(a, b)
+		return a[1] < b[1]
+	end)
+	local covered = 0
+	for _, span in spans do
+		if span[1] > covered then
+			return false
+		end
+		covered = math.max(covered, span[2])
+	end
+	return covered == 1
 end
 
 function ZoneService.CanSpawnHostile(position, controlled, clearance)
 	if not ZoneService.CanHostileTraverse(position, position, clearance) then
 		return false
 	end
-	-- Spawn controlado dentro do encontro da onda é permitido mesmo em zona protegida.
-	if controlled and insideEncounter(position) then
-		return true
-	end
 	local policy = ZoneService.GetZone(position).Policy
 	return policy.Spawn == "Open" or (policy.Spawn == "Controlled" and controlled == true)
+end
+
+-- Ondas de treino ocupam apenas o exterior sem conteúdo autoral.
+function ZoneService.CanPlaceLegacyArena(center, radius)
+	local margin = Vector3.new(radius, 6, radius)
+	for _, volume in volumes do
+		if intersects(volume, center, center, margin) then
+			return false
+		end
+	end
+	return true
 end
 
 -- A cidade persistida tem a muralha em X/Z ±165. Esta adaptação só registra regras,
@@ -224,8 +233,8 @@ if Workspace:FindFirstChild("City") then
 	ZoneService.RegisterVolume(initialCityVolumeId, {
 		Name = "Cidade inicial",
 		Type = "InhabitedKingdom",
-		CFrame = CFrame.new(0, 12, 0),
-		Size = Vector3.new(330, 32, 330),
+		CFrame = CFrame.new(0, 44, 0),
+		Size = Vector3.new(330, 112, 330),
 	})
 end
 

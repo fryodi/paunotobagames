@@ -2,19 +2,12 @@
 	BiomeTerrainGenerator - gera terrenos com tiles do Lote 1
 	Compatibilidade: Pixel art 16-bit, paleta terrosa, iluminação chapada
 	Uso: BiomeTerrainGenerator.Generate() ou ZoneService para spawn por bioma
+
+	NOTA: Este gerador CRIA peças de terreno baseadas em biomas.
+	Para texturas reais dos tiles, use Decal com AssetId.
 --]]
 
 local BiomeTerrainGenerator = {}
-
--- Carregar tileset
-local TILESET
-local function loadTileset()
-	local tilesetPath = "assets/tiles/tileset.lua"
-	local tileData = readfile(tilesetPath)
-	if tileData then
-		TILESET = loadstring(tileData)()
-	end
-end
 
 -- Configuração de biomas com coordenadas e texturas
 local BIOME_CONFIG = {
@@ -39,7 +32,7 @@ local BIOME_CONFIG = {
 		name = "Deserto Árido",
 		color = Color3.fromRGB(210, 180, 140),
 	},
-	Canyons = {
+	AridCanyons = {
 		name = "Cânions",
 		color = Color3.fromRGB(160, 85, 41),
 	},
@@ -51,7 +44,7 @@ local BIOME_CONFIG = {
 		name = "Floresta Corrompida",
 		color = Color3.fromRGB(10, 10, 10),
 	},
-	Volcanic = {
+	VolcanicLands = {
 		name = "Terras Vulcânicas",
 		color = Color3.fromRGB(74, 74, 74),
 	},
@@ -63,6 +56,21 @@ local BIOME_CONFIG = {
 		name = "Inferno",
 		color = Color3.fromRGB(138, 0, 0),
 	},
+}
+
+-- AssetId dos tiles - substituir pelos IDs corretos após upload no Studio
+local TILE_ASSET_IDS = {
+	grass = "rbxassetid://1", -- TODO: substituir pelo ID real
+	forest_ground = "rbxassetid://1",
+	snow = "rbxassetid://1",
+	mountain_rock = "rbxassetid://1",
+	sand = "rbxassetid://1",
+	canyon_rock = "rbxassetid://1",
+	swamp_mud = "rbxassetid://1",
+	corrupted_soil = "rbxassetid://1",
+	ash = "rbxassetid://1",
+	crystal = "rbxassetid://1",
+	hell_ash = "rbxassetid://1",
 }
 
 -- Gerar um bloco de terreno para um bioma específico
@@ -85,38 +93,25 @@ function BiomeTerrainGenerator.GenerateTerrainCell(parent, position, biomeName, 
 	groundPart.Color = config.color
 	groundPart.Parent = parent
 
-	-- Aplicar textura do bioma se disponível
-	if TILESET and TILESET.folder_paths then
-		local tileKey = string
-			.lower(biomeName)
-			:gsub(" ", "_")
-			:gsub("Snowy", "snowy")
-			:gsub("Temperate", "temperate")
-			:gsub("Corrupted", "corrupted")
-			:gsub("Crystal", "crystal")
-		local pathFunc = TILESET.folder_paths[tileKey] or TILESET.folder_paths[tileKey .. "_tile"]
-		if pathFunc then
-			-- Criar SurfaceGui para aplicação da textura
-			local surfaceGui = Instance.new("SurfaceGui")
-			surfaceGui.Name = "TerrainTexture"
-			surfaceGui.Face = Enum.NormalId.Top
-			surfaceGui.Adornee = groundPart
-			surfaceGui.AlwaysOnTop = false
+	-- Aplicar textura do bioma se asset ID existir
+	local tileKey = string
+		.lower(biomeName)
+		:gsub(" ", "_")
+		:gsub("Snowy", "snowy")
+		:gsub("Temperate", "temperate")
+		:gsub("Corrupted", "corrupted")
+		:gsub("Crystal", "crystal")
+		:gsub("Arid", "arid")
+		:gsub("Volcanic", "volcanic")
+	local assetId = TILE_ASSET_IDS[tileKey] or TILE_ASSET_IDS[tileKey .. "_tile"]
 
-			local imageLabel = Instance.new("ImageLabel")
-			imageLabel.Name = "TerrainTile"
-			imageLabel.BackgroundTransparency = 1
-			imageLabel.Image = "rbxasset://assets/tiles/" .. pathFunc
-			imageLabel.Size = UDim2.new(1, 0, 1, 0)
-			imageLabel.Position = UDim2.new(0, 0, 0, 0)
-
-			-- Configurações de pixel
-			imageLabel.ScaleType = Enum.ScaleType.Fixup
-			imageLabel.ImageRectSize = UDim2.new(0, 16, 0, 16)
-
-			imageLabel.Parent = surfaceGui
-			surfaceGui.Parent = groundPart
-		end
+	if assetId and assetId ~= "rbxassetid://1" then
+		-- Criar Decal para aplicação da textura (mais compatível que ImageLabel)
+		local decal = Instance.new("Decal")
+		decal.Name = "TerrainTexture"
+		decal.Face = Enum.NormalId.Top
+		decal.Texture = assetId
+		decal.Parent = groundPart
 	end
 
 	return groundPart
@@ -131,16 +126,16 @@ function BiomeTerrainGenerator.GenerateBiomeRegion(parent, biomeName, params)
 	local density = params.density or 0.7
 
 	local count = 0
-	local totalCells = (radius * 2 / cellSize) ^ 2
 
 	for x = -radius, radius, cellSize do
 		for z = -radius, radius, cellSize do
-			local pos = Vector3.new(x, 0, z)
+			local localPos = Vector3.new(x, 0, z)
+			local pos = center + localPos
 
 			-- Verificar se está dentro do raio
 			if Vector2.new(x, z).Magnitude <= radius then
 				if math.random() < density then
-					local success, err = pcall(function()
+					local success, _ = pcall(function()
 						BiomeTerrainGenerator.GenerateTerrainCell(
 							parent,
 							pos,
@@ -159,8 +154,5 @@ function BiomeTerrainGenerator.GenerateBiomeRegion(parent, biomeName, params)
 	print("Gerado terreno para " .. biomeName .. ": " .. count .. " blocos")
 	return count
 end
-
--- Carregar tileset na inicialização
-loadTileset()
 
 return BiomeTerrainGenerator

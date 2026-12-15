@@ -1,0 +1,52 @@
+-- Cada ilha expõe dois biomas. A cidade existente continua sendo o centro de Valdória.
+return table.freeze({
+	TerrainCell = 16,
+	Islands = {
+		{
+			Id = "valdoria",
+			Name = "Valdória",
+			Center = Vector3.new(0, 0, -352),
+			Biomes = { "Plains", "TemperateForest" },
+			Names = { "Campos de Valdória", "Bosque das Raízes" },
+			Type = "Overworld",
+			Boss = "RootRegent",
+		},
+		{
+			Id = "niflheim",
+			Name = "Niflheim",
+			Center = Vector3.new(-1440, 0, -560),
+			Biomes = { "Tundra", "SnowyMountains" },
+			Names = { "Tundra de Niflheim", "Cordilheira Glacial" },
+			Type = "Overworld",
+			Boss = "GlacierCrown",
+		},
+		{
+			Id = "solaria",
+			Name = "Solária",
+			Center = Vector3.new(1440, 0, -560),
+			Biomes = { "AridCanyons", "Desert" },
+			Names = { "Cânions de Solária", "Deserto das Coroas" },
+			Type = "DevastatedKingdom",
+			Boss = "DuneSovereign",
+		},
+		{
+			Id = "umbrafell",
+			Name = "Umbrafell",
+			Center = Vector3.new(-1440, 0, 720),
+			Biomes = { "Swamp", "CorruptedForest" },
+			Names = { "Brejo de Umbrafell", "Floresta dos Ocos" },
+			Type = "DevastatedKingdom",
+			Boss = "RotAbbess",
+		},
+		{
+			Id = "ignarion",
+			Name = "Ignárion",
+			Center = Vector3.new(1440, 0, 720),
+			Biomes = { "VolcanicLands", "CrystalLands" },
+			Names = { "Campos de Cinza", "Jardim do Prisma" },
+			Type = "Overworld",
+			Boss = "PrismForger",
+		},
+	},
+	Hell = { Center = Vector3.new(0, 0, 1600), Boss = "ChainKeeper" },
+})
