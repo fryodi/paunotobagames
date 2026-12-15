@@ -24,6 +24,7 @@ local overworld = table.freeze({
 local volumes = {}
 local protectedVolumes = {}
 local hellVolumes = {}
+local encounters = {}
 local mapVolumeTag = "ZoneVolume"
 local initialCityVolumeId = "cidade_inicial"
 
@@ -145,6 +146,34 @@ function ZoneService.GetZone(position)
 	return best or overworld
 end
 
+-- Encontros controlados pelo servidor (ondas de combate). Dentro do raio do encontro a
+-- proteção territorial não bloqueia o combate; fora dele as regras normais continuam.
+function ZoneService.BeginEncounter(id, center, radius)
+	encounters[id] = { Center = center, Radius = radius }
+end
+
+function ZoneService.UpdateEncounter(id, center, radius)
+	local encounter = encounters[id]
+	if encounter then
+		encounter.Center = center
+		encounter.Radius = radius
+	end
+end
+
+function ZoneService.EndEncounter(id)
+	encounters[id] = nil
+end
+
+local function insideEncounter(position)
+	for _, encounter in pairs(encounters) do
+		local delta = Vector3.new(position.X - encounter.Center.X, 0, position.Z - encounter.Center.Z)
+		if delta.Magnitude <= encounter.Radius then
+			return true
+		end
+	end
+	return false
+end
+
 -- A interseção também bloqueia pontos externos em lados opostos de uma zona protegida.
 function ZoneService.CanHostileTraverse(from, to, clearance)
 	if not isFiniteVector(from) or not isFiniteVector(to) then
@@ -152,7 +181,9 @@ function ZoneService.CanHostileTraverse(from, to, clearance)
 	end
 	for _, volume in pairs(protectedVolumes) do
 		if intersects(volume, from, to, clearance or Vector3.zero) then
-			return false
+			if not (insideEncounter(from) and insideEncounter(to)) then
+				return false
+			end
 		end
 	end
 	return true
@@ -212,15 +243,21 @@ function ZoneService.CanSpawnHostile(position, controlled, clearance)
 	if not ZoneService.CanHostileTraverse(position, position, clearance) then
 		return false
 	end
+	-- Spawn controlado dentro do encontro da onda é permitido mesmo em zona protegida.
+	if controlled and insideEncounter(position) then
+		return true
+	end
 	local policy = ZoneService.GetZone(position).Policy
 	return policy.Spawn == "Open" or (policy.Spawn == "Controlled" and controlled == true)
 end
 
--- Ondas de treino ocupam apenas o exterior sem conteúdo autoral.
+-- Ondas de treino ocupam apenas o exterior sem conteúdo autoral. A cidade inicial
+-- é a exceção: o encontro controlado da onda (BeginEncounter) já libera o combate
+-- dentro dela, e é onde o jogador começa.
 function ZoneService.CanPlaceLegacyArena(center, radius)
 	local margin = Vector3.new(radius, 6, radius)
 	for _, volume in volumes do
-		if intersects(volume, center, center, margin) then
+		if volume.VolumeId ~= initialCityVolumeId and intersects(volume, center, center, margin) then
 			return false
 		end
 	end

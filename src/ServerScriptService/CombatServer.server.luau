@@ -79,6 +79,7 @@ local function arenaCenter()
 end
 
 local function endArena()
+	ZoneService.EndEncounter("wave")
 	runState.arena = nil
 end
 
@@ -697,6 +698,9 @@ end)
 local function startRun(center)
 	enemyAI:Clear()
 	runState.arena = { Center = center, Radius = Config.Arena.Radius }
+	-- O encontro controlado libera o combate da onda dentro de zonas protegidas
+	-- (a cidade inicial) enquanto ela durar.
+	ZoneService.BeginEncounter("wave", center, Config.Arena.Radius)
 	runState.active = true
 	runState.waveIndex = 0
 	startWave(1)
