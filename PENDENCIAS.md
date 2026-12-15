@@ -131,6 +131,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 ## Concluido
 
+- Congelamento ao andar: o `PlayerController` do lugar havia sido trocado por um rewrite experimental ("Minecraft Dungeons Style", R15 visível) que chamava `CFrame.Orientation` (propriedade inexistente) a cada frame em movimento. O erro abortava o laço de render antes de atualizar câmera e sprite; ao soltar a tecla, o próximo frame voltava e a posição pulava. Restaurado no lugar o `PlayerController` do repositório (sem `.Orientation` e sem `_rotateToDirection`), compatível com o personagem pixel art. Não foi possível revalidar em Play nesta sessão porque as sessões de Play encerram sozinhas no ambiente.
+
 - **#29** — MainMenu removido: o jogo agora inicia direto sem o menu de abertura. O `ClientMain` cria a aparência padrão via `ProfileConfig.BuildSkin(ProfileConfig.DefaultSkin)` e habilita o `InputContext` imediatamente. Validado em Play: o `PlayerGui` não contém mais o `ScreenGui "MainMenu"`; apenas `Freecam`, `HelpOverlay`, `InventoryHud`, `LootMenu`.
 
 - **#17** — A versão 97 corrigiu a orientação do sino, do caldeirão e do gerador de cilindros. A cidade existente conservou 14.058 descendentes.
