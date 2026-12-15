@@ -289,6 +289,21 @@ function AudioController:PlaySwordDraw()
 	self:_playFromPool(self.SwordDraw)
 end
 
+-- Cartas de tarô ------------------------------------------------------------
+-- Leque de cartas: whooshes curtos em sequência rápida. O pool permite sobrepor,
+-- então o som toca na hora em vez de esperar o anterior terminar.
+function AudioController:PlayCardFan()
+	for i = 1, 4 do
+		task.delay((i - 1) * 0.04, function()
+			self:_playFromPool(self.SwordLight, 1.22 + i * 0.07)
+		end)
+	end
+end
+
+function AudioController:PlayCardHover()
+	self:_playFromPool(self.SwordLight, 1.5 + math.random() * 0.12)
+end
+
 -- Sons da coleta de item ---------------------------------------------------
 function AudioController:PlayPickupSparkle()
 	self.PickupSparkle:Play()

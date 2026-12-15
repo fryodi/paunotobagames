@@ -343,6 +343,11 @@ function TarotCards.new(choiceRemote, audio)
 	row.Parent = overlay
 	self.Row = row
 
+	-- o painel fica dentro da fileira com ZIndex abaixo da carta em foco (8)
+	-- e acima das outras (1), para nunca cobrir a carta que está sendo lida
+	info.Parent = row
+	info.ZIndex = 4
+
 	for index = 1, 3 do
 		local card = Instance.new("CanvasGroup")
 		card.Name = "Card" .. index
@@ -476,17 +481,20 @@ function TarotCards:_hover(index, on)
 		local card = self.Cards[index].Frame
 		local cardPos, cardSize = card.AbsolutePosition, card.AbsoluteSize
 		local viewport = self.Gui.AbsoluteSize
-		local left = cardPos.X + cardSize.X + 20
+		-- a carta em foco cresce 1,14x; usa o tamanho já ampliado para não cobrir o painel
+		local hoveredW = cardSize.X * 1.14
+		local left = cardPos.X + hoveredW + 20
 		if left + PANEL_W > viewport.X - 20 then
 			left = cardPos.X - PANEL_W - 20
 		end
 		left = math.clamp(left, 20, math.max(20, viewport.X - PANEL_W - 20))
+		local rowPos = self.Row.AbsolutePosition
 		self.InfoPanel.AnchorPoint = Vector2.new(0, 0.5)
-		self.InfoPanel.Position = UDim2.fromOffset(left, cardPos.Y + cardSize.Y / 2)
+		self.InfoPanel.Position = UDim2.fromOffset(left - rowPos.X, cardPos.Y + cardSize.Y / 2 - rowPos.Y)
 		self.InfoPanel.Visible = true
 		TweenService:Create(self.InfoPanel, FAST, { GroupTransparency = 0 }):Play()
 		if self.Audio then
-			self.Audio:PlayPickupSparkle()
+			self.Audio:PlayCardHover()
 		end
 	end
 
@@ -578,7 +586,7 @@ function TarotCards:Show(data)
 	}):Play()
 
 	if self.Audio then
-		self.Audio:PlayAchievement()
+		self.Audio:PlayCardFan()
 	end
 
 	self.Subtitle.Text = Players.LocalPlayer.UserId == self.Owner and "escolha uma carta"
