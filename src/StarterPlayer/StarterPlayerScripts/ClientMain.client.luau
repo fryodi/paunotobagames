@@ -43,7 +43,7 @@ local InventoryHud = require(Client:WaitForChild("InventoryHud"))
 local LootMenu = require(Client:WaitForChild("LootMenu"))
 local WallFade = require(Client:WaitForChild("WallFade"))
 local WorldItems = require(Client:WaitForChild("WorldItems"))
-local CharacterCustomizer = require(Client:WaitForChild("CharacterCustomizer"))
+local MainMenu = require(Client:WaitForChild("MainMenu"))
 local TarotCards = require(Client:WaitForChild("TarotCards"))
 
 -- Interface padrao do Roblox atrapalha a identidade visual (lista de jogadores, vida, mochila)
@@ -91,10 +91,6 @@ end
 local inputContext = ReplicatedStorage:WaitForChild("Input"):WaitForChild("GameplayContext")
 inputContext.Enabled = true
 
--- Tela inicial: monta o personagem (2 slots, sem genero) antes de entrar no mundo.
-local customizer = CharacterCustomizer.new(Client, inputContext)
-local appearance = customizer:Run()
-
 local slot1Action = inputContext:WaitForChild("Slot1")
 local armed = false -- espada na mão (botão 1)
 local slot1WasDown = false
@@ -117,6 +113,12 @@ local worldItems = WorldItems.new(Config, inputContext)
 local playerController = PlayerController.new(Config, inputContext, stamina)
 local audio = AudioController.new(Config, player)
 audio:Start()
+
+-- Menu principal no lugar da antiga personalização: só retorna quando o jogador aperta Jogar.
+inputContext.Enabled = false
+local mainMenu = MainMenu.new(Config, audio)
+local appearance = mainMenu:Run()
+inputContext.Enabled = true
 
 local spriteRenderer, animator, grassImage
 local built = pcall(function()

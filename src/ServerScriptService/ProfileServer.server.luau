@@ -1,0 +1,288 @@
+--[[
+	ProfileServer - perfil persistente do jogador usado pelo menu principal.
+	Guarda nome, vida, mana, nível, skin e configurações no DataStore e espelha
+	em atributos para o cliente. A vida base vira o teto do personagem no combate.
+]]
+
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ProfileConfig = require(ReplicatedStorage.Shared.ProfileConfig)
+
+local STORE_NAME = "PlayerProfile_v1"
+local SCOPE = "v1"
+local store = DataStoreService:GetDataStore(STORE_NAME, SCOPE)
+local profiles = {}
+local assigned = setmetatable({}, { __mode = "k" })
+local saving = {}
+
+-- Remotes ---------------------------------------------------------------------
+local folder = ReplicatedStorage:FindFirstChild("Profile")
+if not folder then
+	folder = Instance.new("Folder")
+	folder.Name = "Profile"
+	folder.Parent = ReplicatedStorage
+end
+local function getRemote(name, className)
+	local remote = folder:FindFirstChild(name)
+	if not remote then
+		remote = Instance.new(className or "RemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+	end
+	return remote
+end
+local SaveRemote = getRemote("Save")
+local PlayRemote = getRemote("Play")
+local ReadyRemote = getRemote("Ready")
+local LeaveRemote = getRemote("Leave")
+
+------------------------------------------------------------------------------ dados
+
+local function copy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for key, item in pairs(value) do
+		out[key] = copy(item)
+	end
+	return out
+end
+
+local function sanitize(profile)
+	profile.Name = type(profile.Name) == "string" and profile.Name:sub(1, 24) or ""
+	profile.Level = math.clamp(math.floor(tonumber(profile.Level) or 1), 1, 999)
+	profile.Xp = math.max(0, math.floor(tonumber(profile.Xp) or 0))
+	profile.Health = math.clamp(math.floor(tonumber(profile.Health) or 0), 0, 9999)
+	profile.Mana = math.clamp(math.floor(tonumber(profile.Mana) or 0), 0, 9999)
+	profile.Created = profile.Created == true
+	profile.Started = profile.Started == true
+	local settings = type(profile.Settings) == "table" and profile.Settings or {}
+	profile.Settings = {
+		Graphics = settings.Graphics == "Light" and "Light" or "Normal",
+		MasterVolume = math.clamp(tonumber(settings.MasterVolume) or 1, 0, 1),
+		MobsVolume = math.clamp(tonumber(settings.MobsVolume) or 1, 0, 1),
+		HideNicknames = settings.HideNicknames == true,
+	}
+	if type(profile.Skin) ~= "table" then
+		profile.Skin = copy(ProfileConfig.DefaultSkin)
+	end
+	return profile
+end
+
+local function freshProfile(player)
+	local profile = copy(ProfileConfig.Defaults)
+	profile.Name = player.DisplayName
+	return sanitize(profile)
+end
+
+local function publish(player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	player:SetAttribute("ProfileCreated", profile.Created)
+	player:SetAttribute("ProfileStarted", profile.Started)
+	player:SetAttribute("ProfileName", profile.Name)
+	player:SetAttribute("ProfileLevel", profile.Level)
+	player:SetAttribute("ProfileXp", profile.Xp)
+	player:SetAttribute("ProfileHealth", profile.Health)
+	player:SetAttribute("ProfileMana", profile.Mana)
+	player:SetAttribute("ProfileSkin", HttpService:JSONEncode(profile.Skin))
+	player:SetAttribute("ProfileGraphics", profile.Settings.Graphics)
+	player:SetAttribute("ProfileMasterVolume", profile.Settings.MasterVolume)
+	player:SetAttribute("ProfileMobsVolume", profile.Settings.MobsVolume)
+	player:SetAttribute("ProfileHideNicknames", profile.Settings.HideNicknames)
+	player:SetAttribute("BaseMaxHealth", profile.Started and profile.Health or nil)
+	Players.NameDisplayDistance = profile.Settings.HideNicknames and 0 or 100
+end
+
+local function save(player)
+	local profile = profiles[player]
+	if not profile or saving[player] then
+		return
+	end
+	saving[player] = true
+	task.spawn(function()
+		local ok, err = pcall(function()
+			store:SetAsync("User_" .. player.UserId, profile, { player.UserId })
+		end)
+		saving[player] = nil
+		if not ok then
+			warn("[Perfil] não salvou " .. player.Name .. ": " .. tostring(err))
+		end
+	end)
+end
+
+local function load(player)
+	local ok, data = pcall(function()
+		return store:GetAsync("User_" .. player.UserId)
+	end)
+	local profile
+	if ok and type(data) == "table" then
+		profile = copy(ProfileConfig.Defaults)
+		for key, value in pairs(data) do
+			profile[key] = copy(value)
+		end
+		profile = sanitize(profile)
+	else
+		profile = freshProfile(player)
+		if not ok then
+			warn("[Perfil] DataStore indisponível para " .. player.Name .. "; usando perfil da sessão.")
+		end
+	end
+	profiles[player] = profile
+	publish(player)
+	ReadyRemote:FireClient(player, {
+		Name = profile.Name,
+		Level = profile.Level,
+		Xp = profile.Xp,
+		Health = profile.Health,
+		Mana = profile.Mana,
+		Created = profile.Created,
+		Started = profile.Started,
+		Skin = profile.Skin,
+		Settings = profile.Settings,
+	})
+end
+
+local function assign(player)
+	if assigned[player] then
+		return
+	end
+	assigned[player] = true
+	player:SetAttribute("InMenu", true)
+	player:SetAttribute("InvulnUntil", math.huge)
+	task.spawn(load, player)
+
+	-- experiência: cada ponto de habilidade ganho no jogo vira EXP do perfil
+	local lastPoints = player:GetAttribute("SkillPoints") or 0
+	player:GetAttributeChangedSignal("SkillPoints"):Connect(function()
+		local points = player:GetAttribute("SkillPoints") or 0
+		local gained = math.max(0, points - lastPoints)
+		lastPoints = points
+		local profile = profiles[player]
+		if gained <= 0 or not profile then
+			return
+		end
+		profile.Xp += gained * 40
+		local needed = 100 + (profile.Level - 1) * 100
+		while profile.Xp >= needed do
+			profile.Xp -= needed
+			profile.Level += 1
+			needed = 100 + (profile.Level - 1) * 100
+		end
+		publish(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(assign)
+for _, player in ipairs(Players:GetPlayers()) do
+	assign(player)
+end
+
+------------------------------------------------------------------------------ ações do cliente
+
+local function mergeSkin(current, incoming)
+	local skin = copy(ProfileConfig.DefaultSkin)
+	for key, value in pairs(current or {}) do
+		skin[key] = value
+	end
+	if type(incoming) == "table" then
+		local options = ProfileConfig.Skin
+		skin.Tone = math.clamp(math.floor(tonumber(incoming.Tone) or skin.Tone), 1, #options.Tones)
+		skin.HairColor = math.clamp(math.floor(tonumber(incoming.HairColor) or skin.HairColor), 1, #options.HairColors)
+		skin.Shirt = math.clamp(math.floor(tonumber(incoming.Shirt) or skin.Shirt), 1, #options.ShirtColors)
+		skin.Pants = math.clamp(math.floor(tonumber(incoming.Pants) or skin.Pants), 1, #options.PantsColors)
+		local style = tostring(incoming.HairStyle or skin.HairStyle)
+		for _, option in ipairs(options.HairStyles) do
+			if option.Id == style then
+				skin.HairStyle = style
+				break
+			end
+		end
+	end
+	return skin
+end
+
+SaveRemote.OnServerEvent:Connect(function(player, patch)
+	local profile = profiles[player]
+	if not profile or type(patch) ~= "table" then
+		return
+	end
+	if patch.Skin ~= nil then
+		profile.Skin = mergeSkin(profile.Skin, patch.Skin)
+		profile.Created = true
+	end
+	if type(patch.Name) == "string" then
+		profile.Name = patch.Name:sub(1, 24)
+	end
+	if type(patch.Settings) == "table" then
+		local settings = patch.Settings
+		if settings.Graphics ~= nil then
+			profile.Settings.Graphics = settings.Graphics == "Light" and "Light" or "Normal"
+		end
+		if settings.MasterVolume ~= nil then
+			profile.Settings.MasterVolume = math.clamp(tonumber(settings.MasterVolume) or 1, 0, 1)
+		end
+		if settings.MobsVolume ~= nil then
+			profile.Settings.MobsVolume = math.clamp(tonumber(settings.MobsVolume) or 1, 0, 1)
+		end
+		if settings.HideNicknames ~= nil then
+			profile.Settings.HideNicknames = settings.HideNicknames == true
+		end
+	end
+	publish(player)
+	save(player)
+end)
+
+PlayRemote.OnServerEvent:Connect(function(player)	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	if not profile.Started then
+		-- primeira entrada: sorteia os atributos iniciais
+		local health = ProfileConfig.StatRanges.Health
+		local mana = ProfileConfig.StatRanges.Mana
+		profile.Health = math.random(health.Min, health.Max)
+		profile.Mana = math.random(mana.Min, mana.Max)
+		profile.Level = 1
+		profile.Xp = 0
+		profile.Started = true
+		if profile.Name == "" then
+			profile.Name = player.DisplayName
+		end
+	end
+	player:SetAttribute("InMenu", false)
+	player:SetAttribute("InvulnUntil", 0)
+	publish(player)
+	-- aplica a vida sorteada no personagem que já está no mundo
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		local maxHealth = (player:GetAttribute("BaseMaxHealth") or 100)
+			+ (player:GetAttribute("RunHealthBonus") or 0)
+			+ (player:GetAttribute("SkillHealthBonus") or 0)
+		humanoid.MaxHealth = maxHealth
+		humanoid.Health = maxHealth
+	end
+	save(player)
+end)
+
+LeaveRemote.OnServerEvent:Connect(function(player)
+	player:Kick("Até a próxima!")
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	profiles[player] = nil
+end)
+
+game:BindToClose(function()
+	for player in pairs(profiles) do
+		save(player)
+	end
+	task.wait(1)
+end)

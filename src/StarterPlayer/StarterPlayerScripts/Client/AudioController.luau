@@ -139,6 +139,12 @@ function AudioController:Start()
 	for kind, cue in pairs(cfg.Combat) do
 		self.CombatCues[kind] = createPool(folder, output, "Combat" .. kind, original[kind] or cue.Asset, cue.Volume, 2)
 	end
+	-- volume base de cada som, para o controle de volume dos mobs não acumular
+	for _, cue in pairs(self.CombatCues) do
+		for _, sound in ipairs(cue.Players) do
+			sound:SetAttribute("BaseVolume", sound.Volume)
+		end
+	end
 	for i = 1, 2 do
 		self.Chirps[i] = createPlayer(folder, output, "BirdChirp" .. i, cfg.Ambient.BirdAsset, 0, false)
 	end
@@ -251,11 +257,17 @@ function AudioController:StopSearch()
 end
 
 -- Sons da espada -----------------------------------------------------------
-function AudioController:_playFromPool(pool, pitch)
+function AudioController:_playFromPool(pool, pitch, volumeMul)
 	pool.Index = pool.Index % #pool.Players + 1
 	local player = pool.Players[pool.Index]
 	if pitch then
 		player.PlaybackSpeed = pitch
+	end
+	if volumeMul then
+		local base = player:GetAttribute("BaseVolume")
+		if base then
+			player.Volume = base * volumeMul
+		end
 	end
 	player:Play()
 end
@@ -281,7 +293,7 @@ function AudioController:PlayCombatCue(kind, heavy)
 	local pool = self.CombatCues[kind]
 	if pool then
 		local pitch = (not self.Config.Original[kind] and self.Config.Combat[kind].Pitch) or (heavy and 0.86 or 1)
-		self:_playFromPool(pool, pitch * (0.96 + math.random() * 0.08))
+		self:_playFromPool(pool, pitch * (0.96 + math.random() * 0.08), self.MobVolume or 1)
 	end
 end
 
@@ -302,6 +314,18 @@ end
 
 function AudioController:PlayCardHover()
 	self:_playFromPool(self.SwordLight, 1.5 + math.random() * 0.12)
+end
+
+-- Volumes das configurações: geral no dispositivo de saída, mobs nos sons de combate.
+function AudioController:SetMasterVolume(value)
+	self.MasterVolume = math.clamp(value, 0, 1)
+	if self.Output then
+		self.Output.Volume = self.MasterVolume
+	end
+end
+
+function AudioController:SetMobVolume(value)
+	self.MobVolume = math.clamp(value, 0, 1)
 end
 
 -- Sons da coleta de item ---------------------------------------------------

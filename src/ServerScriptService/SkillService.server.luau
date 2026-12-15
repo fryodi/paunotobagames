@@ -45,7 +45,9 @@ local function recompute(player)
 
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		local maxHealth = CombatConfig.Player.MaxHealth + health + (player:GetAttribute("RunHealthBonus") or 0)
+		local maxHealth = (player:GetAttribute("BaseMaxHealth") or CombatConfig.Player.MaxHealth)
+			+ health
+			+ (player:GetAttribute("RunHealthBonus") or 0)
 		local delta = maxHealth - humanoid.MaxHealth
 		humanoid.MaxHealth = maxHealth
 		if delta > 0 then

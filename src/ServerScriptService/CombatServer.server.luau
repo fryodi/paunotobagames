@@ -710,10 +710,12 @@ task.spawn(function()
 	while true do
 		task.wait(0.3)
 		local center = arenaCenter()
+		local firstPlayer = Players:GetPlayers()[1]
+		local inMenu = firstPlayer ~= nil and firstPlayer:GetAttribute("InMenu") == true
 		local eligible = center and ZoneService.CanPlaceLegacyArena(center, Config.Arena.Radius)
 		if runState.active and (not eligible or (center - runState.arena.Center).Magnitude > runState.arena.Radius) then
 			cancelWave()
-		elseif Config.WavesEnabled ~= false and eligible and not runState.active and not runState.cooldown then
+		elseif Config.WavesEnabled ~= false and eligible and not inMenu and not runState.active and not runState.cooldown then
 			startRun(center)
 		end
 		if runState.active and not runState.rewardOpen and runState.waveIndex > 0 then
@@ -747,7 +749,7 @@ end)
 local function onCharacter(player, character)
 	local humanoid = character:WaitForChild("Humanoid")
 	local state = getState(player)
-	humanoid.MaxHealth = P.MaxHealth
+	humanoid.MaxHealth = (player:GetAttribute("BaseMaxHealth") or P.MaxHealth)
 		+ (player:GetAttribute("RunHealthBonus") or 0)
 		+ (player:GetAttribute("SkillHealthBonus") or 0)
 	humanoid.Health = humanoid.MaxHealth
@@ -759,7 +761,7 @@ local function onCharacter(player, character)
 	state.riposteEnemy = nil
 	state.furyUntil = nil
 	player:SetAttribute("FuryDamageMul", nil)
-	player:SetAttribute("InvulnUntil", 0)
+	player:SetAttribute("InvulnUntil", player:GetAttribute("InMenu") and math.huge or 0)
 
 	if Config.WavesEnabled == false then
 		return

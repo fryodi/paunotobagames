@@ -182,6 +182,45 @@ local HEAD_BALD_SIDE = {
 	".SSSSSSSS.",
 }
 
+-- Cabelo por estilo: além do modelo padrão (Curto), acrescenta fios fora da cabeça.
+-- Coordenadas relativas ao canto superior esquerdo da cabeça 10x10.
+local HAIR_EXTRA = {
+	Grande = {
+		Down = { { -1, 2 }, { -1, 3 }, { -1, 4 }, { 10, 2 }, { 10, 3 }, { 10, 4 }, { 1, 10 }, { 2, 10 }, { 3, 10 }, { 4, 10 }, { 5, 10 }, { 6, 10 }, { 7, 10 }, { 8, 10 } },
+		Up = { { -1, 2 }, { -1, 3 }, { -1, 4 }, { 10, 2 }, { 10, 3 }, { 10, 4 }, { 1, 10 }, { 2, 10 }, { 3, 10 }, { 4, 10 }, { 5, 10 }, { 6, 10 }, { 7, 10 }, { 8, 10 } },
+		Left = { { 8, 10 }, { 9, 10 }, { 8, 11 }, { 9, 11 }, { 10, 7 }, { 10, 8 }, { 10, 9 } },
+	},
+	Abaixo = {
+		Down = { { -1, 2 }, { -1, 3 }, { -1, 4 }, { -1, 5 }, { 10, 2 }, { 10, 3 }, { 10, 4 }, { 10, 5 }, { 0, 9 }, { 1, 9 }, { 2, 9 }, { 3, 9 }, { 4, 9 }, { 5, 9 }, { 6, 9 }, { 7, 9 }, { 8, 9 }, { 9, 9 }, { 1, 10 }, { 2, 10 }, { 3, 10 }, { 4, 10 }, { 5, 10 }, { 6, 10 }, { 7, 10 }, { 8, 10 }, { 1, 11 }, { 2, 11 }, { 7, 11 }, { 8, 11 } },
+		Up = { { -1, 2 }, { -1, 3 }, { -1, 4 }, { -1, 5 }, { 10, 2 }, { 10, 3 }, { 10, 4 }, { 10, 5 }, { 0, 9 }, { 1, 9 }, { 2, 9 }, { 3, 9 }, { 4, 9 }, { 5, 9 }, { 6, 9 }, { 7, 9 }, { 8, 9 }, { 9, 9 }, { 1, 10 }, { 2, 10 }, { 3, 10 }, { 4, 10 }, { 5, 10 }, { 6, 10 }, { 7, 10 }, { 8, 10 }, { 1, 11 }, { 2, 11 }, { 7, 11 }, { 8, 11 } },
+		Left = { { 8, 10 }, { 9, 10 }, { 8, 11 }, { 9, 11 }, { 8, 12 }, { 9, 12 }, { 10, 6 }, { 10, 7 }, { 10, 8 }, { 10, 9 }, { 10, 10 } },
+	},
+}
+
+-- Carimba a cabeça já com o estilo de cabelo escolhido no menu.
+local function stampHead(body, look, x, y, direction)
+	local style = look.HairStyle or "Curto"
+	local bald = not look.HasHair or style == "Raspado"
+	local template
+	if direction == "Down" then
+		template = bald and HEAD_BALD_FRONT or HEAD_FRONT
+	elseif direction == "Up" then
+		template = bald and HEAD_BALD_BACK or HEAD_BACK
+	else
+		template = bald and HEAD_BALD_SIDE or HEAD_SIDE
+	end
+	body:Stamp(template, x, y, PAL)
+	if style == "Raspado" then
+		for dx = 3, 6 do
+			body:Set(x + dx, y, PAL.H)
+		end
+	elseif HAIR_EXTRA[style] then
+		for _, pixel in ipairs(HAIR_EXTRA[style][direction] or {}) do
+			body:Set(x + pixel[1], y + pixel[2], PAL.H)
+		end
+	end
+end
+
 -- Corpo "encolhido" do mortal (12x12). Lateral: olhando para a esquerda; girado em 90° a cada quadro.
 local BALL_SIDE = {
 	"..HHHHH.....",
@@ -915,13 +954,7 @@ local function renderFrame(dir, pose, look)
 				look
 			)
 		end
-		local headTemplate
-		if look.HasHair then
-			headTemplate = (dir == "Down") and HEAD_FRONT or HEAD_BACK
-		else
-			headTemplate = (dir == "Down") and HEAD_BALD_FRONT or HEAD_BALD_BACK
-		end
-		body:Stamp(headTemplate, 3 + sway + shift, headTop, PAL)
+		stampHead(body, look, 3 + sway + shift, headTop, dir == "Down" and "Down" or "Up")
 		if pose.raiseArm then
 			drawArmUp(body, 12 + sway + shift, torsoTop + 1)
 			handX, handY = 12 + sway + shift, torsoTop - 8
@@ -940,7 +973,7 @@ local function renderFrame(dir, pose, look)
 			handX, handY =
 				drawArmSide(body, 7 - lean + sway + shift, torsoTop + 1, armRows, nearArm, false, elbowY, look)
 		end
-		body:Stamp(look.HasHair and HEAD_SIDE or HEAD_BALD_SIDE, 3 - lean + sway + shift, headTop, PAL)
+		stampHead(body, look, 3 - lean + sway + shift, headTop, "Left")
 		if pose.raiseArm then
 			drawArmUp(body, 9 - lean + sway + shift, torsoTop + 1)
 			handX, handY = 9 - lean + sway + shift, torsoTop - 8
@@ -1057,7 +1090,7 @@ local function renderRunFrame(dir, index, frames, look, sword)
 		handY = shoulderY + key.nearElbow[2] + key.nearHand[2]
 		drawHand(body, handX, handY, skin, skinShade)
 
-		body:Stamp(look.HasHair and HEAD_SIDE or HEAD_BALD_SIDE, 3 - lean, headTop, PAL)
+		stampHead(body, look, 3 - lean, headTop, "Left")
 		if sword then
 			drawSword(body, handX, handY, 0.9, 0.45, 8) -- espada correndo atrás do corpo
 		end
@@ -1129,13 +1162,7 @@ local function renderRunFrame(dir, index, frames, look, sword)
 		handY = shoulderY + key.elbowR[2] + key.handR[2]
 		drawHand(body, handX, handY, skin, skinShade)
 
-		local headTemplate
-		if look.HasHair then
-			headTemplate = (dir == "Down") and HEAD_FRONT or HEAD_BACK
-		else
-			headTemplate = (dir == "Down") and HEAD_BALD_FRONT or HEAD_BALD_BACK
-		end
-		body:Stamp(headTemplate, 3, headTop, PAL)
+		stampHead(body, look, 3, headTop, dir == "Down" and "Down" or "Up")
 		if sword then
 			drawSword(body, handX, handY, 0, 1, 8)
 		end
