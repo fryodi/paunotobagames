@@ -2,7 +2,7 @@
 	TarotCards - três cartas de taro no fim de cada onda (Fúria, Vigor e Fôlego),
 	desenhadas em pixel art por código, com contagem regressiva de 20 s.
 	Sem escolha a tempo, o servidor sorteia uma carta pelo jogador.
-	Ao passar o mouse a carta se inclina, o fundo embaça e um painel ao lado
+	Ao passar o mouse a carta vem para frente, o fundo embaça e o painel abaixo
 	mostra os detalhes em fonte maior.
 ]]
 
@@ -19,8 +19,9 @@ TarotCards.__index = TarotCards
 
 local CARD_W, CARD_H = 225, 330
 local GAP = 30
+local ROW_WIDTH = CARD_W * 3 + GAP * 2
 local ART_W, ART_H = 45, 66
-local PANEL_W, PANEL_H = 400, 344
+local PANEL_W, PANEL_H = 735, 150
 
 local INK = Color3.fromRGB(20, 15, 26)
 local PAPER = Color3.fromRGB(33, 27, 46)
@@ -242,6 +243,9 @@ function TarotCards.new(choiceRemote, audio)
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 30
 	gui.IgnoreGuiInset = true
+	-- Sem isto o padrão é Global: o fundo da carta (ZIndex 8) era desenhado por
+	-- cima do próprio conteúdo e a carta ficava na frente do painel de texto.
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Enabled = false
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	self.Gui = gui
@@ -286,77 +290,23 @@ function TarotCards.new(choiceRemote, audio)
 	timer.TextColor3 = GOLD
 	self.TimerLabel = timer
 
-	-- painel de informações (aparece ao lado da carta em foco)
-	local info = Instance.new("CanvasGroup")
-	info.Name = "CardInfo"
-	info.AnchorPoint = Vector2.new(0, 0.5)
-	info.Position = UDim2.new(0, 24, 0.5, 0)
-	info.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
-	info.BackgroundColor3 = PAPER
-	info.BackgroundTransparency = 0.06
-	info.BorderSizePixel = 0
-	info.GroupTransparency = 1
-	info.Visible = false
-	info.ZIndex = 6
-	info.Parent = overlay
-	self.InfoPanel = info
-
-	Theme.trim(info, true)
-	local infoStroke = info:FindFirstChildOfClass("UIStroke")
-	if infoStroke then
-		infoStroke.Color = GOLD_DARK
-	end
-
-	local header = Theme.label(info, "INFORMAÇÕES DA CARTA", UDim2.new(1, -36, 0, 18), UDim2.fromOffset(18, 14), 13)
-	header.TextColor3 = Theme.Muted
-	header.TextXAlignment = Enum.TextXAlignment.Left
-	local infoName = Theme.label(info, "", UDim2.new(1, -36, 0, 34), UDim2.fromOffset(18, 38), 24)
-	infoName.Name = "InfoName"
-	infoName.TextXAlignment = Enum.TextXAlignment.Left
-	infoName.TextColor3 = GOLD
-	infoName.TextStrokeColor3 = INK
-	local infoDesc = Theme.label(info, "", UDim2.new(1, -36, 0, 96), UDim2.fromOffset(18, 86), 17)
-	infoDesc.Name = "InfoDesc"
-	infoDesc.TextXAlignment = Enum.TextXAlignment.Left
-	infoDesc.TextYAlignment = Enum.TextYAlignment.Top
-	infoDesc.TextWrapped = true
-	infoDesc.TextColor3 = Theme.Text
-	local infoDetails = Theme.label(info, "", UDim2.new(1, -36, 0, 120), UDim2.fromOffset(18, 186), 15)
-	infoDetails.Name = "InfoDetails"
-	infoDetails.TextXAlignment = Enum.TextXAlignment.Left
-	infoDetails.TextYAlignment = Enum.TextYAlignment.Top
-	infoDetails.TextWrapped = true
-	infoDetails.TextColor3 = Theme.Muted
-	local infoHint = Theme.label(info, "clique na carta para escolher", UDim2.new(1, -36, 0, 18), UDim2.new(0, 18, 1, -30), 12)
-	infoHint.TextXAlignment = Enum.TextXAlignment.Left
-	infoHint.TextColor3 = Theme.Stone
-	self.InfoName = infoName
-	self.InfoDesc = infoDesc
-	self.InfoDetails = infoDetails
-
 	local row = Instance.new("Frame")
 	row.Name = "Cards"
 	row.AnchorPoint = Vector2.new(0.5, 0.5)
-	row.Position = UDim2.fromScale(0.5, 0.56)
-	row.Size = UDim2.fromOffset(CARD_W * 3 + GAP * 2, CARD_H)
+	row.Position = UDim2.fromScale(0.5, 0.47)
+	row.Size = UDim2.fromOffset(ROW_WIDTH, CARD_H)
 	row.BackgroundTransparency = 1
 	row.Parent = overlay
 	self.Row = row
 
-	-- o painel fica dentro da fileira com ZIndex abaixo da carta em foco (8)
-	-- e acima das outras (1), para nunca cobrir a carta que está sendo lida
-	info.Parent = row
-	info.ZIndex = 4
-
 	for index = 1, 3 do
-		local card = Instance.new("CanvasGroup")
+		local card = Instance.new("Frame")
 		card.Name = "Card" .. index
 		card.AnchorPoint = Vector2.new(0, 0.5)
 		card.Position = UDim2.new(0, (index - 1) * (CARD_W + GAP), 0.5, 0)
 		card.Size = UDim2.fromOffset(CARD_W, CARD_H)
 		card.BackgroundColor3 = INK
 		card.BorderSizePixel = 0
-		card.GroupTransparency = 1
 		card.ZIndex = 1
 		card.Parent = row
 
@@ -395,13 +345,24 @@ function TarotCards.new(choiceRemote, audio)
 		descLabel.TextYAlignment = Enum.TextYAlignment.Top
 		descLabel.ZIndex = 2
 
+		-- véu das cartas que não estão em foco (nunca cobre a carta em foco)
+		local veil = Instance.new("Frame")
+		veil.Name = "Veil"
+		veil.Size = UDim2.fromScale(1, 1)
+		veil.BackgroundColor3 = INK
+		veil.BackgroundTransparency = 0.35
+		veil.BorderSizePixel = 0
+		veil.ZIndex = 5
+		veil.Visible = false
+		veil.Parent = card
+
 		local button = Instance.new("TextButton")
 		button.Name = "Choose"
 		button.Size = UDim2.fromScale(1, 1)
 		button.BackgroundTransparency = 1
 		button.Text = ""
 		button.AutoButtonColor = false
-		button.ZIndex = 3
+		button.ZIndex = 0
 		button.Parent = card
 
 		local entry = {
@@ -409,6 +370,7 @@ function TarotCards.new(choiceRemote, audio)
 			Scale = scale,
 			Face = face,
 			Stroke = stroke,
+			Veil = veil,
 			Category = categoryLabel,
 			Name = nameLabel,
 			Description = descLabel,
@@ -427,13 +389,60 @@ function TarotCards.new(choiceRemote, audio)
 				self:_choose(index)
 			end
 		end)
-		button.MouseEnter:Connect(function()
+		card.MouseEnter:Connect(function()
 			self:_hover(index, true)
 		end)
-		button.MouseLeave:Connect(function()
+		card.MouseLeave:Connect(function()
 			self:_hover(index, false)
 		end)
 	end
+
+	-- Painel de detalhes logo abaixo das cartas: nunca fica atrás delas.
+	local info = Instance.new("Frame")
+	info.Name = "CardInfo"
+	info.AnchorPoint = Vector2.new(0.5, 0)
+	info.Position = UDim2.new(0.5, 0, 0.47, CARD_H / 2 + 18)
+	info.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
+	info.BackgroundColor3 = PAPER
+	info.BackgroundTransparency = 0.06
+	info.BorderSizePixel = 0
+	info.Visible = false
+	info.ZIndex = 12
+	info.Parent = overlay
+	self.InfoPanel = info
+
+	Theme.trim(info, true)
+	local infoStroke = info:FindFirstChildOfClass("UIStroke")
+	if infoStroke then
+		infoStroke.Color = GOLD_DARK
+	end
+
+	local header = Theme.label(info, "INFORMAÇÕES DA CARTA", UDim2.new(1, -36, 0, 18), UDim2.fromOffset(18, 10), 13)
+	header.TextColor3 = Theme.Muted
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	local infoName = Theme.label(info, "", UDim2.new(1, -36, 0, 32), UDim2.fromOffset(18, 30), 24)
+	infoName.Name = "InfoName"
+	infoName.TextXAlignment = Enum.TextXAlignment.Left
+	infoName.TextColor3 = GOLD
+	infoName.TextStrokeColor3 = INK
+	local infoDesc = Theme.label(info, "", UDim2.new(0, 430, 0, 76), UDim2.fromOffset(18, 66), 16)
+	infoDesc.Name = "InfoDesc"
+	infoDesc.TextXAlignment = Enum.TextXAlignment.Left
+	infoDesc.TextYAlignment = Enum.TextYAlignment.Top
+	infoDesc.TextWrapped = true
+	infoDesc.TextColor3 = Theme.Text
+	local infoDetails = Theme.label(info, "", UDim2.new(0, 250, 0, 76), UDim2.fromOffset(462, 66), 15)
+	infoDetails.Name = "InfoDetails"
+	infoDetails.TextXAlignment = Enum.TextXAlignment.Left
+	infoDetails.TextYAlignment = Enum.TextYAlignment.Top
+	infoDetails.TextWrapped = true
+	infoDetails.TextColor3 = Theme.Muted
+	local infoHint = Theme.label(info, "clique na carta para escolher", UDim2.new(1, -36, 0, 18), UDim2.new(0, 18, 1, -26), 12)
+	infoHint.TextXAlignment = Enum.TextXAlignment.Left
+	infoHint.TextColor3 = Theme.Stone
+	self.InfoName = infoName
+	self.InfoDesc = infoDesc
+	self.InfoDetails = infoDetails
 
 	return self
 end
@@ -475,47 +484,26 @@ function TarotCards:_hover(index, on)
 	end
 	self.Hovered = on and index or nil
 
-	-- painel ao lado da carta, sempre dentro da tela
 	if on then
 		self:_fillInfo(self.Options and self.Options[index] or {})
-		local card = self.Cards[index].Frame
-		local cardPos, cardSize = card.AbsolutePosition, card.AbsoluteSize
-		local viewport = self.Gui.AbsoluteSize
-		-- a carta em foco cresce 1,14x; usa o tamanho já ampliado para não cobrir o painel
-		local hoveredW = cardSize.X * 1.14
-		local left = cardPos.X + hoveredW + 20
-		if left + PANEL_W > viewport.X - 20 then
-			left = cardPos.X - PANEL_W - 20
-		end
-		left = math.clamp(left, 20, math.max(20, viewport.X - PANEL_W - 20))
-		local rowPos = self.Row.AbsolutePosition
-		self.InfoPanel.AnchorPoint = Vector2.new(0, 0.5)
-		self.InfoPanel.Position = UDim2.fromOffset(left - rowPos.X, cardPos.Y + cardSize.Y / 2 - rowPos.Y)
 		self.InfoPanel.Visible = true
-		TweenService:Create(self.InfoPanel, FAST, { GroupTransparency = 0 }):Play()
 		if self.Audio then
 			self.Audio:PlayCardHover()
 		end
 	end
-
 	self:_blur(on and 12 or 0)
 
 	for i, entry in ipairs(self.Cards) do
 		local focused = on and i == index
-		entry.Frame.ZIndex = focused and 8 or 1
-		TweenService:Create(entry.Scale, FAST, { Scale = focused and 1.14 or (on and 0.94 or 1) }):Play()
-		TweenService:Create(entry.Frame, FAST, { Rotation = focused and -6 or 0 }):Play()
-		TweenService:Create(entry.Frame, FAST, { GroupTransparency = (on and not focused) and 0.62 or 0 }):Play()
+		entry.Frame.ZIndex = focused and 4 or 1
+		entry.Veil.Visible = on and not focused
+		TweenService:Create(entry.Scale, FAST, { Scale = focused and 1.08 or 1 }):Play()
+		TweenService:Create(entry.Frame, FAST, { Rotation = focused and -5 or 0 }):Play()
 		TweenService:Create(entry.Stroke, FAST, { Transparency = focused and 0.1 or 1 }):Play()
 	end
 
 	if not on then
-		TweenService:Create(self.InfoPanel, FAST, { GroupTransparency = 1 }):Play()
-		task.delay(0.18, function()
-			if not self.Hovered then
-				self.InfoPanel.Visible = false
-			end
-		end)
+		self.InfoPanel.Visible = false
 	end
 end
 
@@ -549,6 +537,7 @@ function TarotCards:Show(data)
 	self.Hovered = nil
 	self.Open = true
 	self.NextWaveAt = nil
+	self.InfoPanel.Visible = false
 
 	for index, entry in ipairs(self.Cards) do
 		local option = options[index]
@@ -562,19 +551,11 @@ function TarotCards:Show(data)
 			entry.Name.Text = option.Name or ""
 			entry.Description.Text = option.Description or ""
 			entry.Stroke.Transparency = 1
+			entry.Veil.Visible = false
 			entry.Button.Active = true
-			entry.Frame.Rotation = 10
 			entry.Scale.Scale = 0.85
-			entry.Frame.GroupTransparency = 1
-			local delay = 0.07 * (index - 1)
-			TweenService:Create(entry.Frame, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, delay), {
-				Rotation = 0,
-			}):Play()
-			TweenService:Create(entry.Scale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, delay), {
+			TweenService:Create(entry.Scale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 				Scale = 1,
-			}):Play()
-			TweenService:Create(entry.Frame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, delay), {
-				GroupTransparency = 0,
 			}):Play()
 		end
 	end
@@ -609,7 +590,6 @@ function TarotCards:Resolve(data)
 	self.Hovered = nil
 	self:_blur(0)
 	self.InfoPanel.Visible = false
-	self.InfoPanel.GroupTransparency = 1
 	self.TimerLabel.Visible = false
 	self.NextWaveAt = os.clock() + (data.NextWave or 3.5)
 	self.Subtitle.Text = data.Auto and "o destino escolheu por você" or "carta escolhida"
@@ -620,23 +600,21 @@ function TarotCards:Resolve(data)
 
 	for i, entry in ipairs(self.Cards) do
 		entry.Button.Active = false
-		entry.Frame.ZIndex = i == data.Index and 8 or 1
 		entry.Stroke.Transparency = i == data.Index and 0.1 or 0.85
 		if i == data.Index then
-			-- a carta escolhida gira uma vez
-			entry.Frame.Rotation = 0
-			TweenService:Create(entry.Frame, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Rotation = 360,
+			entry.Frame.ZIndex = 4
+			entry.Veil.Visible = false
+			-- a carta escolhida pulsa (sem girar: rotação no conteúdo quebrava o render)
+			entry.Scale.Scale = 1
+			TweenService:Create(entry.Scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Scale = 1.16,
 			}):Play()
-			TweenService:Create(entry.Scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Scale = 1.18,
-			}):Play()
-			task.delay(0.4, function()
-				TweenService:Create(entry.Scale, SMOOTH, { Scale = 1.06 }):Play()
+			task.delay(0.35, function()
+				TweenService:Create(entry.Scale, SMOOTH, { Scale = 1.02 }):Play()
 			end)
 		else
-			TweenService:Create(entry.Frame, FAST, { GroupTransparency = 0.62 }):Play()
-			TweenService:Create(entry.Scale, FAST, { Scale = 0.94 }):Play()
+			entry.Veil.Visible = true
+			TweenService:Create(entry.Scale, FAST, { Scale = 1 }):Play()
 		end
 	end
 end
