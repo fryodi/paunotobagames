@@ -367,6 +367,7 @@ function TarotCards.new(choiceRemote, audio)
 
 		local entry = {
 			Frame = card,
+			BasePosition = card.Position,
 			Scale = scale,
 			Face = face,
 			Stroke = stroke,
@@ -443,6 +444,27 @@ function TarotCards.new(choiceRemote, audio)
 	self.InfoName = infoName
 	self.InfoDesc = infoDesc
 	self.InfoDetails = infoDetails
+
+	-- contagem da próxima onda, no meio da tela
+	local nextWave = Instance.new("Frame")
+	nextWave.Name = "NextWave"
+	nextWave.AnchorPoint = Vector2.new(0.5, 0.5)
+	nextWave.Position = UDim2.fromScale(0.5, 0.52)
+	nextWave.Size = UDim2.fromOffset(460, 120)
+	nextWave.BackgroundTransparency = 1
+	nextWave.Visible = false
+	nextWave.ZIndex = 15
+	nextWave.Parent = overlay
+	local nextTitle = Theme.label(nextWave, "A ONDA COMEÇA EM", UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 0, 0), 18)
+	nextTitle.TextColor3 = Theme.Muted
+	nextTitle.TextStrokeColor3 = INK
+	nextTitle.TextStrokeTransparency = 0.4
+	local nextNumber = Theme.label(nextWave, "", UDim2.new(1, 0, 0, 78), UDim2.new(0, 0, 0, 26), 58)
+	nextNumber.TextColor3 = GOLD
+	nextNumber.TextStrokeColor3 = INK
+	nextNumber.TextStrokeTransparency = 0.15
+	self.NextWaveHolder = nextWave
+	self.NextWaveNumber = nextNumber
 
 	return self
 end
@@ -538,6 +560,7 @@ function TarotCards:Show(data)
 	self.Open = true
 	self.NextWaveAt = nil
 	self.InfoPanel.Visible = false
+	self.NextWaveHolder.Visible = false
 
 	for index, entry in ipairs(self.Cards) do
 		local option = options[index]
@@ -553,6 +576,9 @@ function TarotCards:Show(data)
 			entry.Stroke.Transparency = 1
 			entry.Veil.Visible = false
 			entry.Button.Active = true
+			entry.Frame.Visible = true
+			entry.Frame.Position = entry.BasePosition
+			entry.Frame.Rotation = 0
 			entry.Scale.Scale = 0.85
 			TweenService:Create(entry.Scale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 				Scale = 1,
@@ -600,23 +626,43 @@ function TarotCards:Resolve(data)
 
 	for i, entry in ipairs(self.Cards) do
 		entry.Button.Active = false
-		entry.Stroke.Transparency = i == data.Index and 0.1 or 0.85
 		if i == data.Index then
+			-- animação leve na carta escolhida antes dela sair
 			entry.Frame.ZIndex = 4
 			entry.Veil.Visible = false
-			-- a carta escolhida pulsa (sem girar: rotação no conteúdo quebrava o render)
-			entry.Scale.Scale = 1
-			TweenService:Create(entry.Scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Scale = 1.16,
+			entry.Stroke.Transparency = 0
+			TweenService:Create(entry.Scale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Scale = 1.14,
 			}):Play()
-			task.delay(0.35, function()
-				TweenService:Create(entry.Scale, SMOOTH, { Scale = 1.02 }):Play()
+			task.delay(0.45, function()
+				entry.Veil.Visible = true
+				entry.Veil.BackgroundTransparency = 0.15
+				TweenService:Create(entry.Scale, SMOOTH, { Scale = 0.82 }):Play()
+				TweenService:Create(entry.Frame, SMOOTH, {
+					Position = entry.BasePosition + UDim2.fromOffset(0, 60),
+					Rotation = 8,
+				}):Play()
+				TweenService:Create(entry.Stroke, SMOOTH, { Transparency = 1 }):Play()
 			end)
 		else
-			entry.Veil.Visible = true
-			TweenService:Create(entry.Scale, FAST, { Scale = 1 }):Play()
+			-- as outras saem da tela
+			task.delay(0.06 * i, function()
+				entry.Veil.Visible = true
+				entry.Veil.BackgroundTransparency = 0.25
+				TweenService:Create(entry.Scale, SMOOTH, { Scale = 0.7 }):Play()
+				TweenService:Create(entry.Frame, SMOOTH, {
+					Position = entry.BasePosition + UDim2.fromOffset((i - 2) * 40, 110),
+					Rotation = (i - 2) * 10,
+				}):Play()
+			end)
 		end
 	end
+
+	task.delay(0.55, function()
+		if self.Gui.Enabled and self.Resolved then
+			self.NextWaveHolder.Visible = true
+		end
+	end)
 end
 
 function TarotCards:Update(dt)
@@ -625,9 +671,10 @@ function TarotCards:Update(dt)
 			return
 		end
 		local remaining = math.max(0, self.NextWaveAt - os.clock())
-		self.Subtitle.Text = string.format("próxima onda em %.1f s", remaining)
+		self.NextWaveNumber.Text = tostring(math.max(1, math.ceil(remaining - 0.5)))
 		if remaining <= 0 then
 			self.NextWaveAt = nil
+			self.NextWaveHolder.Visible = false
 			TweenService:Create(self.Overlay, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
 			task.delay(0.25, function()
 				self.Gui.Enabled = false
