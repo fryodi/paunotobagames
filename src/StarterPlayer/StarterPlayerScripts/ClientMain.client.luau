@@ -44,6 +44,7 @@ local LootMenu = require(Client:WaitForChild("LootMenu"))
 local WallFade = require(Client:WaitForChild("WallFade"))
 local WorldItems = require(Client:WaitForChild("WorldItems"))
 local TarotCards = require(Client:WaitForChild("TarotCards"))
+local AvatarHider = require(Client:WaitForChild("AvatarHider"))
 
 -- Interface padrao do Roblox atrapalha a identidade visual (lista de jogadores, vida, mochila)
 for _, coreGui in ipairs({
@@ -112,6 +113,15 @@ local worldItems = WorldItems.new(Config, inputContext)
 local playerController = PlayerController.new(Config, inputContext, stamina)
 local audio = AudioController.new(Config, player)
 audio:Start()
+
+-- Esconde o avatar 3D do Roblox (o sprite 2D é quem aparece)
+local function hideAvatar(character)
+	AvatarHider.Hide(character)
+end
+if player.Character then
+	hideAvatar(player.Character)
+end
+player.CharacterAdded:Connect(hideAvatar)
 
 -- Menu principal removido: inicia direto com a skin padrão.
 inputContext.Enabled = true
