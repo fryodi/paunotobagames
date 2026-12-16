@@ -47,6 +47,8 @@ Config.Character = {
 	Clips = {
 		Idle = { Frames = 2, Fps = 1.5 },
 		Attack = { Frames = 3, Fps = 10 },
+		-- Soco forte sem espada: mesma duracao do ataque pesado do CombatConfig (0,88 s)
+		AttackHeavy = { Frames = 7, Durations = { 0.12, 0.10, 0.14, 0.08, 0.10, 0.16, 0.18 } },
 		-- Passada contínua: 60 quadros a 60 fps = 1 ciclo por segundo (movimento liso de verdade)
 		Walk = { Frames = 60, Fps = 60 },
 		Run = { Frames = 30, Fps = 60 },

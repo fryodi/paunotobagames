@@ -504,6 +504,11 @@ function MainMenu:_skinOptions()
 	self:_previewSkin()
 
 	if not self.Category then
+		-- antes da personalizacao: escolha de genero (uma vez so)
+		if not self.SkinChoice.Gender then
+			self:_genderChoices()
+			return
+		end
 		local categories = {
 			{ Id = "Pele", Tip = "Tom de pele" },
 			{ Id = "Cabelo", Tip = "Estilo e cor" },
@@ -519,6 +524,14 @@ function MainMenu:_skinOptions()
 			local tip = Theme.label(target, entry.Tip, UDim2.new(1, -20, 0, 16), UDim2.new(0, 0, 1, -18), 11)
 			tip.TextColor3 = Theme.Muted
 		end
+		local genderLabel = Theme.label(column, "Genero: " .. tostring(self.SkinChoice.Gender),
+			UDim2.fromOffset(280, 18), UDim2.fromOffset(0, 262), 13)
+		genderLabel.TextXAlignment = Enum.TextXAlignment.Left
+		genderLabel.TextColor3 = GOLD
+		local locked = Theme.label(column, "Escolha unica: nao pode ser alterada depois.",
+			UDim2.fromOffset(280, 18), UDim2.fromOffset(0, 282), 12)
+		locked.TextXAlignment = Enum.TextXAlignment.Left
+		locked.TextColor3 = Theme.Muted
 		return
 	end
 
@@ -575,16 +588,59 @@ function MainMenu:_skinOptions()
 				target.TextColor3 = INK
 			end
 		end
-		local colorTitle = Theme.label(column, "COR", UDim2.fromOffset(280, 16), UDim2.fromOffset(0, 164), 12)
+		-- a lista de estilos cresce: a secao de cores acompanha
+		local colorY = 68 + math.ceil(#options.HairStyles / 2) * 42 + 8
+		local colorTitle = Theme.label(column, "COR", UDim2.fromOffset(280, 16), UDim2.fromOffset(0, colorY), 12)
 		colorTitle.TextXAlignment = Enum.TextXAlignment.Left
 		colorTitle.TextColor3 = GOLD
 		grid(options.HairColors, function(item) return item.H end, function(index) return index == self.SkinChoice.HairColor end, function(index)
 			self.SkinChoice.HairColor = index
 			self:_skinOptions()
-		end, 186)
+		end, colorY + 22)
 	end
 
 	self:_previewSkin()
+end
+
+-- Escolha de genero mostrada antes da personalizacao.
+function MainMenu:_genderChoices()
+	local column = self.SkinColumn
+	local title = Theme.label(column, "ESCOLHA O GENERO", UDim2.fromOffset(280, 20), UDim2.new(), 15)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = GOLD
+	local male = button(column, "Masculino", UDim2.fromOffset(280, 56), UDim2.fromOffset(0, 34), function()
+		self:_click()
+		self.SkinChoice.Gender = "Masculino"
+		self:_saveGender()
+		self:_skinOptions()
+	end)
+	male.TextSize = 18
+	local female = button(column, "Feminino", UDim2.fromOffset(280, 56), UDim2.fromOffset(0, 102), function()
+		-- ainda nao existe personagem feminino: por enquanto nao faz nada
+	end)
+	female.TextSize = 18
+	female.AutoButtonColor = false
+	female.Active = false
+	female.Selectable = false
+	female.BackgroundTransparency = 0.6
+	female.TextColor3 = Theme.Muted
+	local tip = Theme.label(female, "EM BREVE", UDim2.new(1, -18, 0, 14), UDim2.new(0, 0, 1, -18), 11)
+	tip.TextXAlignment = Enum.TextXAlignment.Right
+	tip.TextColor3 = Theme.Muted
+	local note = Theme.label(column, "Escolha uma vez: depois de confirmar,\nnao sera possivel trocar o genero.",
+		UDim2.fromOffset(280, 44), UDim2.fromOffset(0, 176), 12)
+	note.TextYAlignment = Enum.TextYAlignment.Top
+	note.TextXAlignment = Enum.TextXAlignment.Left
+	note.TextColor3 = Theme.Muted
+end
+
+-- O genero e salvo no perfil do servidor; a partir dai so leitura.
+function MainMenu:_saveGender()
+	local folder = ReplicatedStorage:FindFirstChild("Profile")
+	local remote = folder and folder:FindFirstChild("Save")
+	if remote then
+		remote:FireServer({ Skin = { Gender = self.SkinChoice.Gender } })
+	end
 end
 
 function MainMenu:_previewSkin()
@@ -593,6 +649,16 @@ function MainMenu:_previewSkin()
 	if not ok or not sheet then
 		return
 	end
+	-- cada troca de opcao gera uma nova EditableImage: libera a anterior para nao
+	-- estourar o limite de memoria do EditableImage
+	if self.PreviewImages then
+		for _, image in ipairs(self.PreviewImages) do
+			pcall(function()
+				image:Destroy()
+			end)
+		end
+	end
+	self.PreviewImages = { sheet.Image, sheet.ArmedImage }
 	self.BigPreview.ImageContent = Content.fromObject(sheet.Image)
 	self.BigPreview.ImageRectOffset = Vector2.zero
 	self.BigPreview.ImageRectSize = Vector2.new(16, 32)

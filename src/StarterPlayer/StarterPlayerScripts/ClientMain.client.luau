@@ -532,7 +532,11 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 				end
 				animationTime = attackElapsed
 			elseif not state.Lunging then
-				animation, animationTime = "Attack", 0
+				if combatState.AttackKind == "Heavy" then
+					animation, animationTime = "AttackHeavy", attackElapsed
+				else
+					animation, animationTime = "Attack", 0
+				end
 			end
 		else
 			attackElapsed = 0

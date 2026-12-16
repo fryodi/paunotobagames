@@ -18,21 +18,21 @@ local PixelCanvas = require(script.Parent.PixelCanvas)
 local C = Color3.fromRGB
 
 local PAL = {
-	H = C(138, 66, 38),
-	h = C(190, 110, 58), -- cabelo / brilho
+	H = C(52, 38, 34),
+	h = C(92, 68, 58), -- cabelo / brilho
 	S = C(247, 206, 164),
 	s = C(224, 164, 124), -- pele / sombra
 	E = C(34, 26, 46),
 	B = C(238, 144, 128), -- olho / bochecha
-	T = C(46, 122, 152),
-	t = C(34, 92, 122),
-	U = C(72, 152, 180), -- túnica / sombra / manga
+	T = C(42, 40, 46),
+	t = C(28, 26, 32),
+	U = C(66, 62, 72), -- túnica / sombra / manga
 	Y = C(236, 178, 60),
 	y = C(194, 136, 40), -- cachecol
-	P = C(116, 80, 58),
-	p = C(88, 58, 42), -- calça
-	K = C(70, 46, 38),
-	k = C(106, 72, 54), -- bota
+	P = C(64, 64, 74),
+	p = C(46, 46, 54), -- calça
+	K = C(28, 26, 32),
+	k = C(52, 50, 58), -- bota
 	L = C(226, 232, 244),
 	M = C(170, 178, 194),
 	D = C(112, 120, 138), -- lâmina / aço
@@ -91,6 +91,11 @@ local function lookPalette(look)
 end
 
 local ANIMATIONS = { "Idle", "Walk", "Run", "Roll", "Attack", "Pickup", "Hurt", "Death" }
+-- Animacoes extras dividem a linha de outra animacao (a sheet fica abaixo do limite
+-- de 1024 px de altura do EditableImage). Start = primeiro quadro livre da linha.
+local EXTRA_ANIMATIONS = {
+	AttackHeavy = { Host = "Attack", Start = 3 },
+}
 local ARMED_ANIMATIONS = {
 	"IdleSword",
 	"WalkSword",
@@ -112,10 +117,10 @@ local HEAD_FRONT = {
 	".HHHhhHHH.",
 	"HHHHHHHHHH",
 	"HHHHHHHHHH",
-	"HHSHHHHSHH",
-	"HSSSSSSSSH",
-	"HSESSSSESH",
-	"HSESSSSESH",
+	"HHHSSSSHHH",
+	"HHSSSSSSHH",
+	"HSSESSSESH",
+	"HSSESSSESH",
 	".SBSSSSBS.",
 	"..SSssSS..",
 }
@@ -137,7 +142,7 @@ local HEAD_SIDE = { -- olhando para a esquerda
 	".HHHHHHHHH",
 	"HHHHHHHHHH",
 	"HHHHHHHHHH",
-	"SSSSHHHHHH",
+	"HHSSHHHHHH",
 	"SESSHHHHHH",
 	"SESSHsHHHH",
 	"SSBSHsHHH.",
@@ -233,6 +238,30 @@ local HAIR_EXTRA = {
 		Down = { { -1, 2 }, { -1, 3 }, { -1, 4 }, { -1, 5 }, { 10, 2 }, { 10, 3 }, { 10, 4 }, { 10, 5 }, { 0, 9 }, { 1, 9 }, { 2, 9 }, { 3, 9 }, { 4, 9 }, { 5, 9 }, { 6, 9 }, { 7, 9 }, { 8, 9 }, { 9, 9 }, { 1, 10 }, { 2, 10 }, { 3, 10 }, { 4, 10 }, { 5, 10 }, { 6, 10 }, { 7, 10 }, { 8, 10 }, { 1, 11 }, { 2, 11 }, { 7, 11 }, { 8, 11 } },
 		Up = { { -1, 2 }, { -1, 3 }, { -1, 4 }, { -1, 5 }, { 10, 2 }, { 10, 3 }, { 10, 4 }, { 10, 5 }, { 0, 9 }, { 1, 9 }, { 2, 9 }, { 3, 9 }, { 4, 9 }, { 5, 9 }, { 6, 9 }, { 7, 9 }, { 8, 9 }, { 9, 9 }, { 1, 10 }, { 2, 10 }, { 3, 10 }, { 4, 10 }, { 5, 10 }, { 6, 10 }, { 7, 10 }, { 8, 10 }, { 1, 11 }, { 2, 11 }, { 7, 11 }, { 8, 11 } },
 		Left = { { 8, 10 }, { 9, 10 }, { 8, 11 }, { 9, 11 }, { 8, 12 }, { 9, 12 }, { 10, 6 }, { 10, 7 }, { 10, 8 }, { 10, 9 }, { 10, 10 } },
+	},
+	-- franja reta cobrindo a testa (o rosto continua com olhos e bochecha)
+	Franja = {
+		Down = { { 1, 4 }, { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 7, 4 }, { 8, 4 }, { 1, 5 }, { 2, 5 }, { 7, 5 }, { 8, 5 } },
+		Up = {},
+		Left = { { 1, 4 }, { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 1, 5 }, { 2, 5 } },
+	},
+	-- topete espetado para cima
+	Espetado = {
+		Down = { { 2, -1 }, { 5, -1 }, { 8, -1 }, { 3, -2 }, { 7, -2 }, { 1, 2 }, { 10, 2 } },
+		Up = { { 2, -1 }, { 5, -1 }, { 8, -1 }, { 3, -2 }, { 7, -2 } },
+		Left = { { 3, -1 }, { 6, -1 }, { 4, -2 }, { 9, 0 } },
+	},
+	-- coque amarrado no alto
+	Coque = {
+		Down = { { 4, -2 }, { 5, -2 }, { 6, -2 }, { 4, -1 }, { 5, -1 }, { 6, -1 } },
+		Up = { { 4, -2 }, { 5, -2 }, { 6, -2 }, { 4, -1 }, { 5, -1 }, { 6, -1 } },
+		Left = { { 6, -2 }, { 7, -2 }, { 6, -1 }, { 7, -1 }, { 8, 1 } },
+	},
+	-- ondas longas chegando aos ombros
+	Ondas = {
+		Down = { { -1, 3 }, { -1, 4 }, { -1, 5 }, { -1, 6 }, { 10, 3 }, { 10, 4 }, { 10, 5 }, { 10, 6 }, { 1, 10 }, { 8, 10 }, { 2, 11 }, { 7, 11 } },
+		Up = { { -1, 3 }, { -1, 4 }, { -1, 5 }, { -1, 6 }, { 10, 3 }, { 10, 4 }, { 10, 5 }, { 10, 6 } },
+		Left = { { 10, 3 }, { 10, 4 }, { 10, 5 }, { 10, 6 }, { 8, 10 }, { 9, 10 }, { 8, 11 }, { 9, 11 } },
 	},
 }
 
@@ -410,8 +439,8 @@ local function drawTorso(c, x0, x1, top, bottom, look)
 			local color
 			if look.HasOutfit then
 				if y == top then
-					color = shade and PAL.y or PAL.Y
-				elseif y == bottom and bottom - top >= 3 then
+					color = shade and PAL.t or PAL.U -- gola da camiseta
+				elseif y == bottom and look.HasPants then
 					color = PAL.K -- cinto
 				else
 					color = shade and PAL.t or PAL.T
@@ -435,7 +464,11 @@ local function drawArmFront(c, x, top, rows, outerIsLeft, elbowX, elbowY, look)
 	for i = 0, upper - 1 do
 		for dx = 0, 1 do
 			local outer = (outerIsLeft and dx == 0) or (not outerIsLeft and dx == 1)
-			c:Set(x + dx, top + i, outer and sleeve or sleeveShade)
+			if i < 2 and look.HasOutfit then
+				c:Set(x + dx, top + i, outer and sleeve or sleeveShade) -- manga curta
+			else
+				c:Set(x + dx, top + i, outer and PAL.S or PAL.s)
+			end
 		end
 	end
 	local ex = x + (elbowX or 0)
@@ -444,12 +477,7 @@ local function drawArmFront(c, x, top, rows, outerIsLeft, elbowX, elbowY, look)
 		local isHand = i >= lower - 2
 		for dx = 0, 1 do
 			local outer = (outerIsLeft and dx == 0) or (not outerIsLeft and dx == 1)
-			local color
-			if isHand then
-				color = outer and PAL.s or PAL.S
-			else
-				color = outer and sleeve or sleeveShade
-			end
+			local color = outer and PAL.s or PAL.S
 			c:Set(ex + dx, ey + i, color)
 		end
 	end
@@ -464,7 +492,11 @@ local function drawArmSide(c, x, top, rows, handOffset, far, elbowY, look)
 	local sleeveShade = look.HasOutfit and (far and PAL.t or PAL.U) or (far and PAL.s or PAL.S)
 	for i = 0, upper - 1 do
 		for dx = 0, 1 do
-			c:Set(x + dx, top + i, (dx == 0) and sleeveShade or sleeve)
+			if i < 2 and look.HasOutfit then
+				c:Set(x + dx, top + i, (dx == 0) and sleeveShade or sleeve) -- manga curta
+			else
+				c:Set(x + dx, top + i, (dx == 0) and PAL.s or PAL.S)
+			end
 		end
 	end
 	local ex = x + math.round(handOffset * 0.6)
@@ -473,12 +505,7 @@ local function drawArmSide(c, x, top, rows, handOffset, far, elbowY, look)
 		local ox = math.round(handOffset * 0.6 + handOffset * 0.4 * (i / math.max(1, lower - 1)))
 		local isHand = i >= lower - 2
 		for dx = 0, 1 do
-			local color
-			if isHand then
-				color = far and PAL.s or PAL.S
-			else
-				color = (dx == 0) and sleeveShade or sleeve
-			end
+			local color = far and PAL.s or PAL.S
 			c:Set(ex + ox + dx, ey + i, color)
 		end
 	end
@@ -587,6 +614,19 @@ end
 
 -- index: 0-based. Retorna parâmetros do quadro.
 local function poseFor(anim, index, frames)
+	if anim == "AttackHeavy" then
+		-- soco forte: carrega o braco para tras, gira o corpo e desce o golpe
+		local poses = {
+			{ swing = 0, bob = 0, drop = 0, lean = 0, arm = -1, elbowY = -1 },
+			{ swing = 1, bob = 1, drop = 1, lean = -1, arm = -3, elbowY = -2, knee = 1 },
+			{ swing = 1, bob = 1, drop = 1, lean = -1, arm = -4, elbowY = -3, knee = 1 },
+			{ swing = -1, bob = 0, drop = 0, lean = 2, arm = 2, elbowY = 1, knee = 1 },
+			{ swing = -1, bob = 0, drop = 0, lean = 2, arm = 4, elbowY = 2, knee = 2 },
+			{ swing = 0, bob = 0, drop = 0, lean = 1, arm = 2, elbowY = 1, knee = 1 },
+			{ swing = 0, bob = 0, drop = 0, lean = 0, arm = 0, elbowY = 0 },
+		}
+		return poses[index % #poses + 1]
+	end
 	if anim == "Attack" then
 		local poses = {
 			{ swing = 0, bob = 0, drop = 0, lean = 0, arm = 2 },
@@ -1397,6 +1437,20 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 		end
 	end
 
+	-- Extras na mesma linha da animacao hospedeira (ex.: AttackHeavy depois de Attack).
+	for extraAnim, layout in pairs(EXTRA_ANIMATIONS) do
+		local frames = clips[extraAnim].Frames
+		for _, dir in ipairs(DIRECTIONS) do
+			local row = (animIndex[layout.Host] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
+			local mirrored = dir == "Right"
+			local drawDir = mirrored and "Left" or dir
+			for f = 0, frames - 1 do
+				local frame = renderFrame(drawDir, poseFor(extraAnim, f, frames), look)
+				sheet:Blit(frame, (layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
+			end
+		end
+	end
+
 	-- Segunda sheet: poses com a espada na mão (mesma grade, outro ImageLabel no renderer).
 	local armedSheet = PixelCanvas.new(maxFrames(ARMED_ANIMATIONS) * FRAME_W, #ARMED_ANIMATIONS * #DIRECTIONS * FRAME_H)
 	local armedBase = { IdleSword = "Idle", WalkSword = "Walk", RunSword = "Run" }
@@ -1445,9 +1499,12 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 		end,
 		-- posição (em px) do quadro dentro da sheet (base ou armada)
 		GetFrameOffset = function(anim, dir, frame)
-			local index = armedIndex[anim] or animIndex[anim]
+			local extra = EXTRA_ANIMATIONS[anim]
+			local host = extra and extra.Host or anim
+			local start = extra and extra.Start or 0
+			local index = armedIndex[host] or animIndex[host]
 			local row = (index - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			return Vector2.new(frame * FRAME_W, row * FRAME_H)
+			return Vector2.new((start + frame) * FRAME_W, row * FRAME_H)
 		end,
 	}
 end

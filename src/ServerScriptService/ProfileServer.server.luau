@@ -70,6 +70,9 @@ local function sanitize(profile)
 	if type(profile.Skin) ~= "table" then
 		profile.Skin = copy(ProfileConfig.DefaultSkin)
 	end
+	if profile.Skin.Gender ~= "Masculino" and profile.Skin.Gender ~= "Feminino" then
+		profile.Skin.Gender = nil
+	end
 	return profile
 end
 
@@ -203,6 +206,11 @@ local function mergeSkin(current, incoming)
 				skin.HairStyle = style
 				break
 			end
+		end
+		-- genero: escolha unica; depois de salvo, pedidos de troca sao ignorados
+		local gender = tostring(incoming.Gender or "")
+		if skin.Gender == nil and (gender == "Masculino" or gender == "Feminino") then
+			skin.Gender = gender
 		end
 	end
 	return skin
