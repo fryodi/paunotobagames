@@ -668,6 +668,25 @@ function MainMenu:_previewSkin()
 	self.Portrait.ImageContent = Content.fromObject(sheet.Image)
 	self.Portrait.ImageRectOffset = Vector2.zero
 	self.Portrait.ImageRectSize = Vector2.new(16, 32)
+
+	-- prévia animada: o mesmo Idle do jogo em ciclo. Cada troca de opção gera uma
+	-- nova prévia; o token para o laço antigo para não animarem duas cópias.
+	self.PreviewToken = (self.PreviewToken or 0) + 1
+	local token = self.PreviewToken
+	local labels = { self.BigPreview, self.SkinPreview, self.Portrait }
+	task.spawn(function()
+		local frame = 0
+		while self.PreviewToken == token and self.Gui and self.Gui.Enabled do
+			local offset = sheet.GetFrameOffset("Idle", "Down", frame)
+			for _, label in ipairs(labels) do
+				if label.Parent then
+					label.ImageRectOffset = offset
+				end
+			end
+			frame = (frame + 1) % 4
+			task.wait(0.25)
+		end
+	end)
 end
 
 function MainMenu:_confirmSkin()
