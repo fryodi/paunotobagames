@@ -652,13 +652,20 @@ local function renderFrame(dir, pose, look, sword)
 		handX, handY = drawArm(body, RIG.ArmRight + lean, RIG.ShoulderY - bob + crouch + math.round(arm * 0.6), 6, elbowX, elbowY, false, look)
 		drawHead(body, look, RIG.HeadX + lean, headY, dir)
 	else
+		-- perfil: a passada move as pernas para frente/para tras e a perna que
+		-- avanca sai do chao; sem isso a corrida de lado parecia so deslizar.
 		local farArm = -arm
-		drawArm(body, 7 + lean, RIG.ShoulderY - bob + crouch + math.round(farArm * 0.6), 6, elbowX, elbowY, true, look)
-		drawLeg(body, 6, hipY - lift, FOOT - lift, math.round(knee * 0.6), true, look)
-		drawLeg(body, 7, hipY - lift, FOOT - lift, -math.round(knee * 0.6), false, look)
-		drawTorso(body, 6 + lean, 10 + lean, torsoTop, torsoBottom, look)
-		handX, handY = drawArm(body, 8 + lean, RIG.ShoulderY - bob + crouch + math.round(arm * 0.6), 6, elbowX, elbowY, false, look)
-		drawHead(body, look, 2 + lean, headY, "Left")
+		local stride = swing
+		local nearLift = math.max(0, swing)
+		local farLift = math.max(0, -swing)
+		-- o rosto aponta para -X: inclinar para frente e -X, nao +X.
+		local sideLean = -lean
+		drawArm(body, 7 + sideLean, RIG.ShoulderY - bob + crouch + math.round(farArm * 0.6), 6, elbowX, elbowY, true, look)
+		drawLeg(body, 6 + stride, hipY - lift, FOOT - lift - farLift, math.round(knee * 0.6), true, look)
+		drawLeg(body, 7 - stride, hipY - lift, FOOT - lift - nearLift, -math.round(knee * 0.6), false, look)
+		drawTorso(body, 6 + sideLean, 10 + sideLean, torsoTop, torsoBottom, look)
+		handX, handY = drawArm(body, 8 + sideLean, RIG.ShoulderY - bob + crouch + math.round(arm * 0.6), 6, elbowX, elbowY, false, look)
+		drawHead(body, look, 2 + sideLean, headY, "Left")
 	end
 
 	if sword then

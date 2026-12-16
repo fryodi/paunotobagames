@@ -25,26 +25,61 @@ local SMOOTH = TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.O
 
 ------------------------------------------------------------------------------ fundo em pixel art
 
+-- Fundo: muralha do castelo à noite, em pixel art de verdade (céu com dithering,
+-- lua, torres ao longe, tijolos de concreto, musgo, estandartes e tochas).
 local function buildBackdrop()
 	local canvas = require(Shared.Pixel.PixelCanvas).new(160, 90)
 	local sky = {
-		Color3.fromRGB(10, 10, 18),
-		Color3.fromRGB(14, 14, 24),
-		Color3.fromRGB(18, 18, 30),
-		Color3.fromRGB(24, 22, 36),
+		Color3.fromRGB(8, 8, 14),
+		Color3.fromRGB(12, 12, 20),
+		Color3.fromRGB(17, 16, 27),
+		Color3.fromRGB(23, 21, 34),
 	}
+	local stone = {
+		Color3.fromRGB(46, 44, 39),
+		Color3.fromRGB(38, 36, 32),
+		Color3.fromRGB(31, 30, 26),
+		Color3.fromRGB(54, 52, 45),
+	}
+	local mortar = Color3.fromRGB(17, 16, 14)
+	local moss = {
+		Color3.fromRGB(58, 74, 36),
+		Color3.fromRGB(44, 58, 28),
+		Color3.fromRGB(30, 42, 20),
+	}
+
 	for band = 0, 3 do
 		canvas:Fill(0, band * 14, 160, 14, sky[band + 1])
 	end
-	-- estrelas
+	-- dithering nas emendas do céu (faixas de 1 em 1 pixel, sem gradiente liso)
+	for band = 1, 3 do
+		local y = band * 14
+		for x = 0, 159 do
+			if (x + y) % 2 == 0 then
+				canvas:Set(x, y - 1, sky[band + 1])
+			end
+			if (x + y) % 4 ~= 0 then
+				canvas:Set(x, y, sky[band])
+			end
+		end
+	end
+
+	-- estrelas: algumas com brilho em cruz
 	local seed = 11
-	for _ = 1, 40 do
+	for _ = 1, 46 do
 		seed = (seed * 17 + 7) % 101
 		local x = seed % 158 + 1
 		seed = (seed * 13 + 3) % 101
-		local y = seed % 40
-		canvas:Set(x, y, Color3.fromRGB(120, 118, 140))
+		local y = seed % 42
+		if seed % 3 == 0 then
+			canvas:Set(x, y, Color3.fromRGB(220, 214, 190))
+			canvas:Set(x - 1, y, Color3.fromRGB(88, 86, 104))
+			canvas:Set(x + 1, y, Color3.fromRGB(88, 86, 104))
+		else
+			canvas:Set(x, y, Color3.fromRGB(120, 118, 140))
+		end
 	end
+
 	-- lua
 	local moon = Color3.fromRGB(206, 200, 214)
 	local moonShade = Color3.fromRGB(150, 146, 166)
@@ -65,42 +100,339 @@ local function buildBackdrop()
 	canvas:Fill(112, 26, 6, 2, moonShade)
 	canvas:Fill(115, 31, 4, 2, moonShade)
 
-	-- castelo distante
-	local tower = Color3.fromRGB(16, 15, 24)
-	local edge = Color3.fromRGB(30, 28, 42)
+	-- castelo distante com janelas acesas
+	local tower = Color3.fromRGB(13, 13, 20)
+	local edge = Color3.fromRGB(27, 26, 39)
+	local lit = Color3.fromRGB(120, 96, 48)
 	for _, spec in ipairs({ { 44, 26, 7 }, { 52, 18, 9 }, { 66, 22, 6 }, { 20, 30, 5 }, { 140, 20, 6 } }) do
 		local x, top, w = spec[1], spec[2], spec[3]
-		canvas:Fill(x, top, w, 48 - top, tower)
+		canvas:Fill(x, top, w, 54 - top, tower)
 		for i = 0, w - 1, 2 do
 			canvas:Fill(x + i, top - 2, 1, 2, tower)
 		end
-		canvas:Fill(x - 1, top, 1, 48 - top, edge)
+		canvas:Fill(x - 1, top, 1, 54 - top, edge)
+		canvas:Set(x + math.floor(w / 2), top + 6, lit)
 	end
-	-- muralha e colinas
-	canvas:Fill(0, 44, 160, 10, Color3.fromRGB(14, 13, 22))
-	for x = 0, 159, 6 do
-		canvas:Fill(x, 42, 3, 3, Color3.fromRGB(14, 13, 22))
+
+	-- muralha em primeiro plano: merlões, fiadas de tijolos e musgo
+	local wallTop = 58
+	canvas:Fill(0, wallTop - 2, 160, 90 - wallTop + 2, mortar)
+	for x = 0, 159, 10 do
+		canvas:Fill(x, wallTop - 3, 6, 3, stone[1])
+		canvas:Fill(x, wallTop - 3, 6, 1, stone[4])
 	end
-	for x = 0, 159 do
-		local y = 56 + math.floor(4 * math.sin(x / 26) + 2 * math.sin(x / 9))
-		canvas:Fill(x, y, 1, 90 - y, Color3.fromRGB(9, 9, 15))
+	local rowH = 5
+	for row = 0, 6 do
+		local y = wallTop + row * rowH
+		local offset = row % 2 == 0 and 0 or 5
+		for x = -offset, 159, 11 do
+			local face = stone[(math.abs(x) * 7 + row * 3) % #stone + 1]
+			canvas:Fill(x + 1, y + 1, 9, rowH - 1, face)
+			canvas:Fill(x + 1, y + 1, 9, 1, stone[4])
+		end
 	end
-	-- neblina
-	for x = 0, 159, 2 do
-		canvas:Fill(x, 52 + (x % 6), 2, 1, Color3.fromRGB(40, 38, 56))
+
+	-- musgo nas juntas: mais denso embaixo e formando tufos pendurados
+	local mseed = 5
+	for _ = 1, 90 do
+		mseed = (mseed * 19 + 13) % 97
+		local x = mseed % 160
+		mseed = (mseed * 23 + 5) % 97
+		local y = wallTop + 2 + (mseed % 30)
+		local depth = (y - wallTop) / (90 - wallTop)
+		if (mseed % 10) / 10 < 0.2 + depth * 0.55 then
+			canvas:Set(x, y, moss[1])
+			if mseed % 2 == 0 then
+				canvas:Set(x + 1, y, moss[2])
+			end
+			if mseed % 3 == 0 then
+				canvas:Set(x, y + 1, moss[3])
+			end
+			if mseed % 6 == 0 then
+				canvas:Set(x, y + 2, moss[3])
+			end
+		end
 	end
+	for x = 2, 158, 7 do
+		if (x * 13) % 5 ~= 0 then
+			canvas:Set(x, wallTop - 4, moss[1])
+			canvas:Set(x + 1, wallTop - 4, moss[2])
+			canvas:Set(x, wallTop - 3, moss[2])
+		end
+	end
+
+	-- estandartes pendurados com emblema dourado
+	local function banner(x, y, w, h)
+		local cloth = Color3.fromRGB(92, 27, 31)
+		local clothDark = Color3.fromRGB(64, 18, 22)
+		canvas:Fill(x, y, w, h, cloth)
+		canvas:Fill(x, y, 1, h, clothDark)
+		canvas:Fill(x + w - 1, y, 1, h, clothDark)
+		for i = 0, math.floor(w / 2) do
+			canvas:Fill(x + i, y + h + i, w - i * 2, 1, cloth)
+		end
+		local cx = x + math.floor(w / 2)
+		canvas:Fill(cx - 1, y + 3, 2, 6, Color3.fromRGB(200, 168, 90))
+		canvas:Fill(cx - 3, y + 5, 6, 2, Color3.fromRGB(200, 168, 90))
+		canvas:Set(cx - 3, y + 4, Color3.fromRGB(150, 122, 62))
+		canvas:Set(cx + 2, y + 7, Color3.fromRGB(150, 122, 62))
+	end
+	banner(64, wallTop - 2, 8, 12)
+	banner(92, wallTop - 2, 6, 10)
+
+	-- tochas com brilho pontilhado
+	local function torch(x, y)
+		canvas:Fill(x, y, 1, 6, Color3.fromRGB(70, 48, 30))
+		canvas:Set(x, y - 1, Color3.fromRGB(120, 82, 40))
+		canvas:Set(x, y - 2, Color3.fromRGB(230, 140, 50))
+		canvas:Set(x, y - 3, Color3.fromRGB(255, 190, 80))
+		canvas:Set(x, y - 4, Color3.fromRGB(255, 220, 130))
+		canvas:Set(x - 1, y - 2, Color3.fromRGB(200, 110, 40))
+		canvas:Set(x + 1, y - 2, Color3.fromRGB(200, 110, 40))
+		for dy = -8, 3 do
+			for dx = -7, 7 do
+				local d = math.sqrt(dx * dx + dy * dy)
+				if d <= 7 and (dx + dy + x) % 2 == 0 and math.abs(dx) + math.abs(dy) > 1 then
+					canvas:Set(x + dx, y - 2 + dy, Color3.fromRGB(110, 84, 40))
+				end
+			end
+		end
+	end
+	torch(26, 64)
+	torch(134, 64)
+
 	return canvas:ToEditableImage()
+end
+
+-- Textura de tijolos de concreto com musgo, repetida nos botões e painéis.
+-- Gerada em metade da resolução e exibida com ResampleMode Pixelated: cada
+-- pixel da textura vira um bloco 2x2 na tela.
+local BRICK = {
+	Mortar = Color3.fromRGB(34, 32, 28),
+	Faces = {
+		Color3.fromRGB(96, 94, 86),
+		Color3.fromRGB(86, 84, 76),
+		Color3.fromRGB(104, 101, 92),
+		Color3.fromRGB(78, 76, 69),
+	},
+	Light = Color3.fromRGB(122, 118, 106),
+	Dark = Color3.fromRGB(54, 52, 46),
+	Moss = {
+		Color3.fromRGB(86, 104, 52),
+		Color3.fromRGB(62, 80, 38),
+		Color3.fromRGB(40, 54, 26),
+	},
+	MossLight = Color3.fromRGB(112, 130, 68),
+}
+
+local brickCache = {}
+
+local function brickImage(width, height, seed)
+	width = math.clamp(math.round(width), 4, 512)
+	height = math.clamp(math.round(height), 4, 512)
+	local key = width .. "x" .. height .. ":" .. tostring(seed)
+	local cached = brickCache[key]
+	if cached then
+		return cached
+	end
+	local canvas = require(Shared.Pixel.PixelCanvas).new(width, height)
+	canvas:Fill(0, 0, width, height, BRICK.Mortar)
+	local rng = seed or 1
+	local function rand(n)
+		rng = (rng * 1103515245 + 12345) % 2147483648
+		return rng % n
+	end
+	local rowH, brickW = 6, 13
+	local row = 0
+	for y = 0, height - 1, rowH do
+		local offset = row % 2 == 0 and 0 or -6
+		for x = offset, width - 1, brickW do
+			local face = BRICK.Faces[rand(#BRICK.Faces) + 1]
+			canvas:Fill(x, y, brickW - 1, rowH - 1, face)
+			canvas:Fill(x, y, brickW - 1, 1, BRICK.Light)
+			canvas:Fill(x, y + rowH - 2, brickW - 1, 1, BRICK.Dark)
+			if rand(4) == 0 then
+				local cx = x + rand(brickW - 2)
+				canvas:Set(cx, y + 2, BRICK.Dark)
+				canvas:Set(cx, y + 3, BRICK.Dark)
+			end
+		end
+		row += 1
+	end
+	-- musgo preso às juntas, mais denso na parte de baixo do painel
+	for _ = 1, math.floor(width * height / 70) do
+		local x = rand(width)
+		local y = rand(height)
+		local depth = y / height
+		local joint = (y % rowH) <= 1
+		if joint and rand(10) / 10 < 0.35 + depth * 0.5 then
+			canvas:Set(x, y, BRICK.Moss[1])
+			if rand(2) == 0 then
+				canvas:Set((x + 1) % width, y, BRICK.Moss[2])
+			end
+			if rand(3) == 0 then
+				canvas:Set(x, (y + 1) % height, BRICK.Moss[3])
+			end
+		end
+	end
+	-- tufos no topo
+	for x = 0, width - 1 do
+		if rand(5) < 2 then
+			canvas:Set(x, 0, BRICK.MossLight)
+			canvas:Set(x, 1, BRICK.Moss[1])
+			if rand(3) == 0 then
+				canvas:Set(x, 2, BRICK.Moss[2])
+			end
+		end
+	end
+	local image = canvas:ToEditableImage()
+	brickCache[key] = image
+	return image
+end
+
+-- Cola a textura de tijolos como fundo de um elemento com tamanho em offset.
+local function attachBricks(target, seed, tint)
+	local width = target.Size.X.Offset
+	local height = target.Size.Y.Offset
+	if width < 8 or height < 8 then
+		return nil
+	end
+	local image = Instance.new("ImageLabel")
+	image.Name = "Bricks"
+	image.Size = UDim2.fromScale(1, 1)
+	image.BackgroundTransparency = 1
+	image.ResampleMode = Enum.ResamplerMode.Pixelated
+	image.ImageContent = Content.fromObject(brickImage(width / 2, height / 2, seed))
+	image.ImageColor3 = tint or Color3.fromRGB(190, 190, 185)
+	image.ZIndex = 0
+	image.Parent = target
+	return image
+end
+
+-- Ícones 16x16 dos botões, desenhados como o resto da arte: por código.
+local ICON_PALETTE = {
+	["#"] = Color3.fromRGB(15, 16, 15),
+	L = Color3.fromRGB(232, 236, 244),
+	M = Color3.fromRGB(176, 182, 196),
+	D = Color3.fromRGB(116, 124, 142),
+	G = Color3.fromRGB(224, 190, 125),
+	Y = Color3.fromRGB(194, 136, 40),
+	W = Color3.fromRGB(120, 82, 54),
+	T = Color3.fromRGB(176, 146, 104),
+	t = Color3.fromRGB(120, 96, 66),
+	K = Color3.fromRGB(52, 50, 56),
+	k = Color3.fromRGB(38, 36, 42),
+	S = Color3.fromRGB(247, 206, 164),
+}
+local ICONS = {
+	Play = {
+		".......##.......",
+		"......##L#......",
+		"......#LL#......",
+		"......#LL#......",
+		"......#LL#......",
+		"......#LL#......",
+		"......#LL#......",
+		"......#LL#......",
+		"....GG#LL#GG....",
+		".....#GGGG#.....",
+		"......#WW#......",
+		"......#WW#......",
+		"......#WW#......",
+		"......#WW#......",
+		".......##.......",
+		"......#GYG#.....",
+	},
+	Config = {
+		"................",
+		"................",
+		"..############..",
+		"..############..",
+		".....####.......",
+		".....####.......",
+		"................",
+		"..############..",
+		"..############..",
+		"..........####..",
+		"..........####..",
+		"................",
+		"..############..",
+		"..############..",
+		"....####........",
+		"....####........",
+	},
+	Skin = {
+		"................",
+		"..##........##..",
+		".####......####.",
+		"################",
+		"#TTTTTTTTTTTTTT#",
+		"#TTTTTTTTTTTTTT#",
+		"#tTTTTTTTTTTTTt#",
+		"#tTTTTTTTTTTTTt#",
+		"#tTTTTTTTTTTTTt#",
+		"#tTTTTTTTTTTTTt#",
+		"#tTTTTTTTTTTTTt#",
+		"#tTTTTTTTTTTTTt#",
+		"#tTTTTTTTTTTTTt#",
+		".##############.",
+		"................",
+		"................",
+	},
+	Exit = {
+		".....####.......",
+		"....#KKKK#......",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...#KKKYGG#.....",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...#KKKKKK#.....",
+		"...########.....",
+		"................",
+	},
+}
+
+local iconCache = {}
+local function iconImage(name)
+	if iconCache[name] then
+		return iconCache[name]
+	end
+	local rows = ICONS[name]
+	local canvas = require(Shared.Pixel.PixelCanvas).new(16, #rows)
+	canvas:Stamp(rows, 0, 0, ICON_PALETTE)
+	local image = canvas:ToEditableImage()
+	iconCache[name] = image
+	return image
 end
 
 ------------------------------------------------------------------------------ componentes
 
+local DISPLAY_FONT = Enum.Font.GrenzeGotisch
+
+-- Painel de pedra: tijolos escurecidos ao fundo, véu para o texto ler e moldura
+-- dourada com folhas de musgo nos cantos.
 local function panel(parent, size, position, title)
 	local frame = Theme.block(parent, size, position, Theme.Panel)
-	frame.BackgroundTransparency = 0.08
+	frame.BackgroundTransparency = 0
+	frame.BackgroundColor3 = Color3.fromRGB(20, 21, 19)
+	attachBricks(frame, 3, Color3.fromRGB(112, 110, 102))
+	local shade = Theme.block(frame, UDim2.fromScale(1, 1), UDim2.new(), Color3.fromRGB(11, 12, 11))
+	shade.BackgroundTransparency = 0.3
+	shade.ZIndex = 1
 	Theme.trim(frame, true)
 	if title then
-		local label = Theme.label(frame, title, UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0, 6), 20)
+		local label = Theme.label(frame, title, UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0, 6), 22)
+		label.Font = DISPLAY_FONT
 		label.TextColor3 = GOLD
+		label.TextStrokeColor3 = INK
+		label.TextStrokeTransparency = 0.35
 		label.ZIndex = 3
 	end
 	return frame
@@ -108,9 +440,24 @@ end
 
 local function button(parent, text, size, position, onClick)
 	local target = Theme.button(parent, text:gsub("%s", "") .. "Button", text, size, position)
-	target.BackgroundTransparency = 0.2
-	target.TextSize = 20
+	target.BackgroundTransparency = 0
+	target.BackgroundColor3 = INK
+	target.Font = DISPLAY_FONT
+	target.TextSize = 22
+	target.TextColor3 = Theme.Text
 	target.ZIndex = 2
+	local bricks = attachBricks(target, #text + 7, Color3.fromRGB(150, 150, 142))
+	if bricks then
+		bricks.ZIndex = 0
+		target.TextStrokeColor3 = INK
+		target.TextStrokeTransparency = 0.15
+		target.MouseEnter:Connect(function()
+			TweenService:Create(bricks, FAST, { ImageColor3 = Color3.fromRGB(255, 255, 250) }):Play()
+		end)
+		target.MouseLeave:Connect(function()
+			TweenService:Create(bricks, FAST, { ImageColor3 = Color3.fromRGB(150, 150, 142) }):Play()
+		end)
+	end
 	Theme.trim(target, true)
 	target.Activated:Connect(onClick)
 	return target
@@ -273,6 +620,18 @@ function MainMenu:_build()
 	shade.ZIndex = 1
 	shade.Parent = gui
 
+	-- título do jogo em letra gótica com filete e losango dourados
+	local title = Theme.label(root, "ENDREW STORY", UDim2.fromOffset(280, 46), UDim2.fromOffset(40, 92), 40)
+	title.Font = DISPLAY_FONT
+	title.TextColor3 = GOLD
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextStrokeColor3 = INK
+	title.TextStrokeTransparency = 0.2
+	local rule = Theme.block(root, UDim2.fromOffset(268, 2), UDim2.fromOffset(48, 142), GOLD)
+	rule.BackgroundTransparency = 0.25
+	local diamond = Theme.block(root, UDim2.fromOffset(7, 7), UDim2.fromOffset(40, 139), GOLD)
+	diamond.Rotation = 45
+
 	-- coluna esquerda: botões
 	local nav = Instance.new("Frame")
 	nav.Position = UDim2.fromOffset(40, 170)
@@ -290,6 +649,19 @@ function MainMenu:_build()
 		local target = button(nav, entry.Text, UDim2.fromOffset(272, 56), UDim2.fromOffset(0, (index - 1) * 72), function()
 			self:_onNav(entry.Id)
 		end)
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "Icon"
+		icon.Size = UDim2.fromOffset(22, 22)
+		icon.Position = UDim2.fromOffset(14, 17)
+		icon.BackgroundTransparency = 1
+		icon.ResampleMode = Enum.ResamplerMode.Pixelated
+		icon.ImageContent = Content.fromObject(iconImage(entry.Id))
+		icon.ZIndex = 3
+		icon.Parent = target
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 48)
+		pad.Parent = target
+		target.TextXAlignment = Enum.TextXAlignment.Left
 		self.NavButtons[entry.Id] = target
 	end
 
@@ -323,8 +695,9 @@ function MainMenu:_buildMainView(parent)
 	self.ProfilePanel = profile
 	local portrait = Instance.new("ImageLabel")
 	portrait.Name = "Portrait"
-	portrait.Position = UDim2.fromOffset(18, 44)
-	portrait.Size = UDim2.fromOffset(240, 236)
+	portrait.Position = UDim2.fromOffset(79, 44)
+	-- 16x32 e 1:2: qualquer outra proporção estica o personagem
+	portrait.Size = UDim2.fromOffset(118, 236)
 	portrait.BackgroundTransparency = 1
 	portrait.ResampleMode = Enum.ResamplerMode.Pixelated
 	portrait.Parent = profile
@@ -385,7 +758,8 @@ function MainMenu:_buildMainView(parent)
 	local skinPreview = Instance.new("ImageLabel")
 	skinPreview.Name = "SkinPreview"
 	skinPreview.Position = UDim2.fromOffset(16, 36)
-	skinPreview.Size = UDim2.fromOffset(64, 76)
+	-- mesma proporção 1:2 do quadro 16x32
+	skinPreview.Size = UDim2.fromOffset(38, 76)
 	skinPreview.BackgroundTransparency = 1
 	skinPreview.ResampleMode = Enum.ResamplerMode.Pixelated
 	skinPreview.Parent = skinPanel
