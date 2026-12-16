@@ -240,6 +240,7 @@ function MainMenu:_build()
 	root.Position = UDim2.fromScale(0.5, 0.5)
 	root.Size = UDim2.fromOffset(ROOT_W, ROOT_H)
 	root.BackgroundTransparency = 1
+	root.ZIndex = 2
 	root.Parent = gui
 	self.Root = root
 	local fit = Instance.new("UIScale")
@@ -253,18 +254,23 @@ function MainMenu:_build()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateFit)
 	updateFit()
 
+	-- O ScreenGui usa ZIndexBehavior = Sibling: cada filho direto precisa de ZIndex
+	-- explícito, senão o fundo (criado depois do Root) é desenhado por cima dos botões.
 	local backdrop = Instance.new("ImageLabel")
 	backdrop.Name = "Backdrop"
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.BackgroundTransparency = 1
 	backdrop.ResampleMode = Enum.ResamplerMode.Pixelated
 	backdrop.ImageContent = Content.fromObject(buildBackdrop())
+	backdrop.ZIndex = 0
 	backdrop.Parent = gui
 	local shade = Instance.new("Frame")
+	shade.Name = "Shade"
 	shade.Size = UDim2.fromScale(1, 1)
 	shade.BackgroundColor3 = Color3.fromRGB(6, 5, 10)
 	shade.BackgroundTransparency = 0.35
 	shade.BorderSizePixel = 0
+	shade.ZIndex = 1
 	shade.Parent = gui
 
 	-- coluna esquerda: botões
