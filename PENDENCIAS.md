@@ -81,8 +81,15 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - [ ] Validação da persistência entre servidores (DataStore indisponível no Studio)
 
 #### Próximos passos:
+<<<<<<< Updated upstream
 1. Validar texturas e avisos na fundação jogável
 2. Validar persistência num universo de QA separado
+=======
+1. Criar volumes de bioma no Studio conforme `design/world_layout.md` (coordenadas definidas em 16/12/2026)
+2. Posicionar marcadores RegionalEnemySpawn (seção 4 de `design/world_layout.md`)
+3. Configurar HellArrival/HellExit/HellReturn (seção 5 de `design/world_layout.md`)
+4. Validar em Play quando DataStore estiver disponível
+>>>>>>> Stashed changes
 
 ### Contratos de encontros regionais e Inferno
 
@@ -304,3 +311,45 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Localização do Hell
 - Número de spawns regionais por bioma
 - Validação visual tileability
+
+### Construção do Mundo 2D (EM ANDAMENTO)
+
+#### Status: 🔄 INTEGRACAO EM ANDAMENTO
+
+**Novos arquivos criados:**
+- `WorldGenerator.luau` - Gerador principal do mundo
+- `BiomeTerrainGenerator.luau` - Gerador de terrenos por bioma (auditado e corrigido)
+
+**Correções realizadas:**
+- BiomeTerrainGenerator: Substituído `readfile()`/`loadstring()` por AssetId placeholder
+- BiomeTerrainGenerator: Usando `Decal` em vez de `SurfaceGui`/`ImageLabel`
+- BiomeTerrainGenerator: Corrigido mapeamento de biomas (Canyons→AridCanyons, Volcanic→VolcanicLands)
+- tileset.lua: Atualizado para `AridCanyons` e `VolcanicLands`
+- WorldGenerator: Coordenadas definidas para 5 ilhas principais
+- WorldGenerator: Setores adicionais com biomas secundários
+
+**5 Ilhas Principais:**
+1. Plains - Centro (0,0,0), raio 100, safe
+2. TemperateForest - (300,0,0), raio 80, safe
+3. Tundra - (-300,0,0), raio 70, não safe
+4. Desert - (0,0,300), raio 90, não safe
+5. AridCanyons - (0,0,-300), raio 80, não safe
+
+**Biomas Secundários:**
+- Swamp, CorruptedForest, VolcanicLands, CrystalLands, Hell
+
+**Rotas:**
+- 4 rotas conectando as 5 ilhas principais
+
+**Reinos (zona protegida):**
+- Cidade_Inicial, Florestal, Tundra
+
+**Coordenação necessária:**
+- [📌] MAESTRO - Janela exclusiva para Play
+- [ ] CODER - Usar WorldGenerator para integrar ao Studio
+- [ ] VALIDAR - Testar em Play antes de considerar completo
+
+**Arquivos de origem:**
+- Caminho do gerador: `src/ServerScriptService/World/WorldGenerator.luau`
+- Dados de bioma: `assets/tiles/tileset.lua`
+- Coordenadas: Definidas no WorldGenerator (verificar no Studio)

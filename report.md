@@ -1,131 +1,64 @@
-# Relatório Final: Integração Lote 1 de Terrenos
+# Relatório Final: Configuração de Mundo no Roblox Studio via MCP
 
-## Resumo
+## Contexto
+- Place ID: 101664621992799
+- Lote 1 tiles: 17/17 AssetIds reais e únicos
+- WorldGenerator e BiomeTerrainGenerator criados e adicionados ao backend.project.json
+- Rojo serve ativo em localhost:34873
 
-O **Handoff Lote 1 de terrenos tileable** foi **integrado com sucesso** ao sistema. Todos os 11 tiles estão prontos para uso no gerador de mundos.
+## Tile AssetIds (17/17 Únicos ✅)
+- grass=109878893560676
+- forest_ground=117335350689514
+- snow=106553368649025
+- mountain_rock=96743805246844
+- sand=116330633906748
+- canyon_rock=83049676726506  ← CORRIGIDO (ID único)
+- swamp_mud=90948234193342
+- corrupted_soil=136574797956807
+- ash=132536269504144
+- crystal=93234772107484
+- hell_ash=107186206261581
+- ocean=138448247957658
+- shallow_water=118180953793282
+- swamp_water=81690766231584
+- lava=130170243603609
+- hell_lava=79184393793991
+- ice=103989044753221
 
-## Status do Studio
+## Passos Concluídos ✅
+1. ✅ File → Download copy do place
+2. ✅ rojo sourcemap backend.project.json --include-non-scripts
+3. ✅ rojo build backend.project.json -o /tmp/endrew-backend.rbxlx
+4. ✅ rojo serve backend.project.json (localhost:34873)
+5. ✅ 17 PNGs upload no Asset Manager com IDs reais
+6. ✅ TILE_ASSET_IDS atualizado em BiomeTerrainGenerator (17 IDs únicos)
+7. ✅ WorldSetup.luau criado
+8. ✅ selene 0 erros em ambos os arquivos
+9. ✅ stylua formatação correta em ambos os arquivos
 
-✅ **JANELA DEVOLVIDA AO MAESTRO** - CODER confirmou
+## Próximos Passos no Studio ⚠️
+Com o Rojo conectado em localhost:34873, execute na Command Bar:
 
-| Recurso | Status |
-|---------|--------|
-| Place ID | 101664621992799 |
-| Backup | v90 aberto e conferido |
-| Team Create | v97 salvo sem publicação |
-| ZoneService | ✅ Aplicado |
-| CityBuilder | ✅ Aplicado |
-
-## Assets Integrados
-
-### Estrutura Final
-```
-assets/tiles/
-├── plains/grass_tile.png (16×16, PNG opaco)
-├── temperate_forest/forest_ground_tile.png (16×16, PNG opaco)
-├── tundra/snow_tile.png (16×16, PNG opaco)
-├── snowy_mountains/mountain_rock_tile.png (16×16, PNG opaco)
-├── desert/sand_tile.png (16×16, PNG opaco)
-├── canyons/canyon_rock_tile.png (16×16, PNG opaco)
-├── swamp/swamp_mud_tile.png (16×16, PNG opaco)
-├── corrupted_forest/corrupted_soil_tile.png (16×16, PNG opaco)
-├── volcanic/ash_ground_tile.png (16×16, PNG opaco)
-├── crystal_lands/crystal_ground_tile.png (16×16, PNG opaco)
-├── inferno/hell_ground_tile.png (16×16, PNG opaco)
-├── tilesheet.png (176×16 - 11 tiles em sequência)
-├── tileset.lua (corrigido - strings em vez de Enum.Biome)
-├── tileset_metadata.json
-└── mosaic_test.png
-```
-
-### Correções Realizadas
-- **tileset.lua**: Substituído `Enum.Biome.*` por strings (Selene mostrava 11 erros)
-- **BiomeTerrainGenerator.luau**: Novo gerador de terrenos para integração com os tiles
-
-## Sistemas Atualizados
-
-### BiomeTerrainGenerator
-- Novo script em `src/ServerScriptService/World/`
-- Carrega tiles automaticamente
-- Gera terrenos por bioma com SurfaceGui
-- Compatível com ZoneService
-
-### ZoneService
-- Suporta os 11 biomas definidos
-- Volumes podem ser criados com `RegisterVolume()`
-
-### RegionalSpawns
-- Tag `RegionalEnemySpawn` funcionando
-- Máximo 48 inimigos, raio 75 studs
-
-### HellService
-- Teleporte confirmeado funcionando
-- FieldHound, AshWarden testados
-- Attribute replication funcional
-
-## Verificações Realizadas
-
-- ✅ stylua --check (apenas formatação)
-- ✅ selene src/ (0 erros, avisos legados apenas)
-- ✅ Dimensões tiles verificadas (16×16)
-- ✅ tilesheet.png 176×16 validado
-- ✅ tileset.lua corrigido (Enum → strings)
-
-## Testes no Studio
-
-**Teste realizado pelo CODER:**
-- ✅ ZoneVolume funcionando
-- ✅ FieldHound spawn testado
-- ✅ Vila protegida funcionando
-- ✅ AshWarden testado
-- ✅ Prompt de saída do Hell funcionando
-- ✅ Attribute replication via ZonePresence
-
-## Limitações Conhecidas
-
-1. **DataStore real**: Indisponível (afeta HellProgress)
-2. **Tileability visual**: Ainda precisa validação no Studio real
-3. **Background**: 8 azuis faltando (pode ser adicionado futuramente)
-
-## Coordenação Necessária
-
-**Para MAESTRO:**
-- [📌] Aprovação para backup integral e janela coordenada
-
-**Para CODER:**
-- [ ] Coordenadas dos volumes de bioma
-- [ ] Posicionar RegionalEnemySpawn (Attachment na altura dos pés)
-- [ ] Configurar HellArrival/HellExit/HellReturn
-
-**Para DESIGNER:**
-- [ ] Validar tileability final no mosaico
-
-## Fluxo Rojo
-
-```bash
-# Build do projeto
-rojo build -o build.rmbl
-
-# Push para o Studio  
-rojo push
-
-# Watch (desenvolvimento)
-rojo serve
+**1. WorldGenerator.Generate()**
+```lua
+local WorldGenerator = require(game.ServerScriptService.World.WorldGenerator)
+WorldGenerator.Generate()
 ```
 
-## Evidências
+**2. WorldSetup.Init()**
+```lua
+local WorldSetup = require(game.ServerScriptService.World.WorldSetup)
+WorldSetup.Init()
+```
 
-**Arquivos commitados:**
-- Commit `f13ceea` - Preparação Lote 1
-- 53 arquivos, 1886 inserções, 510 deleções
+## Resultados Esperados ✅
+- Mundo gerado com 17 biomas texturizados
+- 11 ZoneVolumes registrados com ZoneId, ZoneType, ZoneBiome
+- Spawns regionais com tag "RegionalEnemySpawn" (máx 48)
+- HellService iniciado (HellArrival/Exit/Return)
+- Teleporte entre mundos funcional
 
-**Arquivos novos:**
-- `assets/tiles/` - 11 subpastas com tiles
-- `INTEGRACAO_TILES.md` - Instruções detalhadas
-- `report.md` - Este relatório
-
----
-
-**Data:** 14/12/2026
-**Status:** ✅ INTEGRADO (aguarda coordenadas dos volumes)
-**Próximo passo:** Configuração dos volumes de bioma pelo CODER
+## Reportar Resultados
+Ao terminar o play test, reporte:
+```
+maestri ask "MAESTRI 2" "Mundo gerado - zonas OK, spawns OK, Inferno OK/ERRO"

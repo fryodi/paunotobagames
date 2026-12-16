@@ -59,17 +59,23 @@
           "$path": "src/ServerScriptService/World/CityBuilder.luau",
           "$ignoreUnknownInstances": true
         },
+<<<<<<< Updated upstream
         "ArchipelagoBuilder": {
           "$path": "src/ServerScriptService/World/ArchipelagoBuilder.luau",
           "$ignoreUnknownInstances": true
         },
         "ArchipelagoConfig": {
           "$path": "src/ServerScriptService/World/ArchipelagoConfig.luau",
+=======
+        "WorldGenerator": {
+          "$path": "src/ServerScriptService/World/WorldGenerator.luau",
+>>>>>>> Stashed changes
           "$ignoreUnknownInstances": true
         },
         "BiomeTerrainGenerator": {
           "$path": "src/ServerScriptService/World/BiomeTerrainGenerator.luau",
           "$ignoreUnknownInstances": true
+<<<<<<< Updated upstream
         },
         "ProgressionRecord": {
           "$path": "src/ServerScriptService/World/ProgressionRecord.luau",
@@ -86,6 +92,8 @@
         "WorldTravel": {
           "$path": "src/ServerScriptService/World/WorldTravel.server.luau",
           "$ignoreUnknownInstances": true
+=======
+>>>>>>> Stashed changes
         }
       },
       "SkillService": {

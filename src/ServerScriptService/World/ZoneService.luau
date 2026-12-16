@@ -251,6 +251,7 @@ function ZoneService.CanSpawnHostile(position, controlled, clearance)
 	return policy.Spawn == "Open" or (policy.Spawn == "Controlled" and controlled == true)
 end
 
+<<<<<<< Updated upstream
 -- Ondas de treino ocupam apenas o exterior sem conteúdo autoral. A cidade inicial
 -- é a exceção: o encontro controlado da onda (BeginEncounter) já libera o combate
 -- dentro dela, e é onde o jogador começa.
@@ -274,6 +275,11 @@ if Workspace:FindFirstChild("City") then
 		Size = Vector3.new(330, 112, 330),
 	})
 end
+=======
+-- A cidade agora é gerada pelo WorldGenerator.BuildCities() usando CityBuilder.
+-- Não registrar automaticamente aqui para evitar duplicação.
+-- O WorldGenerator registra a zona "Reino_Cidade_Inicial" com tipo InhabitedKingdom.
+>>>>>>> Stashed changes
 
 local mapVolumes = {}
 local mapAttributes =
