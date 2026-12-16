@@ -26,33 +26,19 @@ local function ensureTexture(part, name, face, studsPerTile)
 	return texture
 end
 
--- Caminho de barro: part fina e plana, quase rente à grama. Fica salvo no lugar (visível no editor).
-function WorldVisuals.EnsureDirtPath(config)
+-- Caminho de barro: part fina e plana, quase rente à grama. So ajusta o que jǭ existe:
+-- o mapa pode ser editado (partes apagadas) e o cliente nunca deve recriar nem esperar.
+function WorldVisuals.EnsureDirtPath(config, field)
 	local world = config.World
 	local pathConfig = world.DirtPath
 	if not pathConfig then
 		return nil
 	end
 
-	local field = workspace:WaitForChild(world.FieldName)
+	field = field or workspace:FindFirstChild(world.FieldName)
 	local path = workspace:FindFirstChild(pathConfig.Name)
-	if not path or not path:IsA("BasePart") then
-		if path then
-			path:Destroy()
-		end
-		path = Instance.new("Part")
-		path.Name = pathConfig.Name
-		path.Anchored = true
-		path.Locked = true
-		path.CanCollide = false
-		path.CanQuery = false
-		path.CanTouch = false
-		path.CastShadow = false
-		path.Material = Enum.Material.Mud
-		path.Color = Color3.fromRGB(139, 90, 60)
-		path.TopSurface = Enum.SurfaceType.Smooth
-		path.BottomSurface = Enum.SurfaceType.Smooth
-		path.Parent = workspace
+	if not field or not path or not path:IsA("BasePart") then
+		return nil -- sem chao/caminho no lugar: nada a fazer
 	end
 
 	path.Size = Vector3.new(pathConfig.Width, pathConfig.Thickness, field.Size.Z)
@@ -71,7 +57,11 @@ end
 
 function WorldVisuals.Apply(config)
 	local world = config.World
-	local field = workspace:WaitForChild(world.FieldName)
+	-- Nunca espera pelo mundo: se o chao foi apagado (ou trocado), segue sem textura.
+	local field = workspace:FindFirstChild(world.FieldName)
+	if not field then
+		return nil
+	end
 	local tileStuds = world.GrassTilePixels * config.StudsPerPixel
 
 	local image = nil
@@ -88,7 +78,7 @@ function WorldVisuals.Apply(config)
 		texture.TextureContent = Content.fromObject(image)
 	end
 
-	WorldVisuals.EnsureDirtPath(config)
+	WorldVisuals.EnsureDirtPath(config, field)
 	return image -- mantém a referência viva (quando gerada em runtime)
 end
 

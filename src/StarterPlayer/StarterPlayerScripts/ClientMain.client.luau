@@ -173,8 +173,15 @@ unparkCharacter()
 inputContext.Enabled = true
 
 local spriteRenderer, animator, grassImage
+-- Texturas do mundo em segundo plano: se uma parte do mapa foi apagada ou trocada,
+-- o cliente continua e a camera segue o jogador normalmente.
+task.spawn(function()
+	local ok, image = pcall(WorldVisuals.Apply, Config)
+	if ok then
+		grassImage = image
+	end
+end)
 local built = pcall(function()
-	grassImage = WorldVisuals.Apply(Config)
 	local sheet = CharacterSprites.Build(appearance and appearance.Palette, appearance and appearance.Look)
 	spriteRenderer = SpriteRenderer.new(sheet, Config.Character, Config.StudsPerPixel)
 	animator = SpriteAnimator.new(Config.Character.Clips)
@@ -439,6 +446,15 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 	if not state then
 		if spriteRenderer then
 			spriteRenderer:SetVisible(false)
+		end
+		-- Mesmo morto, caindo ou sem personagem, a camera nao trava: segue a raiz
+		-- do personagem (ou a ultima posicao conhecida).
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local foot = root and Vector3.new(root.Position.X, 0, root.Position.Z) or lastFoot
+		if foot then
+			local centerOffset = cameraController.Up * (spriteRenderer and spriteRenderer.CenterAboveFeet or 1.75)
+			cameraController:Follow(cameraController:Snap(foot) + centerOffset)
 		end
 		return
 	end

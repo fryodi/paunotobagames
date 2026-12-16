@@ -73,9 +73,16 @@ function CameraController:UpdateZoom(target, dt)
 end
 
 function CameraController:Follow(focus)
-	local camera = self.Camera
+	-- A camera atual pode ser trocada pelo respawn: pega sempre a vigente.
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	self.Camera = camera
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
-		camera.CameraType = Enum.CameraType.Scriptable -- o spawn pode devolver para "Custom"
+		pcall(function()
+			camera.CameraType = Enum.CameraType.Scriptable -- o spawn pode devolver para "Custom"
+		end)
 	end
 	local zoom = self.Zoom or 1
 	local position = focus - self.Look * (self.Distance * zoom)
@@ -84,8 +91,16 @@ function CameraController:Follow(focus)
 			camera.OrthographicSize = self.ViewHeight * zoom
 		end)
 	end
-	camera.CFrame = CFrame.lookAt(position, position + self.Look, self.Up)
-	camera.Focus = CFrame.new(focus)
+	local ok = pcall(function()
+		camera.CFrame = CFrame.lookAt(position, position + self.Look, self.Up)
+		camera.Focus = CFrame.new(focus)
+	end)
+	if not ok then
+		-- ultimo recurso: camera padrao do Roblox segue o personagem
+		pcall(function()
+			camera.CameraType = Enum.CameraType.Custom
+		end)
+	end
 end
 
 return CameraController

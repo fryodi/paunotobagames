@@ -31,6 +31,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 30 | Validar persistência real do perfil (PlayerProfile_v1) entre sessões/servidores | Servidor / QA | bloqueado (sem DataStore real em Studio) | - |
 | 31 | Menu sem sons de espada/soco, personagem fora do mapa durante o menu e revisão das opções de skin (Raspado com olhos) | UI / QA | feito (validado em Play 16/12) | opencode |
 | 32 | Substituição completa do protagonista pela folha enviada (CharacterSprites reescrito do zero: 8 cortes, 12 cores de cabelo/camisa, 8 de calça, idle/walk/run/roll/ataque leve e pesado/dano/morte/levantar, espada) e escolha de gênero no menu com feminino bloqueado. Folha de referência em design/character_sheet.jpg | UI / QA | feito (validado em Play 16/12) | opencode |
+| 33 | Câmera travada quando o chão/parte do mapa é apagado: WorldVisuals não espera mais instâncias do mundo, não recria o que foi apagado e a câmera segue o jogador mesmo sem estado (morto/caindo) | Câmera / Mundo | feito (validado em Play 16/12) | opencode |
 | 28 | Usar a mana em habilidades (hoje ela só aparece no perfil) | Gameplay | aberto | - |
 | 100 | Lote 1 - Terrenos tileable (11 tiles) | Assets/Design | concluido (integrado) | Designer |
 
