@@ -205,6 +205,16 @@ function AudioController:Start()
 		createPlayer(folder, bus, "Achievement", pickup.AchievementAsset, pickup.AchievementVolume, false)
 	self.FlyWhoosh = createPlayer(folder, bus, "FlyWhoosh", pickup.WhooshAsset, pickup.WhooshVolume, false)
 	self.ItemReceived = createPlayer(folder, bus, "ItemReceived", pickup.ReceivedAsset, pickup.ReceivedVolume, false)
+	-- clique dos botões do menu: som curto de interface, separado dos sons de espada/soco
+	local ui = cfg.UI or {}
+	self.UiClick = createPool(
+		folder,
+		bus,
+		"UiClick",
+		ui.ClickAsset or "rbxasset://sounds/electronicpingshort.wav",
+		ui.ClickVolume or 0.22,
+		3
+	)
 
 	self.ChirpTimer = cfg.Ambient.BirdMinDelay * 0.5
 	self.Ambient:Play()
@@ -351,6 +361,17 @@ end
 
 function AudioController:SetMobVolume(value)
 	self.MobVolume = math.clamp(value, 0, 1)
+end
+
+-- Sons do menu -------------------------------------------------------------
+function AudioController:PlayUiClick()
+	local ui = self.Config.UI or {}
+	self:_playFromPool(self.UiClick, ui.ClickPitch or 1.35)
+end
+
+function AudioController:PlayUiConfirm()
+	local ui = self.Config.UI or {}
+	self:_playFromPool(self.UiClick, ui.ConfirmPitch or 0.95)
 end
 
 -- Sons da coleta de item ---------------------------------------------------

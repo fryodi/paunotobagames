@@ -145,6 +145,7 @@ local HEAD_SIDE = { -- olhando para a esquerda
 }
 
 -- Cabeça do modelo base: careca, só a pele (usada quando a skin não tem cabelo).
+-- Mantém olhos e bochechas para o rosto nunca sumir.
 local HEAD_BALD_FRONT = {
 	"..SSSSSS..",
 	".SSSSSSSS.",
@@ -152,9 +153,9 @@ local HEAD_BALD_FRONT = {
 	"SSSSSSSSSS",
 	"SSSSSSSSSS",
 	"SSSSSSSSSS",
-	"SSSSSSSSSS",
-	"SSSSSSSSSS",
-	".SSSSSSSS.",
+	"SSESSSSESS",
+	"SSESSSSESS",
+	".SBSSSSBS.",
 	"..SSssSS..",
 }
 local HEAD_BALD_BACK = {
@@ -176,10 +177,48 @@ local HEAD_BALD_SIDE = {
 	"SSSSSSSSSS",
 	"SSSSSSSSSS",
 	"SSSSSSSSSS",
-	"SSSSSSSSSS",
-	"SSSSSSSSSS",
-	"SSSSSSSSS.",
+	"SESSSSSSSS",
+	"SESSSSSSSS",
+	"SSBSSSSSS.",
 	".SSSSSSSS.",
+}
+
+-- Cabeça raspada (buzz cut): cabelo curto no topo e nas laterais, rosto de fora com olhos.
+local HEAD_RASPADO_FRONT = {
+	"..HHHHHH..",
+	".HHHhhHHH.",
+	"HHSSSSSSHH",
+	"HSSSSSSSSH",
+	"SSSSSSSSSS",
+	"SSSSSSSSSS",
+	"SSESSSSESS",
+	"SSESSSSESS",
+	".SBSSSSBS.",
+	"..SSssSS..",
+}
+local HEAD_RASPADO_BACK = {
+	"..HHHHHH..",
+	".HHHhhHHH.",
+	"HHHHHHHHHH",
+	"HHHHHHHHHH",
+	"HHHHhHHHHH",
+	"HHHHHHHHHH",
+	"HHHHHHHHHH",
+	"HHHHHHHHHH",
+	"SHHHHHHHHS",
+	"..SSssSS..",
+}
+local HEAD_RASPADO_SIDE = {
+	"...HHHHH..",
+	"..HHhhHHH.",
+	".HHHHHHHHH",
+	"SSHHHHHHHH",
+	"SSSSHHHHHH",
+	"SSSSHHHHHH",
+	"SESSHHHHHH",
+	"SESSHsHHHH",
+	"SSBSHsHHH.",
+	".SSSSHHH..",
 }
 
 -- Cabelo por estilo: além do modelo padrão (Curto), acrescenta fios fora da cabeça.
@@ -200,21 +239,33 @@ local HAIR_EXTRA = {
 -- Carimba a cabeça já com o estilo de cabelo escolhido no menu.
 local function stampHead(body, look, x, y, direction)
 	local style = look.HairStyle or "Curto"
-	local bald = not look.HasHair or style == "Raspado"
+	local noHair = not look.HasHair
 	local template
-	if direction == "Down" then
-		template = bald and HEAD_BALD_FRONT or HEAD_FRONT
+	if noHair then
+		if direction == "Down" then
+			template = HEAD_BALD_FRONT
+		elseif direction == "Up" then
+			template = HEAD_BALD_BACK
+		else
+			template = HEAD_BALD_SIDE
+		end
+	elseif style == "Raspado" then
+		if direction == "Down" then
+			template = HEAD_RASPADO_FRONT
+		elseif direction == "Up" then
+			template = HEAD_RASPADO_BACK
+		else
+			template = HEAD_RASPADO_SIDE
+		end
+	elseif direction == "Down" then
+		template = HEAD_FRONT
 	elseif direction == "Up" then
-		template = bald and HEAD_BALD_BACK or HEAD_BACK
+		template = HEAD_BACK
 	else
-		template = bald and HEAD_BALD_SIDE or HEAD_SIDE
+		template = HEAD_SIDE
 	end
 	body:Stamp(template, x, y, PAL)
-	if style == "Raspado" then
-		for dx = 3, 6 do
-			body:Set(x + dx, y, PAL.H)
-		end
-	elseif HAIR_EXTRA[style] then
+	if not noHair and style ~= "Raspado" and HAIR_EXTRA[style] then
 		for _, pixel in ipairs(HAIR_EXTRA[style][direction] or {}) do
 			body:Set(x + pixel[1], y + pixel[2], PAL.H)
 		end

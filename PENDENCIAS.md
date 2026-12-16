@@ -29,6 +29,7 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 27 | Validar o menu em Play: salvar skin, iniciar pelo Jogar, volumes e persistência | UI / QA | feito (revalidado em Play 16/12) | opencode |
 | 29 | Remover a tela antiga de personalização (CharacterCustomizer) e restaurar o MainMenu a pedido do usuário | UI / QA | feito (16/12) | opencode |
 | 30 | Validar persistência real do perfil (PlayerProfile_v1) entre sessões/servidores | Servidor / QA | bloqueado (sem DataStore real em Studio) | - |
+| 31 | Menu sem sons de espada/soco, personagem fora do mapa durante o menu e revisão das opções de skin (Raspado com olhos) | UI / QA | feito (validado em Play 16/12) | opencode |
 | 28 | Usar a mana em habilidades (hoje ela só aparece no perfil) | Gameplay | aberto | - |
 | 100 | Lote 1 - Terrenos tileable (11 tiles) | Assets/Design | concluido (integrado) | Designer |
 

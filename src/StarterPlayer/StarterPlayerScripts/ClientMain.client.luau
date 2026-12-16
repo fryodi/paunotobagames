@@ -124,11 +124,50 @@ if player.Character then
 end
 player.CharacterAdded:Connect(hideAvatar)
 
+-- Enquanto o menu esta aberto o personagem fica fora do mapa (sem corpo no mundo,
+-- sem fisica nem acoes). Ao apertar "Jogar" ele volta ao mesmo lugar.
+local parkedCharacter = nil
+local parkedCFrame = nil
+local menuOpen = true
+local function parkCharacter(character)
+	if not menuOpen or not character then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root then
+		parkedCFrame = root.CFrame
+	end
+	parkedCharacter = character
+	if character.Parent ~= nil then
+		character.Parent = nil
+	end
+end
+local function unparkCharacter()
+	menuOpen = false
+	local character = parkedCharacter
+	parkedCharacter = nil
+	if not character then
+		return
+	end
+	if character.Parent == nil then
+		character.Parent = workspace
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root and parkedCFrame then
+			root.CFrame = parkedCFrame
+		end
+	end
+	parkedCFrame = nil
+	hideAvatar(character)
+end
+parkCharacter(player.Character)
+player.CharacterAdded:Connect(parkCharacter)
+
 -- Menu principal: a tela de personalizacao antiga foi removida. O jogo so comeca
 -- quando o jogador aperta "Jogar" no menu (Run() devolve a skin escolhida).
 inputContext.Enabled = false
 local mainMenu = MainMenu.new(Config, audio)
 local appearance = mainMenu:Run()
+unparkCharacter()
 inputContext.Enabled = true
 
 local spriteRenderer, animator, grassImage

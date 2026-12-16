@@ -235,6 +235,13 @@ Config.Audio = {
 		ReceivedAsset = "rbxassetid://2575934454",
 		ReceivedVolume = 0.50,
 	},
+	UI = {
+		-- clique curto dos botões do menu (não usa sons de espada/soco)
+		ClickAsset = "rbxasset://sounds/electronicpingshort.wav",
+		ClickVolume = 0.22,
+		ClickPitch = 1.35,
+		ConfirmPitch = 0.95,
+	},
 }
 
 -- Itens do mundo e inventário.

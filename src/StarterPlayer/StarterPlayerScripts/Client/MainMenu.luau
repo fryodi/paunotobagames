@@ -672,7 +672,7 @@ end
 
 function MainMenu:_click()
 	if self.Audio then
-		self.Audio:PlayCardHover()
+		self.Audio:PlayUiClick()
 	end
 end
 
@@ -708,7 +708,7 @@ function MainMenu:_play()
 	end
 	if self.Audio then
 		self.Audio:PlayFlyWhoosh()
-		self.Audio:PlaySwordDraw()
+		self.Audio:PlayUiConfirm()
 	end
 	self.Finished:Fire(ProfileConfig.BuildSkin(self.SkinChoice))
 	self.Gui.Enabled = false
