@@ -45,17 +45,17 @@ Config.Character = {
 	FeetInsetPx = 2, -- linhas transparentes abaixo dos pés dentro do quadro
 	SpritePixelsPerStud = 32, -- resolução do SurfaceGui (4x o pixel de arte)
 	Clips = {
-		Idle = { Frames = 2, Fps = 1.5 },
-		Attack = { Frames = 3, Fps = 10 },
+		Idle = { Frames = 4, Fps = 4 },
+		Attack = { Frames = 5, Durations = { 0.06, 0.06, 0.08, 0.10, 0.06 } },
 		-- Soco forte sem espada: mesma duracao do ataque pesado do CombatConfig (0,88 s)
 		AttackHeavy = { Frames = 7, Durations = { 0.12, 0.10, 0.14, 0.08, 0.10, 0.16, 0.18 } },
 		-- Passada contínua: 60 quadros a 60 fps = 1 ciclo por segundo (movimento liso de verdade)
 		Walk = { Frames = 60, Fps = 60 },
 		Run = { Frames = 30, Fps = 60 },
 		-- Rolamento: 10 quadros com durações próprias que somam Config.Roll.Duration (1,5 s)
-		Roll = { Frames = 10, Durations = { 0.12, 0.10, 0.15, 0.15, 0.15, 0.15, 0.15, 0.23, 0.15, 0.15 } },
+		Roll = { Frames = 8, Durations = { 0.12, 0.15, 0.18, 0.18, 0.18, 0.18, 0.23, 0.28 } },
 		-- Coleta: agacha, toca na espada, levanta a mão com brilho e dá um pulinho (1,10 s)
-		Pickup = { Frames = 9, Durations = { 0.08, 0.08, 0.12, 0.05, 0.07, 0.07, 0.12, 0.06, 0.08 } },
+		Pickup = { Frames = 5, Durations = { 0.20, 0.25, 0.30, 0.20, 0.15 } },
 		-- Com a espada equipada (botão 1)
 		IdleSword = { Frames = 2, Fps = 1.5 },
 		WalkSword = { Frames = 60, Fps = 60 },
@@ -84,10 +84,12 @@ Config.Character = {
 		},
 		AttackSwordDash = { Frames = 10, Durations = { 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06, 0.05, 0.08 } },
 		-- Dano: recuo curto; Morte: dobra os joelhos, cai e fica no chão (último quadro segura)
-		Hurt = { Frames = 4, Durations = { 0.06, 0.08, 0.10, 0.14 } },
-		HurtSword = { Frames = 4, Durations = { 0.06, 0.08, 0.10, 0.14 } },
+		Hurt = { Frames = 3, Durations = { 0.08, 0.12, 0.16 } },
+		HurtSword = { Frames = 3, Durations = { 0.08, 0.12, 0.16 } },
 		Death = { Frames = 8, Durations = { 0.08, 0.08, 0.10, 0.12, 0.14, 0.16, 0.20, 0.40 } },
 		DeathSword = { Frames = 8, Durations = { 0.08, 0.08, 0.10, 0.12, 0.14, 0.16, 0.20, 0.40 } },
+		-- Levantar depois do respawn (0,6 s)
+		GetUp = { Frames = 6, Durations = { 0.10, 0.10, 0.10, 0.10, 0.10, 0.10 } },
 	},
 }
 

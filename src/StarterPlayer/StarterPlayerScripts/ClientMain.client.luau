@@ -102,6 +102,8 @@ local wasPickup = false
 local wasLunging = false
 local hurtTime = 0 -- tempo restante da animação de dano
 local deathTime = nil -- tempo desde a morte (animação Death)
+local wasDead = false -- estava morto no quadro anterior?
+local getUpTime = 0 -- tempo restante da animação de levantar depois do respawn
 local lastFoot = nil -- última posição dos pés antes de morrer
 local lastFacing = "Down"
 
@@ -549,6 +551,17 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 					animation = "RunSword"
 				end
 			end
+		end
+		-- levantar depois do respawn: sai do chão antes de voltar ao controle normal
+		if state.Dead then
+			wasDead = true
+		elseif wasDead then
+			wasDead = false
+			getUpTime = 0.6
+		end
+		if getUpTime > 0 and not state.Dead and combatState.Phase == "Idle" then
+			getUpTime = math.max(0, getUpTime - dt)
+			animation, animationTime = "GetUp", 0.6 - getUpTime
 		end
 		if hidden then
 			spriteRenderer:SetVisible(false)
