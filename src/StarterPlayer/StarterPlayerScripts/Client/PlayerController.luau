@@ -1,15 +1,11 @@
 --[[
-	PlayerController — Minecraft Dungeons Style
-	
-	• Movimento relativo à câmera isométrica fixa (WASD = tela)
-	• Personagem Roblox R15 VISÍVEL (não escondido)
-	• Personagem rotaciona para olhar na direção do movimento
-	• Câmera NÃO rotaciona - fixa em isométrica 45°/45°
-	• Corrida com stamina, rolamento, investida
---]]
+	PlayerController — lê o input (WASD / SHIFT / ESPAÇO via InputAction), move o Humanoid invisível,
+	controla corrida (com stamina) e rolamento. Devolve a cada frame o estado para animar o sprite.
+]]
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local AvatarHider = require(script.Parent.AvatarHider)
 local RollAbility = require(script.Parent.RollAbility)
 
 local PlayerController = {}
@@ -17,9 +13,9 @@ PlayerController.__index = PlayerController
 
 local DEADZONE = 0.1
 local AXIS_TIE = 0.05
-local MIN_REAL_SPEED = 0.5 -- studs/s
+local MIN_REAL_SPEED = 0.5 -- studs/s: abaixo disso o personagem é considerado parado (não gasta stamina)
 
-function PlayerController.new(config, inputContext, stamina, cameraController)
+function PlayerController.new(config, inputContext, stamina)
 	local self = setmetatable({
 		Player = Players.LocalPlayer,
 		Config = config,
@@ -28,18 +24,11 @@ function PlayerController.new(config, inputContext, stamina, cameraController)
 		MoveAction = inputContext:WaitForChild("Move"),
 		RunAction = inputContext:WaitForChild("Run"),
 		RollAction = inputContext:WaitForChild("Roll"),
-		CameraController = cameraController, -- Nova: referência à câmera para movimento relativo
+		Facing = "Down",
 		Humanoid = nil,
 		Root = nil,
-		Character = nil,
+		_hiderConnection = nil,
 		_rollWasDown = false,
-		_pickupTime = 0,
-		_pickupDuration = 0,
-		_lungeTime = 0,
-		_lungeDuration = 0,
-		_lungeSpeed = 0,
-		_lungeDirection = Vector3.zero,
-		_uilocked = false,
 	}, PlayerController)
 
 	self.Player.CharacterAdded:Connect(function(character)
@@ -49,7 +38,7 @@ function PlayerController.new(config, inputContext, stamina, cameraController)
 		self:_bindCharacter(self.Player.Character)
 	end
 
-	-- Desativar controles padrão do Roblox (movimento relativo à câmera padrão)
+	-- O movimento padrão do Roblox (WASD relativo à câmera) é desligado: aqui o input é nosso.
 	task.spawn(function()
 		local playerScripts = self.Player:WaitForChild("PlayerScripts")
 		local playerModule = playerScripts:WaitForChild("PlayerModule", 10)
@@ -59,6 +48,7 @@ function PlayerController.new(config, inputContext, stamina, cameraController)
 			end)
 			if ok and controls then
 				controls:Disable()
+				-- um controle conectado pode reativar o módulo padrão e brigar com o nosso input
 				UserInputService.GamepadConnected:Connect(function()
 					controls:Disable()
 				end)
@@ -69,91 +59,70 @@ function PlayerController.new(config, inputContext, stamina, cameraController)
 	return self
 end
 
--- Garantir que o personagem fica VISÍVEL (reverter AvatarHider se necessário)
-local function ensureCharacterVisible(character)
-	for _, descendant in ipairs(character:GetDescendants()) do
-		if descendant:IsA("BasePart") then
-			descendant.Transparency = 0
-			descendant.CastShadow = true
-		elseif descendant:IsA("Decal") or descendant:IsA("Texture") then
-			descendant.Transparency = 0
-		elseif
-			descendant:IsA("BillboardGui")
-			or descendant:IsA("ParticleEmitter")
-			or descendant:IsA("Trail")
-			or descendant:IsA("Beam")
-		then
-			descendant.Enabled = true
-		elseif descendant:IsA("Humanoid") then
-			descendant.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-			descendant.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
-		end
-	end
-end
-
 function PlayerController:_bindCharacter(character)
-	self.Character = character
+	if self._hiderConnection then
+		self._hiderConnection:Disconnect()
+	end
+	self.Humanoid = nil
+	self.Root = nil
 	self.Roll:Cancel()
 
-	-- NÃO esconder o personagem - usar modelo Roblox visível
-	-- AvatarHider.Hide(character) -- REMOVIDO
-
-	-- FORÇAR VISIBILIDADE (reverter AvatarHider se rodou antes)
-	ensureCharacterVisible(character)
+	self._hiderConnection = AvatarHider.Hide(character)
 
 	local humanoid = character:WaitForChild("Humanoid")
 	local root = character:WaitForChild("HumanoidRootPart")
 
-	-- Configurações do humanoid
-	humanoid.AutoRotate = false -- NÓS controlamos a rotação
+	humanoid.AutoRotate = false
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = 0
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	humanoid.WalkSpeed = self.Config.Character.WalkSpeed
 
-	-- Desativar estados que interferem
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Freefall, false)
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp, false)
-
 	self.Humanoid = humanoid
 	self.Root = root
 	self.Facing = "Down"
 
-	print("[PlayerController] Personagem R15 visível vinculado")
+	-- distancia dos pes ao centro do HumanoidRootPart (para o sprite subir junto com pisos/predios)
+	local function computeFeetOffset()
+		local modelCFrame, modelSize = character:GetBoundingBox()
+		self.FeetOffset = root.Position.Y - (modelCFrame.Position.Y - modelSize.Y / 2)
+	end
+	computeFeetOffset()
+	task.delay(1, function()
+		if root.Parent then
+			computeFeetOffset()
+		end
+	end)
 end
 
--- Trava movimento para UI (loot menu, skill tree, etc)
+-- Chame a cada frame. Retorna nil enquanto não houver personagem vivo.
+local FACING_VECTOR = {
+	Down = Vector3.new(0, 0, 1),
+	Up = Vector3.new(0, 0, -1),
+	Left = Vector3.new(-1, 0, 0),
+	Right = Vector3.new(1, 0, 0),
+}
+
+-- Trava o movimento enquanto uma interface (menu de espólio) está aberta, sem mexer na animação.
 function PlayerController:SetUILock(locked)
-	self._uilocked = locked == true
+	self.UILocked = locked == true
 end
 
--- Investida (dash com espada)
+-- Pequeno dash para frente (investida com a espada), na direção que o personagem encara.
 function PlayerController:PlayLunge(duration, speed)
-	if self._lungeTime or self._pickupTime then
+	if self.LungeTime or self.PickupTime then
 		return false
 	end
-	self._lungeTime = 0
-	self._lungeDuration = duration or 0.22
-	self._lungeSpeed = speed or 26
-	-- Direção baseada no input atual (relativo à câmera)
-	local move = self.MoveAction:GetState()
-	if move.Magnitude > 0 then
-		self._lungeDirection = self:_inputToWorldDirection(move).Unit
-	else
-		-- Fallback: direção que o personagem está olhando
-		self._lungeDirection = self.Root.CFrame.LookVector
-	end
+	self.LungeTime = 0
+	self.LungeDuration = duration or 0.22
+	self.LungeSpeed = speed or 26
+	self.LungeDirection = FACING_VECTOR[self.Facing] or FACING_VECTOR.Down
 	return true
 end
 
--- Coleta de item
+-- Trava o movimento e toca a animação de coleta. Retorna false se já estiver ocupado.
 function PlayerController:PlayPickup(facing)
-	if self._pickupTime then
+	if self.PickupTime then
 		return false
 	end
 	if facing then
@@ -163,21 +132,11 @@ function PlayerController:PlayPickup(facing)
 	for _, duration in ipairs(self.Config.Character.Clips.Pickup.Durations) do
 		total += duration
 	end
-	self._pickupTime = 0
-	self._pickupDuration = total
+	self.PickupTime = 0
+	self.PickupDuration = total
 	return true
 end
 
--- Converter input (WASD tela) para direção mundial (baseado na câmera isométrica)
-function PlayerController:_inputToWorldDirection(moveVector)
-	if self.CameraController then
-		return self.CameraController:InputToWorldDirection(moveVector)
-	end
-	-- Fallback: norte da tela = -Z
-	return Vector3.new(moveVector.X, 0, -moveVector.Y).Unit
-end
-
--- Update principal - chamado a cada frame no RenderStep
 function PlayerController:Update(dt)
 	local humanoid, root = self.Humanoid, self.Root
 	if not humanoid or not root or not root.Parent or humanoid.Health <= 0 then
@@ -186,19 +145,22 @@ function PlayerController:Update(dt)
 	end
 
 	local characterConfig = self.Config.Character
-	local footY = root.Position.Y -- personagem R15, pés no chão
+	local groundY = self.Config.World.GroundY
+	-- Altura real dos pés: a cidade tem prédios, muralhas e pisos elevados, então o
+	-- GroundY fixo só vale no campo plano. Sem isso o sprite "flutua" nos andares.
+	local footY = self.FeetOffset and (root.Position.Y - self.FeetOffset) or groundY
 	local foot = Vector3.new(root.Position.X, footY, root.Position.Z)
 	local velocity = root.AssemblyLinearVelocity
 	local planarSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 
-	-- Coleta: movimento travado durante animação
-	if self._pickupTime then
-		self._pickupTime += dt
+	-- Coleta: movimento travado durante a animação (o ClientMain cuida de som e do voo do ícone).
+	if self.PickupTime then
+		self.PickupTime += dt
 		self.Roll:Cancel()
 		self._rollWasDown = self.RollAction:GetState() == true
 		humanoid.WalkSpeed = 0
 		humanoid:Move(Vector3.zero, false)
-		if self._pickupTime < self._pickupDuration then
+		if self.PickupTime < self.PickupDuration then
 			return {
 				Moving = false,
 				Running = false,
@@ -206,38 +168,36 @@ function PlayerController:Update(dt)
 				Speed = planarSpeed,
 				Facing = self.Facing,
 				Animation = "Pickup",
-				AnimationTime = self._pickupTime,
+				AnimationTime = self.PickupTime,
 				FootPosition = foot,
 			}
 		end
-		self._pickupTime = nil
+		self.PickupTime = nil
 		humanoid.WalkSpeed = characterConfig.WalkSpeed
 	end
 
-	-- Investida (lunge)
-	if self._lungeTime then
-		self._lungeTime += dt
-		humanoid.WalkSpeed = self._lungeSpeed
-		humanoid:Move(self._lungeDirection, false)
-		-- Rotacionar personagem para direção da investida
-		self:_rotateToDirection(self._lungeDirection)
-		if self._lungeTime >= self._lungeDuration then
-			self._lungeTime = nil
+	-- Investida: impulso curto para frente, ignorando o input normal.
+	if self.LungeTime then
+		self.LungeTime += dt
+		humanoid.WalkSpeed = self.LungeSpeed
+		humanoid:Move(self.LungeDirection, false)
+		if self.LungeTime >= self.LungeDuration then
+			self.LungeTime = nil
 		end
 		return {
 			Moving = true,
 			Running = false,
 			Rolling = false,
 			Lunging = true,
-			Speed = self._lungeSpeed,
+			Speed = self.LungeSpeed,
 			Facing = self.Facing,
 			Animation = "Lunge",
-			AnimationTime = self._lungeTime,
+			AnimationTime = self.LungeTime,
 			FootPosition = foot,
 		}
 	end
 
-	if self._uilocked then
+	if self.UILocked then
 		self.Roll:Cancel()
 		humanoid.WalkSpeed = 0
 		humanoid:Move(Vector3.zero, false)
@@ -253,7 +213,7 @@ function PlayerController:Update(dt)
 		}
 	end
 
-	local move = self.MoveAction:GetState() -- Vector2 (X direita, Y cima na tela)
+	local move = self.MoveAction:GetState() -- Vector2: X direita(+), Y cima(+)
 	local moving = move.Magnitude > DEADZONE
 	local shiftHeld = self.RunAction:GetState() == true
 
@@ -264,11 +224,10 @@ function PlayerController:Update(dt)
 	local roll = self.Roll
 	local rollCost = self.Config.Roll.StaminaCost
 
-	-- Rolamento: apertar espaço + movendo + stamina
+	-- Rolamento: só ao APERTAR espaço, andando, sem recarga e com stamina suficiente
 	if rollPressed and moving and roll:CanStart() and self.Stamina:TrySpend(rollCost) then
-		local worldDir = self:_inputToWorldDirection(move)
-		self.Facing = self:_directionToFacing(worldDir)
-		roll:Start(worldDir, self.Facing)
+		self.Facing = self:_resolveFacing(move)
+		roll:Start(Vector3.new(move.X, 0, -move.Y).Unit, self.Facing)
 	end
 
 	local rollSpeed = roll:Update(dt)
@@ -288,7 +247,7 @@ function PlayerController:Update(dt)
 		}
 	end
 
-	-- Corrida com stamina
+	-- Corrida: shift + input + deslocamento real (shift parado nunca gasta stamina)
 	local running = self.Stamina:Update(dt, shiftHeld and moving, moving and planarSpeed > MIN_REAL_SPEED, false)
 
 	local speed = running and characterConfig.RunSpeed or characterConfig.WalkSpeed
@@ -297,13 +256,10 @@ function PlayerController:Update(dt)
 	end
 
 	if moving then
-		-- Converter input para direção mundial (relativo à câmera isométrica)
-		local worldDirection = self:_inputToWorldDirection(move)
+		-- câmera fixa com norte para cima: "cima" da tela = -Z do mundo
+		local worldDirection = Vector3.new(move.X, 0, -move.Y)
 		humanoid:Move(worldDirection.Unit * math.min(move.Magnitude, 1), false)
-		self.Facing = self:_directionToFacing(worldDirection)
-
-		-- Rotacionar personagem suavemente para direção do movimento
-		self:_rotateToDirection(worldDirection)
+		self.Facing = self:_resolveFacing(move)
 	else
 		humanoid:Move(Vector3.zero, false)
 	end
@@ -320,37 +276,16 @@ function PlayerController:Update(dt)
 	}
 end
 
--- Rotacionar personagem para olhar na direção do movimento (suave)
-function PlayerController:_rotateToDirection(direction)
-	if direction.Magnitude < 0.01 then
-		return
+-- Escolhe uma das 4 direções do sprite. Na diagonal mantém a direção atual se ela ainda for válida.
+function PlayerController:_resolveFacing(move)
+	local ax, ay = math.abs(move.X), math.abs(move.Y)
+	if ax > ay + AXIS_TIE then
+		return move.X > 0 and "Right" or "Left"
+	elseif ay > ax + AXIS_TIE then
+		return move.Y > 0 and "Up" or "Down"
 	end
-	local root = self.Root
-	if not root then
-		return
-	end
-
-	-- Apenas rotação no eixo Y (horizontal)
-	local targetCFrame = CFrame.lookAt(root.Position, root.Position + Vector3.new(direction.X, 0, direction.Z))
-	local currentY = root.Orientation.Y
-	local targetY = targetCFrame.Orientation.Y
-
-	-- Interpolar rotação (suave)
-	local lerpedY = currentY + (targetY - currentY) * 0.3
-	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, math.rad(lerpedY), 0)
-end
-
--- Converter Vector3 mundial para direção cardinal (para sprites/animations)
-function PlayerController:_directionToFacing(dir)
-	local x, z = math.abs(dir.X), math.abs(dir.Z)
-	if x > z + AXIS_TIE then
-		return dir.X > 0 and "Right" or "Left"
-	elseif z > x + AXIS_TIE then
-		return dir.Z > 0 and "Down" or "Up"
-	end
-	-- Diagonal: manter facing atual se válido
-	local horizontal = dir.X > 0 and "Right" or "Left"
-	local vertical = dir.Z > 0 and "Down" or "Up"
+	local horizontal = move.X > 0 and "Right" or "Left"
+	local vertical = move.Y > 0 and "Up" or "Down"
 	if self.Facing == horizontal or self.Facing == vertical then
 		return self.Facing
 	end

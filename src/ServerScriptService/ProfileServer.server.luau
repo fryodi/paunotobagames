@@ -97,7 +97,7 @@ local function publish(player)
 	player:SetAttribute("ProfileMobsVolume", profile.Settings.MobsVolume)
 	player:SetAttribute("ProfileHideNicknames", profile.Settings.HideNicknames)
 	player:SetAttribute("BaseMaxHealth", profile.Started and profile.Health or nil)
-	Players.NameDisplayDistance = profile.Settings.HideNicknames and 0 or 100
+	-- Esconder apelidos é aplicado no cliente (MainMenu), pois é preferência de exibição local.
 end
 
 local function save(player)

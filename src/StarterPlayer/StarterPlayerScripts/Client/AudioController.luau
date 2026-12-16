@@ -121,23 +121,37 @@ function AudioController:Start()
 	output.Name = "Master"
 	output.Parent = folder
 
+	-- Fader entre os sons e a saída: é nele que o volume geral age
+	-- (AudioDeviceOutput não tem propriedade Volume).
+	local fader = Instance.new("AudioFader")
+	fader.Name = "MasterFader"
+	fader.Volume = self.MasterVolume or 1
+	fader.Parent = folder
+	local masterWire = Instance.new("Wire")
+	masterWire.Name = "MasterWire"
+	masterWire.SourceInstance = fader
+	masterWire.TargetInstance = output
+	masterWire.Parent = folder
+
 	self.Folder = folder
 	self.Output = output
+	self.Fader = fader
+	local bus = fader
 
-	self.Ambient = createPlayer(folder, output, "Ambient", cfg.Ambient.BedAsset, 0, true)
+	self.Ambient = createPlayer(folder, bus, "Ambient", cfg.Ambient.BedAsset, 0, true)
 	local original = cfg.Original
 	if original.Exploration then
-		self.ExplorationMusic = createPlayer(folder, output, "MusicExploration", original.Exploration, 0, true)
+		self.ExplorationMusic = createPlayer(folder, bus, "MusicExploration", original.Exploration, 0, true)
 	end
 	if original.Boss then
-		self.BossMusic = createPlayer(folder, output, "MusicBoss", original.Boss, 0, true)
+		self.BossMusic = createPlayer(folder, bus, "MusicBoss", original.Boss, 0, true)
 	end
 	if original.Rain then
-		self.RainAmbience = createPlayer(folder, output, "RainAmbience", original.Rain, 0, true)
+		self.RainAmbience = createPlayer(folder, bus, "RainAmbience", original.Rain, 0, true)
 	end
 	self.CombatCues = {}
 	for kind, cue in pairs(cfg.Combat) do
-		self.CombatCues[kind] = createPool(folder, output, "Combat" .. kind, original[kind] or cue.Asset, cue.Volume, 2)
+		self.CombatCues[kind] = createPool(folder, bus, "Combat" .. kind, original[kind] or cue.Asset, cue.Volume, 2)
 	end
 	-- volume base de cada som, para o controle de volume dos mobs não acumular
 	for _, cue in pairs(self.CombatCues) do
@@ -146,29 +160,29 @@ function AudioController:Start()
 		end
 	end
 	for i = 1, 2 do
-		self.Chirps[i] = createPlayer(folder, output, "BirdChirp" .. i, cfg.Ambient.BirdAsset, 0, false)
+		self.Chirps[i] = createPlayer(folder, bus, "BirdChirp" .. i, cfg.Ambient.BirdAsset, 0, false)
 	end
 	for name, set in pairs(cfg.Footstep.Sets) do
 		local players = {}
 		for i, asset in ipairs(set.Assets) do
 			players[i] =
-				createPlayer(folder, output, "Step" .. name .. i, asset, set.Volume or cfg.Footstep.Volume, false)
+				createPlayer(folder, bus, "Step" .. name .. i, asset, set.Volume or cfg.Footstep.Volume, false)
 		end
 		self.StepSets[name] = { Players = players, Index = 0, Volume = set.Volume or cfg.Footstep.Volume }
 	end
-	self.Jump = createPlayer(folder, output, "RollJump", cfg.Roll.JumpAsset, cfg.Roll.JumpVolume, false)
-	self.Dash = createPlayer(folder, output, "RollDash", cfg.Roll.DashAsset, cfg.Roll.DashVolume, false)
-	self.Breath = createPlayer(folder, output, "Breath", cfg.Breath.Asset, 0, true)
+	self.Jump = createPlayer(folder, bus, "RollJump", cfg.Roll.JumpAsset, cfg.Roll.JumpVolume, false)
+	self.Dash = createPlayer(folder, bus, "RollDash", cfg.Roll.DashAsset, cfg.Roll.DashVolume, false)
+	self.Breath = createPlayer(folder, bus, "Breath", cfg.Breath.Asset, 0, true)
 	local search = cfg.Search
-	self.SearchOpen = createPool(folder, output, "SearchOpen", search.OpenAsset, search.OpenVolume, 2)
-	self.SearchRummage = createPlayer(folder, output, "SearchRummage", search.RummageAsset, search.RummageVolume, true)
+	self.SearchOpen = createPool(folder, bus, "SearchOpen", search.OpenAsset, search.OpenVolume, 2)
+	self.SearchRummage = createPlayer(folder, bus, "SearchRummage", search.RummageAsset, search.RummageVolume, true)
 	local punch = cfg.Punch
-	self.PunchSwing = createPool(folder, output, "PunchSwing", punch.SwingAsset, punch.SwingVolume, 2)
-	self.PunchHit = createPool(folder, output, "PunchHit", punch.HitAsset, punch.HitVolume, 2)
+	self.PunchSwing = createPool(folder, bus, "PunchSwing", punch.SwingAsset, punch.SwingVolume, 2)
+	self.PunchHit = createPool(folder, bus, "PunchHit", punch.HitAsset, punch.HitVolume, 2)
 	local sword = cfg.Sword
 	self.SwordLight = createPool(
 		folder,
-		output,
+		bus,
 		"SwordLight",
 		original.SwingLight or sword.SwingLightAsset,
 		sword.SwingLightVolume,
@@ -176,21 +190,21 @@ function AudioController:Start()
 	)
 	self.SwordHeavy = createPool(
 		folder,
-		output,
+		bus,
 		"SwordHeavy",
 		original.SwingHeavy or sword.SwingHeavyAsset,
 		sword.SwingHeavyVolume,
 		2
 	)
 	self.SwordDash =
-		createPool(folder, output, "SwordDash", original.SwingHeavy or sword.DashAsset, sword.DashVolume, 2)
-	self.SwordDraw = createPool(folder, output, "SwordDraw", sword.DrawAsset, sword.DrawVolume, 1)
+		createPool(folder, bus, "SwordDash", original.SwingHeavy or sword.DashAsset, sword.DashVolume, 2)
+	self.SwordDraw = createPool(folder, bus, "SwordDraw", sword.DrawAsset, sword.DrawVolume, 1)
 	local pickup = cfg.Pickup
-	self.PickupSparkle = createPlayer(folder, output, "PickupSparkle", pickup.SparkleAsset, pickup.SparkleVolume, false)
+	self.PickupSparkle = createPlayer(folder, bus, "PickupSparkle", pickup.SparkleAsset, pickup.SparkleVolume, false)
 	self.Achievement =
-		createPlayer(folder, output, "Achievement", pickup.AchievementAsset, pickup.AchievementVolume, false)
-	self.FlyWhoosh = createPlayer(folder, output, "FlyWhoosh", pickup.WhooshAsset, pickup.WhooshVolume, false)
-	self.ItemReceived = createPlayer(folder, output, "ItemReceived", pickup.ReceivedAsset, pickup.ReceivedVolume, false)
+		createPlayer(folder, bus, "Achievement", pickup.AchievementAsset, pickup.AchievementVolume, false)
+	self.FlyWhoosh = createPlayer(folder, bus, "FlyWhoosh", pickup.WhooshAsset, pickup.WhooshVolume, false)
+	self.ItemReceived = createPlayer(folder, bus, "ItemReceived", pickup.ReceivedAsset, pickup.ReceivedVolume, false)
 
 	self.ChirpTimer = cfg.Ambient.BirdMinDelay * 0.5
 	self.Ambient:Play()
@@ -316,11 +330,22 @@ function AudioController:PlayCardHover()
 	self:_playFromPool(self.SwordLight, 1.5 + math.random() * 0.12)
 end
 
+-- Carta do tarô escolhida: acorde curto ascendente + sino de conquista.
+function AudioController:PlayCardChosen()
+	self:_playFromPool(self.SwordLight, 1.05)
+	task.delay(0.07, function()
+		self:_playFromPool(self.SwordLight, 1.3)
+	end)
+	task.delay(0.14, function()
+		self:_playFromPool(self.SwordLight, 1.6)
+	end)
+end
+
 -- Volumes das configurações: geral no dispositivo de saída, mobs nos sons de combate.
 function AudioController:SetMasterVolume(value)
 	self.MasterVolume = math.clamp(value, 0, 1)
-	if self.Output then
-		self.Output.Volume = self.MasterVolume
+	if self.Fader then
+		self.Fader.Volume = self.MasterVolume
 	end
 end
 

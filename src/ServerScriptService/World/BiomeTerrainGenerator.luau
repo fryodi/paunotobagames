@@ -1,13 +1,8 @@
 --[[
 	BiomeTerrainGenerator - gera terrenos com tiles do Lote 1
 	Compatibilidade: Pixel art 16-bit, paleta terrosa, iluminação chapada
-<<<<<<< Updated upstream
-	Uso: BiomeTerrainGenerator.Generate() ou ZoneService para spawn por bioma
-
-=======
 	Gera biomas GRANDES e CONTÍNUOS (sem buracos), com transições suaves
 	
->>>>>>> Stashed changes
 	NOTA: Este gerador CRIA peças de terreno baseadas em biomas.
 	Para texturas reais dos tiles, use Decal com AssetId.
 --]]
@@ -85,23 +80,6 @@ local BIOME_CONFIG = {
 	},
 }
 
-<<<<<<< Updated upstream
--- AssetId dos tiles - substituir pelos IDs corretos após upload no Studio
-local TILE_ASSET_IDS = {
-	grass = "rbxassetid://1", -- TODO: substituir pelo ID real
-	forest_ground = "rbxassetid://1",
-	snow = "rbxassetid://1",
-	mountain_rock = "rbxassetid://1",
-	sand = "rbxassetid://1",
-	canyon_rock = "rbxassetid://1",
-	swamp_mud = "rbxassetid://1",
-	corrupted_soil = "rbxassetid://1",
-	ash = "rbxassetid://1",
-	crystal = "rbxassetid://1",
-	hell_ash = "rbxassetid://1",
-}
-
-=======
 -- AssetId dos tiles
 local TILE_ASSET_IDS = {
 	grass = "rbxassetid://109878893560676",
@@ -131,7 +109,6 @@ local function getHeightNoise(x, z, scale, variation)
 	return noise * variation
 end
 
->>>>>>> Stashed changes
 -- Gerar um bloco de terreno para um bioma específico
 function BiomeTerrainGenerator.GenerateTerrainCell(parent, position, biomeName, size, heightOffset)
 	if not BIOME_CONFIG[biomeName] then
@@ -152,11 +129,7 @@ function BiomeTerrainGenerator.GenerateTerrainCell(parent, position, biomeName, 
 	groundPart.Color = config.color
 	groundPart.Parent = parent
 
-<<<<<<< Updated upstream
-	-- Aplicar textura do bioma se asset ID existir
-=======
 	-- Aplicar textura do bioma
->>>>>>> Stashed changes
 	local tileKey = string
 		.lower(biomeName)
 		:gsub(" ", "_")
@@ -169,10 +142,6 @@ function BiomeTerrainGenerator.GenerateTerrainCell(parent, position, biomeName, 
 	local assetId = TILE_ASSET_IDS[tileKey] or TILE_ASSET_IDS[tileKey .. "_tile"]
 
 	if assetId and assetId ~= "rbxassetid://1" then
-<<<<<<< Updated upstream
-		-- Criar Decal para aplicação da textura (mais compatível que ImageLabel)
-=======
->>>>>>> Stashed changes
 		local decal = Instance.new("Decal")
 		decal.Name = "TerrainTexture"
 		decal.Face = Enum.NormalId.Top
@@ -196,22 +165,13 @@ function BiomeTerrainGenerator.GenerateBiomeRegion(parent, biomeName, params)
 	local heightVariation = config.heightVariation or 2
 
 	local count = 0
-<<<<<<< Updated upstream
-=======
 	local totalCells = 0
->>>>>>> Stashed changes
 
 	-- Gerar grade completa (sem buracos aleatórios)
 	for x = -radius, radius, cellSize do
 		for z = -radius, radius, cellSize do
 			local localPos = Vector3.new(x, 0, z)
 			local pos = center + localPos
-<<<<<<< Updated upstream
-
-			-- Verificar se está dentro do raio
-			if Vector2.new(x, z).Magnitude <= radius then
-				if math.random() < density then
-=======
 			local dist = Vector2.new(x, z).Magnitude
 
 			-- Círculo suave com fade nas bordas
@@ -234,7 +194,6 @@ function BiomeTerrainGenerator.GenerateBiomeRegion(parent, biomeName, params)
 				end
 
 				if shouldGenerate then
->>>>>>> Stashed changes
 					local success, _ = pcall(function()
 						BiomeTerrainGenerator.GenerateTerrainCell(
 							parent,
@@ -265,8 +224,6 @@ function BiomeTerrainGenerator.GenerateBiomeRegion(parent, biomeName, params)
 	return count
 end
 
-<<<<<<< Updated upstream
-=======
 -- Gerar transição entre dois biomas (borda suave)
 function BiomeTerrainGenerator.GenerateTransition(parent, biomeA, biomeB, center, radius, width)
 	width = width or 16
@@ -292,5 +249,4 @@ function BiomeTerrainGenerator.GenerateTransition(parent, biomeA, biomeB, center
 	return count
 end
 
->>>>>>> Stashed changes
 return BiomeTerrainGenerator

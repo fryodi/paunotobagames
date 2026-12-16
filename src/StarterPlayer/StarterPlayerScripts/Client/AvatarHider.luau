@@ -12,7 +12,9 @@ local function hide(inst)
 		inst.CastShadow = false
 	elseif inst:IsA("Decal") or inst:IsA("Texture") then
 		inst.Transparency = 1
-	elseif inst:IsA("BillboardGui") or inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") then
+	elseif inst:IsA("BillboardGui") then
+		inst.Enabled = false
+	elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") then
 		inst.Enabled = false
 	elseif inst:IsA("Humanoid") then
 		inst.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None

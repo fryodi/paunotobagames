@@ -26,8 +26,9 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 24 | Integrar texturas, navegação visual e avisos de transição no mapa expandido | Mundo / Integração | fazendo (backend validado na cópia de Play) | Coder 2D/UI |
 | 25 | Validar política de mortes e persistência real do Inferno entre servidores | Servidor / QA | bloqueado (DataStore no Studio) | Coder |
 | 26 | Validar em Play Hurt/Death com a espada na mao (sheets armadas) | Animacao / QA | aberto | - |
-| 27 | Validar o menu em Play: salvar skin, iniciar pelo Jogar, volumes e persistência | UI / QA | feito | opencode |
-| 29 | Remover MainMenu ao iniciar — jogo começa direto com skin padrão | UI / QA | feito | opencode |
+| 27 | Validar o menu em Play: salvar skin, iniciar pelo Jogar, volumes e persistência | UI / QA | feito (revalidado em Play 16/12) | opencode |
+| 29 | Remover a tela antiga de personalização (CharacterCustomizer) e restaurar o MainMenu a pedido do usuário | UI / QA | feito (16/12) | opencode |
+| 30 | Validar persistência real do perfil (PlayerProfile_v1) entre sessões/servidores | Servidor / QA | bloqueado (sem DataStore real em Studio) | - |
 | 28 | Usar a mana em habilidades (hoje ela só aparece no perfil) | Gameplay | aberto | - |
 | 100 | Lote 1 - Terrenos tileable (11 tiles) | Assets/Design | concluido (integrado) | Designer |
 
@@ -81,15 +82,10 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - [ ] Validação da persistência entre servidores (DataStore indisponível no Studio)
 
 #### Próximos passos:
-<<<<<<< Updated upstream
-1. Validar texturas e avisos na fundação jogável
-2. Validar persistência num universo de QA separado
-=======
 1. Criar volumes de bioma no Studio conforme `design/world_layout.md` (coordenadas definidas em 16/12/2026)
 2. Posicionar marcadores RegionalEnemySpawn (seção 4 de `design/world_layout.md`)
 3. Configurar HellArrival/HellExit/HellReturn (seção 5 de `design/world_layout.md`)
 4. Validar em Play quando DataStore estiver disponível
->>>>>>> Stashed changes
 
 ### Contratos de encontros regionais e Inferno
 
@@ -137,6 +133,10 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Os recortes de minimapa, moedas, diálogo, pausa e menu inicial estão na pasta de arte. Essas telas ainda dependem de integração com os sistemas do jogo.
 
 ## Concluido
+
+- Menu principal restaurado no lugar da tela antiga de skins (`CharacterCustomizer` removido do repo e do Studio). `ClientMain` volta a abrir o `MainMenu`; o `InputContext` fica desligado e o `ProfileServer` mantém `InMenu=true`/`InvulnUntil=math.huge` até o jogador apertar Jogar. Perfil agora mostra `???`/`Nível: --`/N/A em nome, EXP, vida, mana, stamina e skin antes de iniciar; depois de criar a skin (CONFIRMAR) a prévia aparece no retrato do perfil e na skin atual, mas nome/estatísticas continuam ocultos até Jogar. No primeiro Jogar o servidor sorteia Vida 100-150 e Mana 50-100, fixa Nível 1, sincroniza `BaseMaxHealth` com a vida e libera as ondas. `Run()` só retorna em Jogar. Em Play (16/12): abertura mostra `???`, `Nível: --`, 3 N/As e `PortraitHint` N/A; Configurações tocou whoosh, aplicou blur (size 6,0 em 40 ms) e abas deslizaram; Modo leve, volume geral (fader 0,54), som dos mobs e esconder apelidos gravaram nos atributos do perfil; Skin mostrou as 4 categorias, prévia ao vivo, cabelo Grande e cores, e CONFIRMAR salvou `{"Shirt":5,"HairColor":3,"HairStyle":"Grande","Tone":4,"Pants":2}` com nome/estatísticas ainda ocultos; Jogar sorteou Vida 114 / Mana 88 / Nível 1, `InMenu=false`, `BaseMaxHealth=114` = Humanoid 114, sprite pixel art visível, câmera `Scriptable` no topo (`1.38, 149, 24.45`, look `0,-0.98,-0.17`) e W moveu o HRP Z 0,09 → -5,51 com câmera e sprite acompanhando. Sem erros de script.
+- Correções de base encontradas no caminho: `AudioController` ganhou um `AudioFader` (`MasterFader`) entre os players e o `AudioDeviceOutput`, porque `AudioDeviceOutput` não tem `Volume` (o volume geral quebrava `MainMenu._applyProfileSettings`); configurações salvas agora são reaplicadas ao entrar no jogo e esconder apelidos ajusta `Humanoid.DisplayDistanceType` de todos os personagens; `ProfileServer` não mexe mais em `Players.NameDisplayDistance` (propriedade inexistente). Commit `d9854c9` de outro agente trouxe marcadores de conflito em `ZoneService`, `BiomeTerrainGenerator`, `backend.project.json` e `PENDENCIAS.md`, além de um rewrite que removia o sistema 2D no cliente; os scripts de cliente/câmera/controle e zona foram restaurados da base `d41b509` (2D funcional), o `BiomeTerrainGenerator` do Studio foi preservado e os conflitos de JSON/MD resolvidos mantendo os dois lados. Em Play: câmera, sprite, R15 escondido (16/16 partes) e movimento validados de novo.
+- Cartas de tarô — brilho e som na escolha: `TarotCards` ganhou um `ImageLabel` `ChoiceGlow` (arte de brilho dourado 33x33 gerada por pixel art) em `ZIndex 0` atrás das cartas; `_startChoiceGlow(index)` centraliza o brilho na carta clicada, cresce, pulsa e some em ~0,46 s; `AudioController:PlayCardChosen` toca um acorde ascendente no pool `SwordLight`. A animação de saída da carta escolhida só começa 0,5 s depois (as outras em 0,5 + 0,05*i s), e o contador da próxima onda aparece em 0,75 s. Em Play, abrindo as cartas e clicando na carta 2: brilho visível em 40 ms em X=367 (centro da carta 2), tamanho crescendo 428x533, ZIndex 0; aos ~0,34 s o brilho já tinha sumido e as cartas ainda estavam paradas; aos ~0,79 s a escolhida estava em (255,60) rot 8° e as outras em (-40,110)/(-10°) e (550,109)/(10°). Sem erros de script.
 
 - Causa raiz da câmera travada em ângulo baixo e do R15 aparecendo: o lugar estava com uma mistura de scripts antigos e um rewrite experimental de câmera/controle. O `CameraController` do lugar (5799 bytes) não tinha `UpdateZoom` (erro no laço de render), o `PlayerController` (10902 bytes) chamava `CFrame.Orientation` a cada frame em movimento e mantinha o R15 visível, e faltavam `ProfileConfig` e módulos de progressão. Sincronizados do repositório para o lugar: `ClientMain`, `Client/CameraController`, `Client/PlayerController`, `Client/AvatarHider`, `Client/AudioController`, `Client/CombatHud`, `Client/TarotCards`, `Shared/ProfileConfig` (criado), `Shared/CombatConfig`, `Shared/Pixel/CharacterSprites`, `CombatServer`, `Combat/EnemyAI`, `World/ZoneService`, `World/RegionalSpawns`, `World/HellService`, `World/ZonePresence`, `SkillService`, e criados `World/ProgressionService`, `World/ProgressionRecord`, `World/StudioPersistence`, `World/WorldTravel`. O `BiomeTerrainGenerator` do lugar (variante maior, não commitada) foi preservado. Validado em Play: sprite pixel art visível, avatar R15 escondido (15/15 partes), câmera `Scriptable` no topo (`0, 149, 24.3`, pitch ~-80°) acompanhando o personagem e o sprite ao segurar W (hrp 0 → -8.6, câmera Z 24.3 → 15.7), sem erros de script no console.
 

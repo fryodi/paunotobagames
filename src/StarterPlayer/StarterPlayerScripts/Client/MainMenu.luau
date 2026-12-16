@@ -125,6 +125,15 @@ local function toggle(parent, text, position, value, onChange)
 	local state = value
 	local box = Theme.block(row, UDim2.fromOffset(52, 22), UDim2.new(1, -54, 0.5, -11), state and GOLD or Theme.Stone)
 	local knob = Theme.block(box, UDim2.fromOffset(18, 18), UDim2.fromOffset(state and 32 or 2, 2), INK)
+	local function setState(newValue, animate)
+		state = newValue == true
+		box.BackgroundColor3 = state and GOLD or Theme.Stone
+		if animate then
+			TweenService:Create(knob, FAST, { Position = UDim2.fromOffset(state and 32 or 2, 2) }):Play()
+		else
+			knob.Position = UDim2.fromOffset(state and 32 or 2, 2)
+		end
+	end
 	local click = Instance.new("TextButton")
 	click.Size = UDim2.fromOffset(52, 22)
 	click.Position = UDim2.new(1, -54, 0.5, -11)
@@ -132,12 +141,10 @@ local function toggle(parent, text, position, value, onChange)
 	click.Text = ""
 	click.Parent = row
 	click.Activated:Connect(function()
-		state = not state
-		box.BackgroundColor3 = state and GOLD or Theme.Stone
-		TweenService:Create(knob, FAST, { Position = UDim2.fromOffset(state and 32 or 2, 2) }):Play()
+		setState(not state, true)
 		onChange(state)
 	end)
-	return row
+	return { Row = row, Set = function(newValue) setState(newValue, false) end }
 end
 
 local function slider(parent, text, position, value, onChange)
@@ -151,6 +158,11 @@ local function slider(parent, text, position, value, onChange)
 	local valueLabel = Theme.label(row, tostring(math.floor(value * 100)), UDim2.fromOffset(50, 18), UDim2.new(1, -50, 0, 20), 14)
 	valueLabel.TextXAlignment = Enum.TextXAlignment.Right
 	valueLabel.TextColor3 = Theme.Muted
+	local function setValue(newValue)
+		local ratio = math.clamp(newValue, 0, 1)
+		fill.Size = UDim2.fromScale(ratio, 1)
+		valueLabel.Text = tostring(math.floor(ratio * 100))
+	end
 	local click = Instance.new("TextButton")
 	click.Size = UDim2.new(1, 0, 0, 22)
 	click.Position = UDim2.new(0, 0, 0, 22)
@@ -162,11 +174,10 @@ local function slider(parent, text, position, value, onChange)
 			return
 		end
 		local ratio = math.clamp((input.Position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
-		fill.Size = UDim2.fromScale(ratio, 1)
-		valueLabel.Text = tostring(math.floor(ratio * 100))
+		setValue(ratio)
 		onChange(ratio)
 	end)
-	return row
+	return { Row = row, Set = setValue }
 end
 
 local function swatch(parent, color, position, selected, onClick)
@@ -204,6 +215,8 @@ function MainMenu.new(Config, audio)
 		Created = false,
 		Finished = Instance.new("BindableEvent"),
 		Swatches = {},
+		ConfigControls = {},
+		LastSkinJson = nil,
 	}, MainMenu)
 	self:_build()
 	self:_bindProfile()
@@ -385,6 +398,8 @@ function MainMenu:_buildMainView(parent)
 		self:_switchTab("Skin")
 	end)
 
+	-- (o whoosh da troca de aba fica em _switchTab)
+
 	-- lore inferior
 	local bottom = panel(view, UDim2.fromOffset(600, 92), UDim2.fromOffset(0, 460))
 	local bottomText = Theme.label(bottom, "Um jovem marcado por um passado sombrio, e um futuro incerto.",
@@ -408,18 +423,20 @@ function MainMenu:_buildConfigView(parent)
 		label.TextColor3 = GOLD
 	end
 	section("GRÁFICOS", 46)
-	toggle(card, "Modo leve (celulares fracos)", UDim2.fromOffset(20, 72), self.Settings.Graphics == "Light", function(value)
+	self.ConfigControls.Graphics = toggle(card, "Modo leve (celulares fracos)", UDim2.fromOffset(20, 72), self.Settings.Graphics == "Light", function(value)
+		self:_click()
 		self:_saveSettings({ Graphics = value and "Light" or "Normal" })
 	end)
 	section("SOM", 126)
-	slider(card, "Volume geral", UDim2.fromOffset(20, 152), self.Settings.MasterVolume, function(value)
+	self.ConfigControls.MasterVolume = slider(card, "Volume geral", UDim2.fromOffset(20, 152), self.Settings.MasterVolume, function(value)
 		self:_saveSettings({ MasterVolume = value })
 	end)
-	slider(card, "Som dos mobs", UDim2.fromOffset(20, 204), self.Settings.MobsVolume, function(value)
+	self.ConfigControls.MobsVolume = slider(card, "Som dos mobs", UDim2.fromOffset(20, 204), self.Settings.MobsVolume, function(value)
 		self:_saveSettings({ MobsVolume = value })
 	end)
 	section("ACESSIBILIDADE", 262)
-	toggle(card, "Esconder apelidos dos jogadores", UDim2.fromOffset(20, 288), self.Settings.HideNicknames, function(value)
+	self.ConfigControls.HideNicknames = toggle(card, "Esconder apelidos dos jogadores", UDim2.fromOffset(20, 288), self.Settings.HideNicknames, function(value)
+		self:_click()
 		self:_saveSettings({ HideNicknames = value })
 	end)
 	button(card, "Voltar", UDim2.fromOffset(150, 44), UDim2.fromOffset(20, 480), function()
@@ -459,6 +476,9 @@ function MainMenu:_buildSkinView(parent)
 	local ledge = Theme.block(card, UDim2.fromOffset(300, 6), UDim2.new(0.5, -150, 0, 420), Theme.Stone)
 	ledge.BackgroundTransparency = 0.35
 	button(card, "CONFIRMAR", UDim2.fromOffset(180, 48), UDim2.fromOffset(560, 460), function()
+		if self.Audio then
+			self.Audio:PlayFlyWhoosh()
+		end
 		self:_confirmSkin()
 	end)
 	button(card, "Voltar", UDim2.fromOffset(130, 40), UDim2.fromOffset(18, 492), function()
@@ -474,6 +494,8 @@ function MainMenu:_skinOptions()
 	for _, child in ipairs(column:GetChildren()) do
 		child:Destroy()
 	end
+	-- a prévia grande acompanha a escolha atual em todas as telas da aba Skin
+	self:_previewSkin()
 
 	if not self.Category then
 		local categories = {
@@ -484,6 +506,7 @@ function MainMenu:_skinOptions()
 		}
 		for index, entry in ipairs(categories) do
 			local target = button(column, entry.Id, UDim2.fromOffset(280, 52), UDim2.fromOffset(0, (index - 1) * 64), function()
+				self:_click()
 				self.Category = entry.Id
 				self:_skinOptions()
 			end)
@@ -494,6 +517,7 @@ function MainMenu:_skinOptions()
 	end
 
 	local back = button(column, "← " .. self.Category, UDim2.fromOffset(280, 40), UDim2.new(), function()
+		self:_click()
 		self.Category = nil
 		self:_skinOptions()
 	end)
@@ -506,6 +530,7 @@ function MainMenu:_skinOptions()
 			local row = (index - 1) // 6
 			local frame = swatch(column, getColor(item), UDim2.fromOffset(38, 38), isSelected(index),
 				function()
+					self:_click()
 					onPick(index, frame)
 				end)
 			frame.Position = UDim2.fromOffset(2 + col * 48, startRow + row * 48)
@@ -534,6 +559,7 @@ function MainMenu:_skinOptions()
 		for index, style in ipairs(options.HairStyles) do
 			local selected = style.Id == self.SkinChoice.HairStyle
 			local target = button(column, style.Name, UDim2.fromOffset(132, 34), UDim2.fromOffset(((index - 1) % 2) * 144, 68 + ((index - 1) // 2) * 42), function()
+				self:_click()
 				self.SkinChoice.HairStyle = style.Id
 				self:_skinOptions()
 			end)
@@ -567,9 +593,9 @@ function MainMenu:_previewSkin()
 	self.SkinPreview.ImageContent = Content.fromObject(sheet.Image)
 	self.SkinPreview.ImageRectOffset = Vector2.zero
 	self.SkinPreview.ImageRectSize = Vector2.new(16, 32)
-	if self.SkinName then
-		self.SkinName.Text = "Aparência atual"
-	end
+	self.Portrait.ImageContent = Content.fromObject(sheet.Image)
+	self.Portrait.ImageRectOffset = Vector2.zero
+	self.Portrait.ImageRectSize = Vector2.new(16, 32)
 end
 
 function MainMenu:_confirmSkin()
@@ -638,6 +664,12 @@ function MainMenu:_switchTab(name)
 	end
 end
 
+function MainMenu:_click()
+	if self.Audio then
+		self.Audio:PlayCardHover()
+	end
+end
+
 function MainMenu:_onNav(id)
 	if id == "Play" then
 		self:_play()
@@ -646,6 +678,9 @@ function MainMenu:_onNav(id)
 	elseif id == "Skin" then
 		self:_switchTab("Skin")
 	elseif id == "Exit" then
+		if self.Audio then
+			self.Audio:PlayFlyWhoosh()
+		end
 		local remote = ReplicatedStorage:FindFirstChild("Profile")
 		remote = remote and remote:FindFirstChild("Leave")
 		if remote then
@@ -666,6 +701,7 @@ function MainMenu:_play()
 		remote:FireServer()
 	end
 	if self.Audio then
+		self.Audio:PlayFlyWhoosh()
 		self.Audio:PlaySwordDraw()
 	end
 	self.Finished:Fire(ProfileConfig.BuildSkin(self.SkinChoice))
@@ -684,7 +720,8 @@ function MainMenu:_bindProfile()
 		local name = attribute("ProfileName")
 		local level = attribute("ProfileLevel")
 		local skinJson = attribute("ProfileSkin")
-		if skinJson then
+		-- só reaplica a skin quando o servidor manda uma nova (não apaga edição em andamento)
+		if skinJson and skinJson ~= self.LastSkinJson then
 			local ok, decoded = pcall(function()
 				return game:GetService("HttpService"):JSONDecode(skinJson)
 			end)
@@ -692,15 +729,100 @@ function MainMenu:_bindProfile()
 				for key, value in pairs(decoded) do
 					self.SkinChoice[key] = value
 				end
+				self.LastSkinJson = skinJson
 			end
 		end
+		self:_applyProfileSettings()
 		self:_refresh(name, level)
 	end
-	for _, name in ipairs({ "ProfileCreated", "ProfileStarted", "ProfileName", "ProfileLevel", "ProfileSkin", "ProfileHealth", "ProfileMana", "MaxStamina" }) do
+	for _, name in ipairs({
+		"ProfileCreated",
+		"ProfileStarted",
+		"ProfileName",
+		"ProfileLevel",
+		"ProfileXp",
+		"ProfileSkin",
+		"ProfileHealth",
+		"ProfileMana",
+		"MaxStamina",
+		"ProfileGraphics",
+		"ProfileMasterVolume",
+		"ProfileMobsVolume",
+		"ProfileHideNicknames",
+	}) do
 		self.Player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
+	-- acompanha personagens que nascem depois (respawn e outros jogadores)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		plr.CharacterAdded:Connect(function(character)
+			self:_applyNicknameTo(character)
+		end)
+	end
+	Players.PlayerAdded:Connect(function(plr)
+		plr.CharacterAdded:Connect(function(character)
+			self:_applyNicknameTo(character)
+		end)
+	end)
 	refresh()
 	self.Ready = true
+end
+
+-- Reaplica no jogo as configurações salvas no perfil (vale também ao reentrar).
+function MainMenu:_applyProfileSettings()
+	local graphics = self.Player:GetAttribute("ProfileGraphics")
+	if graphics == "Light" or graphics == "Normal" then
+		self.Settings.Graphics = graphics
+	end
+	local master = self.Player:GetAttribute("ProfileMasterVolume")
+	if type(master) == "number" then
+		self.Settings.MasterVolume = math.clamp(master, 0, 1)
+	end
+	local mobs = self.Player:GetAttribute("ProfileMobsVolume")
+	if type(mobs) == "number" then
+		self.Settings.MobsVolume = math.clamp(mobs, 0, 1)
+	end
+	local hide = self.Player:GetAttribute("ProfileHideNicknames")
+	if type(hide) == "boolean" then
+		self.Settings.HideNicknames = hide
+	end
+
+	local controls = self.ConfigControls
+	if controls.Graphics then
+		controls.Graphics.Set(self.Settings.Graphics == "Light")
+	end
+	if controls.MasterVolume then
+		controls.MasterVolume.Set(self.Settings.MasterVolume)
+	end
+	if controls.MobsVolume then
+		controls.MobsVolume.Set(self.Settings.MobsVolume)
+	end
+	if controls.HideNicknames then
+		controls.HideNicknames.Set(self.Settings.HideNicknames)
+	end
+	if self.Audio then
+		self.Audio:SetMasterVolume(self.Settings.MasterVolume)
+		self.Audio:SetMobVolume(self.Settings.MobsVolume)
+	end
+	Lighting.GlobalShadows = self.Settings.Graphics ~= "Light"
+	self:_applyNicknames()
+end
+
+-- Acessibilidade: esconde (ou volta a mostrar) o nome/barra de vida em cima de todos os personagens.
+function MainMenu:_applyNicknameTo(character)
+	if not character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayDistanceType = self.Settings.HideNicknames and Enum.HumanoidDisplayDistanceType.None
+			or Enum.HumanoidDisplayDistanceType.Viewer
+	end
+end
+
+function MainMenu:_applyNicknames()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		self:_applyNicknameTo(plr.Character)
+	end
 end
 
 function MainMenu:_refresh(name, level)
@@ -709,7 +831,8 @@ function MainMenu:_refresh(name, level)
 	local created = self.Created
 	local started = self.Started
 
-	self.NameLabel.Text = started and name or (created and name .. " (sem iniciar)" or "???")
+	-- Nome, nível e EXP só aparecem depois que o jogador começou a jogar.
+	self.NameLabel.Text = started and name or "???"
 	self.LevelLabel.Text = started and ("Nível: " .. tostring(level or 1)) or "Nível: --"
 	local xp = self.Player:GetAttribute("ProfileXp") or 0
 	local needed = 100 + ((level or 1) - 1) * 100
@@ -752,6 +875,9 @@ function MainMenu:_saveSettings(patch)
 	end
 	if self.Audio and patch.MobsVolume then
 		self.Audio:SetMobVolume(patch.MobsVolume)
+	end
+	if patch.HideNicknames ~= nil then
+		self:_applyNicknames()
 	end
 end
 

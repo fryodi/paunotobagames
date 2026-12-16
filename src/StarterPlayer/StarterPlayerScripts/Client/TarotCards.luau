@@ -222,6 +222,29 @@ function TarotCards.ArtFor(category)
 	return buildCardArt(category)
 end
 
+-- Brilho dourado em pixel art que surge atrás da carta escolhida.
+local function buildChoiceGlowArt()
+	local size = 33
+	local canvas = PixelCanvas.new(size, size)
+	local center = (size + 1) / 2
+	for y = 1, size do
+		for x = 1, size do
+			local dx = (x - center) / 16
+			local dy = (y - center) / 16
+			local distance = math.sqrt(dx * dx + dy * dy)
+			if distance < 1 then
+				-- aro quadriculado suave, com o miolo mais forte
+				local falloff = (1 - distance) ^ 1.5
+				local alpha = math.floor(falloff * 235)
+				if alpha > 6 then
+					canvas:Set(x, y, Color3.fromRGB(255, 226, 150), alpha)
+				end
+			end
+		end
+	end
+	return canvas:ToEditableImage()
+end
+
 ------------------------------------------------------------------------------ interface
 
 function TarotCards.new(choiceRemote, audio)
@@ -235,6 +258,7 @@ function TarotCards.new(choiceRemote, audio)
 		Owner = nil,
 		Resolved = nil,
 		Hovered = nil,
+		ChoiceFxIndex = nil,
 		Open = false,
 	}, TarotCards)
 
@@ -298,6 +322,22 @@ function TarotCards.new(choiceRemote, audio)
 	row.BackgroundTransparency = 1
 	row.Parent = overlay
 	self.Row = row
+
+	-- Brilho da carta escolhida: fica no ZIndex 0, atrás de todas as cartas.
+	local choiceGlow = Instance.new("ImageLabel")
+	choiceGlow.Name = "ChoiceGlow"
+	choiceGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+	choiceGlow.Position = UDim2.new(0, CARD_W / 2, 0, CARD_H / 2)
+	choiceGlow.Size = UDim2.fromOffset(CARD_W + 40, CARD_H + 40)
+	choiceGlow.BackgroundTransparency = 1
+	choiceGlow.ImageContent = Content.fromObject(buildChoiceGlowArt())
+	choiceGlow.ImageColor3 = Color3.fromRGB(255, 236, 180)
+	choiceGlow.ImageTransparency = 1
+	choiceGlow.ResampleMode = Enum.ResamplerMode.Pixelated
+	choiceGlow.ZIndex = 0
+	choiceGlow.Visible = false
+	choiceGlow.Parent = row
+	self.ChoiceGlow = choiceGlow
 
 	for index = 1, 3 do
 		local card = Instance.new("Frame")
@@ -539,13 +579,57 @@ function TarotCards:_choose(index)
 	self.Resolved = index
 	self.Countdown = 0
 	self.Subtitle.Text = "carta escolhida"
-	if self.Audio then
-		self.Audio:PlayItemReceived()
+	-- Som e brilho da escolha já aparecem no clique; a saída das cartas vem depois.
+	if self.ChoiceFxIndex ~= index then
+		self:_startChoiceGlow(index)
 	end
 	self.ChoiceRemote:FireServer(index)
 	for i, entry in ipairs(self.Cards) do
 		entry.Button.Active = false
 		entry.Stroke.Transparency = i == index and 0.1 or 0.85
+	end
+end
+
+-- Brilho atrás da carta escolhida + som; a animação de saída só começa depois dele.
+function TarotCards:_startChoiceGlow(index)
+	local entry = self.Cards[index]
+	if not entry then
+		return
+	end
+	self.ChoiceFxIndex = index
+	local glow = self.ChoiceGlow
+	if glow then
+		local centerX = (index - 1) * (CARD_W + GAP) + CARD_W / 2
+		glow.Position = UDim2.fromOffset(centerX, CARD_H / 2)
+		glow.Size = UDim2.fromOffset(CARD_W + 30, CARD_H + 30)
+		glow.ImageTransparency = 0
+		glow.Visible = true
+		TweenService:Create(glow, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Size = UDim2.fromOffset(CARD_W + 190, CARD_H + 190),
+		}):Play()
+		local pulse = TweenService:Create(glow, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			ImageTransparency = 0.22,
+		})
+		pulse:Play()
+		task.delay(0.24, function()
+			if self.ChoiceGlow == glow then
+				TweenService:Create(glow, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					ImageTransparency = 1,
+				}):Play()
+			end
+		end)
+		task.delay(0.46, function()
+			if self.ChoiceGlow == glow then
+				glow.Visible = false
+			end
+		end)
+	end
+	if self.Audio then
+		if self.Audio.PlayCardChosen then
+			self.Audio:PlayCardChosen()
+		else
+			self.Audio:PlaySwordDraw()
+		end
 	end
 end
 
@@ -557,10 +641,15 @@ function TarotCards:Show(data)
 	self.Owner = data.Owner
 	self.Resolved = nil
 	self.Hovered = nil
+	self.ChoiceFxIndex = nil
 	self.Open = true
 	self.NextWaveAt = nil
 	self.InfoPanel.Visible = false
 	self.NextWaveHolder.Visible = false
+	if self.ChoiceGlow then
+		self.ChoiceGlow.Visible = false
+		self.ChoiceGlow.ImageTransparency = 1
+	end
 
 	for index, entry in ipairs(self.Cards) do
 		local option = options[index]
@@ -620,21 +709,23 @@ function TarotCards:Resolve(data)
 	self.NextWaveAt = os.clock() + (data.NextWave or 3.5)
 	self.Subtitle.Text = data.Auto and "o destino escolheu por você" or "carta escolhida"
 
-	if self.Audio then
-		self.Audio:PlaySwordDraw()
+	-- 1) brilho + som da escolha; 2) depois a carta (e as outras) vão embora.
+	if self.ChoiceFxIndex ~= data.Index then
+		self:_startChoiceGlow(data.Index)
 	end
 
 	for i, entry in ipairs(self.Cards) do
 		entry.Button.Active = false
 		if i == data.Index then
-			-- animação leve na carta escolhida antes dela sair
+			-- realce da carta escolhida enquanto o brilho aparece atrás dela
 			entry.Frame.ZIndex = 4
 			entry.Veil.Visible = false
 			entry.Stroke.Transparency = 0
-			TweenService:Create(entry.Scale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			TweenService:Create(entry.Scale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 				Scale = 1.14,
 			}):Play()
-			task.delay(0.45, function()
+			-- animação de saída só começa depois do brilho/som (0.5 s)
+			task.delay(0.5, function()
 				entry.Veil.Visible = true
 				entry.Veil.BackgroundTransparency = 0.15
 				TweenService:Create(entry.Scale, SMOOTH, { Scale = 0.82 }):Play()
@@ -645,8 +736,8 @@ function TarotCards:Resolve(data)
 				TweenService:Create(entry.Stroke, SMOOTH, { Transparency = 1 }):Play()
 			end)
 		else
-			-- as outras saem da tela
-			task.delay(0.06 * i, function()
+			-- as outras saem logo depois, junto com a escolhida
+			task.delay(0.5 + 0.05 * i, function()
 				entry.Veil.Visible = true
 				entry.Veil.BackgroundTransparency = 0.25
 				TweenService:Create(entry.Scale, SMOOTH, { Scale = 0.7 }):Play()
@@ -658,7 +749,7 @@ function TarotCards:Resolve(data)
 		end
 	end
 
-	task.delay(0.55, function()
+	task.delay(0.75, function()
 		if self.Gui.Enabled and self.Resolved then
 			self.NextWaveHolder.Visible = true
 		end
