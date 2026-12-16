@@ -1,184 +1,124 @@
-# WORLD LAYOUT — Volumes de zona, spawns regionais e âncoras do Inferno
+# WORLD LAYOUT — Arquipélago (referência as-built)
 
-> Gerado pelo Diretor Visual/Áudio/FX a partir do código real (`ZoneService.luau`,
-> `RegionalSpawns.luau`, `HellService/HellConfig`, `EnemyFamiliesConfig.luau`, `CityBuilder.luau`).
-> Fecha o item "coordenadas a definir" dos próximos passos em `PENDENCIAS.md`.
-> Execução: humano/Coder cria as Parts no Studio (ou via MCP) seguindo as tabelas abaixo.
+> Reescrito em 16/12/2026 contra o código real: `ArchipelagoConfig.luau` +
+> `ArchipelagoBuilder.luau` + `ZoneService.luau` (após o merge d41b509/d9854c9).
+> **O mundo é gerado por código** — `ArchipelagoBuilder.Build()` cria as zonas, spawns,
+> portos, catacumbas e o Inferno. **Não criar volumes ZoneVolume à mão**; este documento
+> é referência de coordenadas para arte, níveis e validação.
 
 ## 1. Convenções
 
-- **Origem (0, 0)** = praça da cidade inicial. O `CityBuilder` constrói a cidade em
-  **330×330 studs** em volta do spawn (chão em `blockAt(0, 0.05, 0, 330×330)`, igreja em (0,0,-50)).
-- **Eixos:** +X = leste, **-Z = norte** (padrão Roblox), +Z = sul.
-- **Escala de arte:** 1 px = 1/8 stud → tile 16×16 px = 2×2 studs; chunk Tiled 64×64 = **128×128 studs**;
-  **região de bioma = 8×8 chunks = 1024×1024 studs** (alinha o mapa Tiled com os volumes).
-- **Altura dos volumes de superfície:** centro **Y = 16**, `Size.Y = 128` (cobre de -48 a +80).
-  Se o terreno real passar disso, ajustar só o Y — X/Z são contract.
-- Volumes são **Parts ancoradas, `CanCollide = false`, `Transparency = 1`**, na pasta
-  `Workspace/Zones`, com a tag **`ZoneVolume`** e os atributos da tabela. O `ZoneService`
-  registra/desregistra sozinho ao ver a tag.
+- **Origem (0, 0)** = praça da cidade de Valdória (`CityBuilder`, chão 330×330, igreja em (0,0,-50)).
+- **Eixos:** +X = leste, **-Z = norte**, +Z = sul.
+- **Escala:** 1 px de arte = 1/8 stud → tile 16×16 px = 2×2 studs; `TerrainCell = 16 studs`
+  = 8×8 tiles. Uma ilha (~305×209 studs) ≈ **19×13 células** ≈ 152×104 tiles.
+- Zonas são Parts invisíveis com tag `ZoneVolume` + atributos `ZoneId/ZoneName/ZoneType/ZoneBiome/ZonePriority`
+  — o `ZoneService` registra/desregistra sozinho.
 
-### Atributos de um ZoneVolume (contrato do código)
-
-| Atributo | Obrigatório | Valor |
-|---|---|---|
-| `ZoneId` | sim | string única (ex.: `niflheim`) |
-| `ZoneVolumeId` | não | default = `ZoneId` |
-| `ZoneType` | sim | `InhabitedKingdom` `ProtectedVillage` `Overworld` `DevastatedKingdom` `Catacomb` `BossArena` `Hell` |
-| `ZoneName` | não | nome exibido (ex.: `Niflheim`) |
-| `ZoneBiome` | não | `Plains` `TemperateForest` `DenseForest` `Swamp` `Desert` `AridCanyons` `Tundra` `SnowyMountains` `VolcanicLands` `CorruptedForest` `CrystalLands` `Hell` |
-| `ZonePriority` | não | número; empate resolve pelo id; maior vence |
-
-### Prioridades adotadas
-
-Cidade 100 · Vilas/Porto 90 · Arena de boss 50 · Catacumba 40 · Reino devastado 30 ·
-Floresta densa 15 · Bioma base 10 · Inferno 5 (dimensão própria, sem sobreposição real).
-
-## 2. Mapa do mundo (visão de cima)
+## 2. Mapa (visão de cima, studs)
 
 ```
-                        LESTE  (+X)
-        x=-2048        x=-1024        x=0             x=1024        x=2048
-z=-1024  Terras        Niflheim       Montanha-       Floresta      (oceano)
-         Cristalinas   [Tundra]       Fortaleza       Temperada     (norte)
-                       [SnowyMtn      [Tundra+
-                        +Glacier]      montanha]
-────────────────────────────────────────────────────────────────────────────
-z=0      (oceano       Cânions de     VALDÓRIA ★      Pântano       (oceano
-         oeste)        Minas          (cidade +       (Swamp)       leste)
-                       [AridCanyons]  planícies)      + vila
-z=+1024  (oceano       Reinos         Deserto de      Ignarion      (oceano)
-         sul-oeste)    Devastados +   Solaria         [Volcanic]
-                       Catacumba 2    + catacumba 1?
-────────────────────────────────────────────────────────────────────────────
-z ≥ +1536  ................  OCEANO SUL  ................  Porto em (0, ~1408)
-                       [CorruptedForest] [Desert]      [VolcanicLands]
+                        LESTE (+X)
+                 Niflheim            Solária
+                 (-1440,-560)        (1440,-560)
+                 Tundra | Montanha   Cânions | Deserto
+                 [GlacierCrown]      [DuneSovereign] (DevastatedKingdom)
 
-INFERNO: caixa 2048×2048 em Y = -512 (sob o mundo), chegada em (0, -512, 0).
-★ = spawn do jogador / cidade segura.
+   OCEANO        Valdória ★          OCEANO
+                 (0,-352)  canal |
+                 Campos | Bosque    para a
+                 [RootRegent]       cidade
+
+                 Umbrafell           Ignárion
+                 (-1440,720)         (1440,720)
+                 Pântano | Corrup.   Vulcânico | Cristal
+                 [RotAbbess]         [PrismForger]          INFERNO
+                 (DevastatedKingdom)                        (0,1600)
+                                                    [ChainKeeper]
+★ = cidade inicial / spawn (0,0) — fora das ilhas, ligada pelo canal da Valdória.
 ```
 
-- **DenseForest** não tem família de inimigos (`Registry.ByBiome` não o cobre): entra como
-  sub-região hostil de ambiente na Floresta Temperada (sem spawns, só navegação/visão).
-- Oceano: bordas oeste/leste/norte externas + faixa sul inteira (tiles `water/ocean` do Lote 2).
+## 3. Ilhas (`ArchipelagoConfig.Islands`)
 
-## 3. Tabela de volumes (criar como Part + tag `ZoneVolume`)
+Terreno: elipse **x ∈ ±152, z ∈ ±104** (células de 16 studs), 2 biomas divididos em **x = 0**
+do centro (oeste = `Biomes[1]`, leste = `Biomes[2]`). Ilha 1 tem canal em |x| ≤ 13.
 
-Formato: id · Type · centro (X, Y, Z) · Size (X, Y, Z) · Priority · ZoneBiome · ZoneName.
+| Ilha | Centro (X, Z) | Bioma oeste | Bioma leste | Type da zona | Boss |
+|---|---|---|---|---|---|
+| `valdoria` | 0, -352 | Plains (Campos de Valdória) | TemperateForest (Bosque das Raízes) | Overworld | RootRegent |
+| `niflheim` | -1440, -560 | Tundra (Tundra de Niflheim) | SnowyMountains (Cordilheira Glacial) | Overworld | GlacierCrown |
+| `solaria` | 1440, -560 | AridCanyons (Cânions de Solária) | Desert (Deserto das Coroas) | **DevastatedKingdom** | DuneSovereign |
+| `umbrafell` | -1440, 720 | Swamp (Brejo de Umbrafell) | CorruptedForest (Floresta dos Ocos) | **DevastatedKingdom** | RotAbbess |
+| `ignarion` | 1440, 720 | VolcanicLands (Campos de Cinza) | CrystalLands (Jardim do Prisma) | Overworld | PrismForger |
+| `inferno` | 0, **1600** | — | — | Hell | ChainKeeper |
 
-### 3.1 Cidade e vilas (seguras)
+## 4. Zonas por ilha (offsets relativos ao centro; `addZone`/`marker` do Builder)
 
-| VolumeId | Type | Centro | Size | Pri | Biome | Nome |
-|---|---|---|---|---|---|---|
-| `cidade_inicial` | InhabitedKingdom | 0, 16, 0 | 384, 128, 384 | 100 | Plains | Valdoria |
-| `vila_niflheim` | ProtectedVillage | -1024, 16, -768 | 192, 128, 192 | 90 | Tundra | Vila de Niflheim |
-| `vila_solaria` | ProtectedVillage | 0, 16, 768 | 192, 128, 192 | 90 | Desert | Oásis de Solaria |
-| `porto_maritimo` | ProtectedVillage | 0, 16, 1408 | 320, 128, 256 | 90 | Desert | Porto Marítimo |
+| Elemento | Offset (X, Y, Z) | Size | ZoneType | Priority | Bioma da zona |
+|---|---|---|---|---|---|
+| Zona bioma oeste | -80, 7, 0 | 160×30×224 | Type da ilha | 0 | Biomes[1] |
+| Zona bioma leste | +80, 7, 0 | 160×30×224 | Type da ilha | 0 | Biomes[2] |
+| Porto (`<ilha>_porto`) | -15, 0, 82 (zona @ +6 Y) | 34×32×28 | ProtectedVillage | 10 | Biomes[1] |
+| Cais (part) | -15, 0, 82 | 28×2×18 | — | — | — |
+| Arena boss (`<ilha>_arena`) | +97, 4, 0 | 56×24×56 | BossArena | 12 | Biomes[2] |
+| Catacumba (`<ilha>_catacumba`) | altar +112, 0, -32; sala **Y-48** @ +4 Y | 54×18×30 | Catacomb | 5 | Biomes[2] |
+| Spawns de encontro (4/ilha) | x = ∓63 (oeste) / +49 (leste), z = ±42 | — | Attachment `RegionalEnemySpawn` | — | família automática pelo bioma |
+| Spawn do boss | arena − 3 Y | — | `EnemyFamily` + `ArenaRadius 27` + `RespawnDelay 180` | — | boss da ilha |
+| Guarda da cripta | sala +15, 1, 0 | — | `RegionalEnemySpawn` | — | automático |
 
-> `cidade_inicial` é o id que o `ZoneService` já espera (`initialCityVolumeId`) — usar
-> exatamente esse `ZoneId`. A caixa 384 cobre a muralha da cidade (330×330) com folga.
+### Inferno (centro 0, 1600 — mesma altura do mar, ao sul)
 
-### 3.2 Biomas base (hostis de Exterior)
-
-Todas 1024×128×1024, Priority 10, Type `Overworld`.
-
-| VolumeId | Centro | Biome | Nome |
+| Elemento | Offset | Size | Nota |
 |---|---|---|---|
-| `planicies_valdoria` | 0, 16, 0 | Plains | Planícies de Valdoria |
-| `niflheim` | -1024, 16, -1024 | Tundra | Niflheim |
-| `montanha_fortaleza` | 0, 16, -1024 | SnowyMountains | Montanha-Fortaleza |
-| `floresta_temperada` | 1024, 16, -1024 | TemperateForest | Floresta Temperada |
-| `floresta_densa` | 1024, 16, -1280 | DenseForest | Heartwood (sub-box 1024×128×512, **Priority 15**) |
-| `canion_minas` | -1024, 16, 0 | AridCanyons | Cânions de Minas |
-| `pantano` | 1024, 16, 0 | Swamp | Pântano |
-| `reinos_devastados_bioma` | -1024, 16, 1024 | CorruptedForest | Floresta Corrompida |
-| `deserto_solaria` | 0, 16, 1024 | Desert | Deserto de Solaria |
-| `ignarion` | 1024, 16, 1024 | VolcanicLands | Ignarion |
-| `terras_cristalinas` | -2048, 16, -1024 | CrystalLands | Terras Cristalinas |
+| Zona `inferno_portoes` | 0, 6, 0 | 144×30×112 | Type `Hell`, Priority 5 |
+| Terreno | x ±64, z ±48, célula 16 | — | 9×7 células |
+| Arena `inferno_correntes` | +42, 4, 0 | 56×24×52 | BossArena, P12, ChainKeeper |
+| Spawn `EncontroInfernal` | -32, 1, 10 | — | AshWarden automático |
+| `HellArrival` | **-53, 4, -36** | — | chegada (5ª morte, 25%) |
+| `HellExit` | **-22, 4, 36** | — | saída por prompt; `ExitDistance = 9` |
+| `HellReturn` | **não existe** | — | fallback: `Workspace.SpawnLocation` protegido |
 
-### 3.3 Zonas especiais hostis
+### Cidade
 
-| VolumeId | Type | Centro | Size | Pri | Biome | Nota |
-|---|---|---|---|---|---|---|
-| `devastado_oeste` | DevastatedKingdom | -1280, 16, 896 | 512, 128, 512 | 30 | CorruptedForest | Reino_Devastado_1 |
-| `devastado_sul` | DevastatedKingdom | -768, 16, 1408 | 512, 128, 512 | 30 | CorruptedForest | Reino_Devastado_2 |
-| `catacumba_valdoria` | Catacomb | -512, 16, -128 | 256, 128, 256 | 40 | Plains | entrada oeste da cidade |
-| `catacumba_niflheim` | Catacomb | -768, 16, -1536 | 256, 128, 256 | 40 | Tundra | entrada na costa norte |
-| `inferno` | **Hell** | 0, **-512**, 0 | 2048, 256, 2048 | 5 | Hell | dimensão sob o mundo; `ZoneId = inferno` |
+- Registrada **automaticamente pelo `ZoneService`** quando `Workspace.City` existe:
+  id `cidade_inicial`, `InhabitedKingdom`, centro (0, 44, 0), **330×112×330** — cobre a muralha.
+- Navegação: cais de cada ilha tem `WorldDestination`; partidas `WorldDeparture`
+  ("Navegar a …") via `WorldTravel.server` — hub de partidas no cais de Valdória.
 
-### 3.4 Arenas de boss (BossArena, Priority 50, caixa 96×128×96)
+## 5. Gaps e recomendações (para o Coder)
 
-Cada arena recebe **1 Attachment** com tag `RegionalEnemySpawn`, atributos
-`EnemyFamily` (explícito) e `ArenaRadius` (24–32).
+1. **Costura reta em x = 0** entre os dois biomas de cada ilha — a troca é abrupta
+   (célula a célula). Sugestão: decalques/decor da camada `decor` quebrando a linha
+   (pedras, raízes, embers) nos 2×13 células centrais de cada ilha.
+2. **Densidade de encontros:** os 4 marcadores ficam a ~140–150 studs entre si; com
+   raio de ativação 75, dois podem ativar no mesmo instante (cap global 48 segura o
+   pior caso). Se ficar difícil, afastar z para ±64.
+3. **`HellReturn` ausente** — hoje morrer/abandonar o Inferno devolve ao `SpawnLocation`.
+   Se quisermos retorno na praça de Valdória, criar part ancorada + attachment com a tag
+   `HellReturn` perto da fonte (0, 3, 24).
+4. **Solária/Umbrafell inteiras são `DevastatedKingdom`** (zona hostil) — o porto segue
+   seguro (P10 > P0), mas o caminho do cais à arena cruza hostilidade total. Confirmar
+   se é a intenção de dificuldade.
 
-| VolumeId | Centro | EnemyFamily | ArenaRadius | Boss (nome) |
-|---|---|---|---|---|
-| `arena_root_regent` | 1024, 16, -768 | RootRegent | 28 | Regente das Raízes |
-| `arena_glacier_crown` | 0, 16, -768 | GlacierCrown | 28 | Coroa do Glaciar |
-| `arena_dune_sovereign` | 0, 16, 768 | DuneSovereign | 28 | Soberano das Dunas |
-| `arena_rot_abbess` | -1024, 16, 768 | RotAbbess | 28 | Abadessa da Podridão |
-| `arena_prism_forger` | -2048, 16, -1024 | PrismForger | 28 | Forjador de Prismas |
-| `arena_chain_keeper` | 0, -512, -512 | ChainKeeper | 32 | Guardião das Correntes (dentro do Inferno) |
+## 6. Direção de arte por ilha (minha lane — validar com prints)
 
-> Arenas ficam **deslocadas do centro da região** para o jogador encontrar o boss
-> explorando, não ao cruzar a fronteira. `BossArena` (P=50) vence o bioma (P=10) e o
-> Inferno (P=5) onde sobreposto — como o contrato exige.
+| Ilha | Paleta dominante | Luz/atmosfera | Sinais visuais da fronteira x=0 |
+|---|---|---|---|
+| Valdória | verde campo → verde musgo | amena, dourada | trilha de terra batida + cercas |
+| Niflheim | branco-azulado | névoa fria, contraste baixo | gelo rachando → rocha com neve |
+| Solária | ocre/canyon → areia dourada | quente e dura | fendas escuras → dunas |
+| Umbrafell | verde-lodo → roxo-preto | verde doentio, escura | névoa rasteira + árvores mortas |
+| Ignárion | cinza-cinza → turquesa cristal | brilho laranja embaixo → ciano | brasas → cristais luminosos |
+| Inferno | negro + laranja | vermelho profundo, partículas | — |
 
-## 4. Spawns regionais (`RegionalEnemySpawn`)
+Texturas: os **IDs reais dos tiles já estão aplicados** (`TILE_ASSET_IDS` +
+`BIOME_TILE_KEYS` em `BiomeTerrainGenerator.luau` — o mapeamento bioma→tile foi
+corrigido; antes os decals nunca eram criados porque a chave derivada não batia).
 
-- Attachment em **Part ancorada** (pedra/marcador invisível), **altura dos pés** (contrato da PENDENCIAS).
-- **Sem `EnemyFamily`**: o bioma do volume decide (ex.: Tundra → FrostWisp). Explícito só em arenas.
-- **Espaçamento mínimo entre marcadores: 256 studs** (raio de ativação 75 + desligamento 120;
-  abaixo disso dois encontros disputam o mesmo jogador).
-- 4 marcadores por bioma base, nos offsets **(±384, ±384)** do centro da região — nunca
-  dentro de vila/arena/catacumba (a zona de maior prioridade bloqueia o spawn por si só,
-  mas evite o custo).
+## 7. Checklist de validação visual (me pedem, eu analiso)
 
-| Região | Marcadores (X, Z) |
-|---|---|
-| planicies_valdoria | (-384,-384) (384,-384) (-384,384) (384,384) |
-| niflheim | (-1408,-1408) (-640,-1408) (-1408,-640) (-640,-640) |
-| montanha_fortaleza | (-384,-1408) (384,-1408) (-384,-640) (384,-640) |
-| floresta_temperada | (640,-1408) (1408,-1408) (640,-640) (1408,-640) |
-| canion_minas | (-1408,-384) (-640,-384) (-1408,384) (-640,384) |
-| pantano | (640,-384) (1408,-384) (640,384) (1408,384) |
-| reinos_devastados_bioma | (-1408,640) (-640,640) (-1408,1408) (-640,1408) |
-| deserto_solaria | (-384,640) (384,640) (-384,1408) (384,1408) |
-| ignarion | (640,640) (1408,640) (640,1408) (1408,1408) |
-| terras_cristalinas | (-2432,-1408) (-1664,-1408) (-2432,-640) (-1664,-640) |
-| inferno | 8 marcadores em grade ±(512/1024), Y = -512, evitando a chegada (raio 96) |
-
-## 5. Âncoras do Inferno (tags em Attachment, part ancorada)
-
-| Tag | Posição (X, Y, Z) | Função |
-|---|---|---|
-| `HellArrival` | 0, -512, 0 | chegada (25% das 5ª mortes consecutivas) |
-| `HellExit` | 8, -512, 0 | saída de emergência; a ≤ `ExitDistance` (9 studs) da chegada |
-| `HellReturn` | 0, 3, 32 | retorno à superfície — praça de Valdoria, ao lado da fonte |
-
-> A chegada fica **a ≥ 96 studs** da arena do ChainKeeper e dos spawns do Inferno,
-> para o jogador respirar ao cair.
-
-## 6. Transições e acabamento visual (minha lane de arte)
-
-- Entre biomas vizinhos: faixa de transição de **2 chunks (256 studs)** usando
-  `GenerateTransition` (procedural) ou a camada `ground_overlay` no Tiled (regra blob).
-- Costura visual obrigatória: Plains↔TemperateForest (N), Plains↔Desert (S), Tundra↔SnowyMountains,
-  Swamp↔CorruptedForest, Desert↔VolcanicLands, CrystalLands↔Tundra.
-- Iluminação por região (atmosphere/fog a validar com print do Studio depois):
-  Niflheim/Montanha — névoa fria azulada; Pântano — névoa verde-escura; Ignarion — brilho
-  laranja embaixo; Cristalinas — ciano claro; Inferno — vermelho profundo + partículas de brasa.
-
-## 7. Checklist de aplicação (Coder/humano, Studio ou MCP)
-
-1. Criar pasta `Workspace/Zones`.
-2. Para cada linha da seção 3: Part ancorada, sem colisão, invisível, tamanho/posição da
-   tabela, tag `ZoneVolume`, atributos `ZoneId/ZoneType/ZoneName/ZoneBiome/ZonePriority`.
-3. Arenas: + Attachment `RegionalEnemySpawn` com `EnemyFamily` e `ArenaRadius`.
-4. Spawns da seção 4: Part ancorada discreta + Attachment com a tag (sem atributos).
-5. Âncoras da seção 5: parts ancoradas + Attachments com as tags `HellArrival/HellExit/HellReturn`.
-6. Play de validação: cruzar 2 biomas e conferir `ZoneId/ZoneName/ZoneBiome` no jogador;
-   morrer 5× para cair no Inferno; morrer no Inferno e voltar pela `HellReturn`; verificar
-   spawn de família certa por bioma e boss na arena.
-7. Me mandem um **print top-down do mapa** após aplicar: eu confiro sobreposições,
-   cobertura dos volumes e proporção das regiões contra este documento.
+1. Print top-down de cada ilha: costura dos 2 biomas, borda costeira, contraste do decal.
+2. Print da cidade vista da ilha (canal): legibilidade do caminho.
+3. Print do Inferno: chegada visível, arena marcada, contraste com o mundo.
+4. Play: atributos `ZoneId/ZoneName/ZoneBiome` mudando ao cruzar x=0 da ilha e ao
+   entrar em porto/arena/catacumba; boss spawnando com `ArenaRadius 27`.

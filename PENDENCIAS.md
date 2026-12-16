@@ -83,10 +83,9 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - [ ] Validação da persistência entre servidores (DataStore indisponível no Studio)
 
 #### Próximos passos:
-1. Criar volumes de bioma no Studio conforme `design/world_layout.md` (coordenadas definidas em 16/12/2026)
-2. Posicionar marcadores RegionalEnemySpawn (seção 4 de `design/world_layout.md`)
-3. Configurar HellArrival/HellExit/HellReturn (seção 5 de `design/world_layout.md`)
-4. Validar em Play quando DataStore estiver disponível
+1. Validar texturas e avisos na fundação jogável (IDs reais dos tiles aplicados e mapeamento bioma→tile corrigido em `BiomeTerrainGenerator.luau` — antes os decals nunca eram criados)
+2. Revisar `design/world_layout.md` (referência as-built do arquipélago; gaps apontados: `HellReturn` ausente — hoje cai no SpawnLocation — e costura reta entre os 2 biomas de cada ilha)
+3. Validar em Play quando DataStore estiver disponível
 
 ### Contratos de encontros regionais e Inferno
 
@@ -234,10 +233,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - `HellReturn` - Ponto de retorno customizado
 
 **Próximos passos:**
-1. Criar volumes de bioma no Studio (coordenadas a definir)
-2. Posicionar marcadores RegionalEnemySpawn
-3. Configurar HellArrival/HellExit/HellReturn
-4. Validar em Play quando DataStore estiver disponível
+1. Zonas, spawns e ancoragens do Inferno: já gerados por `ArchipelagoBuilder.Build()` — coordenadas em `design/world_layout.md` (fechado em 16/12/2026)
+2. Validar em Play quando DataStore estiver disponível
 
 ### Lote 1 — Terrenos Tileable (VERIFICADO E INTEGRADO)
 

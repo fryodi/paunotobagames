@@ -15,6 +15,14 @@ echo "[sync] puxando $branch..."
 git pull --rebase --autostash origin "$branch"
 
 git add -A
+
+# Nao commita marcadores de conflito de merge (ex.: <<<<<<< Updated upstream).
+if git diff --cached -G'^<<<<<<< ' --name-only | grep -q .; then
+	echo "[sync] ERRO: arquivos com marcadores de conflito estao no stage; resolva antes:" >&2
+	git diff --cached -G'^<<<<<<< ' --name-only >&2
+	exit 1
+fi
+
 if git diff --cached --quiet; then
   echo "[sync] nada novo para enviar."
 else

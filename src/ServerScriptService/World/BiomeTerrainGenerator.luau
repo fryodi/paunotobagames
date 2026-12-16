@@ -80,6 +80,21 @@ local BIOME_CONFIG = {
 	},
 }
 
+-- Bioma -> chave de tile em TILE_ASSET_IDS (mesmos nomes dos PNGs em assets/tiles)
+local BIOME_TILE_KEYS = {
+	Plains = "grass",
+	TemperateForest = "forest_ground",
+	Tundra = "snow",
+	SnowyMountains = "mountain_rock",
+	Desert = "sand",
+	AridCanyons = "canyon_rock",
+	Swamp = "swamp_mud",
+	CorruptedForest = "corrupted_soil",
+	VolcanicLands = "ash",
+	CrystalLands = "crystal",
+	Hell = "hell_ash",
+}
+
 -- AssetId dos tiles
 local TILE_ASSET_IDS = {
 	grass = "rbxassetid://109878893560676",
@@ -130,18 +145,10 @@ function BiomeTerrainGenerator.GenerateTerrainCell(parent, position, biomeName, 
 	groundPart.Parent = parent
 
 	-- Aplicar textura do bioma
-	local tileKey = string
-		.lower(biomeName)
-		:gsub(" ", "_")
-		:gsub("Snowy", "snowy")
-		:gsub("Temperate", "temperate")
-		:gsub("Corrupted", "corrupted")
-		:gsub("Crystal", "crystal")
-		:gsub("Arid", "arid")
-		:gsub("Volcanic", "volcanic")
-	local assetId = TILE_ASSET_IDS[tileKey] or TILE_ASSET_IDS[tileKey .. "_tile"]
+	local tileKey = BIOME_TILE_KEYS[biomeName]
+	local assetId = tileKey and TILE_ASSET_IDS[tileKey] or nil
 
-	if assetId and assetId ~= "rbxassetid://1" then
+	if assetId then
 		local decal = Instance.new("Decal")
 		decal.Name = "TerrainTexture"
 		decal.Face = Enum.NormalId.Top
