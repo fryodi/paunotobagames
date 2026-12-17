@@ -1110,15 +1110,14 @@ function MainMenu:_previewSkin()
 		return
 	end
 
-	-- compatibilidade com nova API multi-imagem
-	local frameW = (sheet.FrameWidth or 16)
-	local frameH = (sheet.FrameHeight or 32)
+	-- Nova API multi-imagem: FrameWidth e FrameHeight definidos pelo CharacterSprites
+	local frameW = (sheet.FrameWidth or 32)
+	local frameH = (sheet.FrameHeight or 64)
 
-	-- cada troca de opcao gera uma nova EditableImage: libera a anterior para nao
-	-- estourar o limite de memoria do EditableImage
+	-- Cada troca de opcao gera uma nova EditableImage: libera a anterior
 	if self.PreviewImages then
 		for _, image in ipairs(self.PreviewImages) do
-			if image and image:IsA("Instance") then
+			if image then
 				pcall(function()
 					image:Destroy()
 				end)
@@ -1127,24 +1126,36 @@ function MainMenu:_previewSkin()
 	end
 	self.PreviewImages = {}
 
-	-- Usa spritesheet tradicional (Image + ArmedImage)
-	-- A API multi-imagem GetFrameImage ainda nao esta implementada no CharacterSprites
-	local sheetImage = sheet.Image
-	if sheetImage and sheetImage:IsA("Instance") then
-		self.PreviewImages = { sheetImage }
-		self.BigPreview.ImageContent = Content.fromObject(sheetImage)
+	-- Usa GetFrameImage para renderizar cada frame diretamente
+	-- GetFrameImage retorna uma EditableImage para o quadro especificado
+	local idleImage = sheet:GetFrameImage("Idle", "Down", 0)
+
+	-- Destrua imagens antigas da sheet antes de criar nova
+	if sheet.Images then
+		for _, oldImg in ipairs(sheet.Images) do
+			if oldImg then
+				pcall(function()
+					oldImg:Destroy()
+				end)
+			end
+		end
+		sheet.Images = {}
+	end
+
+	if idleImage then
+		self.PreviewImages = { idleImage }
+		self.BigPreview.ImageContent = Content.fromObject(idleImage)
 		self.BigPreview.ImageRectOffset = Vector2.zero
 		self.BigPreview.ImageRectSize = Vector2.new(frameW, frameH)
-		self.SkinPreview.ImageContent = Content.fromObject(sheetImage)
+		self.SkinPreview.ImageContent = Content.fromObject(idleImage)
 		self.SkinPreview.ImageRectOffset = Vector2.zero
 		self.SkinPreview.ImageRectSize = Vector2.new(frameW, frameH)
-		self.Portrait.ImageContent = Content.fromObject(sheetImage)
+		self.Portrait.ImageContent = Content.fromObject(idleImage)
 		self.Portrait.ImageRectOffset = Vector2.zero
 		self.Portrait.ImageRectSize = Vector2.new(frameW, frameH)
 	end
 
-	-- prévia animada: o mesmo Idle do jogo em ciclo. Cada troca de opção gera uma
-	-- nova prévia; o token para o laço antigo para não animarem duas cópias.
+	-- prévia animada: o mesmo Idle do jogo em ciclo
 	self.PreviewToken = (self.PreviewToken or 0) + 1
 	local token = self.PreviewToken
 	task.spawn(function()
@@ -1152,13 +1163,32 @@ function MainMenu:_previewSkin()
 		while self.PreviewToken == token and self.Gui and self.Gui.Enabled do
 			local offset = sheet.GetFrameOffset("Idle", "Down", frame)
 			if self.BigPreview and self.BigPreview.Parent then
-				self.BigPreview.ImageRectOffset = offset
+				-- Para multi-imagem, criamos a imagem do frame
+				local frameImage = sheet:GetFrameImage("Idle", "Down", frame)
+				if frameImage then
+					self.BigPreview.ImageContent = Content.fromObject(frameImage)
+					self.BigPreview.ImageRectOffset = Vector2.zero
+				else
+					self.BigPreview.ImageRectOffset = offset
+				end
 			end
 			if self.SkinPreview and self.SkinPreview.Parent then
-				self.SkinPreview.ImageRectOffset = offset
+				local frameImage = sheet:GetFrameImage("Idle", "Down", frame)
+				if frameImage then
+					self.SkinPreview.ImageContent = Content.fromObject(frameImage)
+					self.SkinPreview.ImageRectOffset = Vector2.zero
+				else
+					self.SkinPreview.ImageRectOffset = offset
+				end
 			end
 			if self.Portrait and self.Portrait.Parent then
-				self.Portrait.ImageRectOffset = offset
+				local frameImage = sheet:GetFrameImage("Idle", "Down", frame)
+				if frameImage then
+					self.Portrait.ImageContent = Content.fromObject(frameImage)
+					self.Portrait.ImageRectOffset = Vector2.zero
+				else
+					self.Portrait.ImageRectOffset = offset
+				end
 			end
 			frame = (frame + 1) % 4
 			task.wait(0.25)
