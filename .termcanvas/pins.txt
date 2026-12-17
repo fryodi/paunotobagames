@@ -1,0 +1,25 @@
+SUBSTITUIR PERSONAGEM PRINCIPAL
+
+Status: ABERTO
+
+1. Análise da imagem de referência (design/character_sheet.jpg)
+   - Preciso descobrir as especificações do novo personagem
+   
+2. Remover personagem antigo
+   - CharacterSprites.luau (geracao procedural via PixelCanvas)
+   - Atualizar SkinConfig.luau se necessario
+   
+3. Criar novo protagonista
+   - Reescrever CharacterSprites.luau do zero
+   - Gerar sprites para: IDLE, WALK, RUN, ROLL, ATTACK BASICO, ATTACK PESADO, HURT, DEATH, GETUP
+   - Gerar variações para 4 direcoes (Down, Up, Left, Right)
+   
+4. Substituir em todo o jogo
+   - Gameplay (ClientMain.client.luau)
+   - Menu principal (MainMenu.luau)  
+   - Aba de personalizacao de skins
+   
+5. Verificacao final
+   - Executar stylua e selene
+   - Testar animaçoes
+   - Verificar integracao completa
