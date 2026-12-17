@@ -1111,8 +1111,8 @@ function MainMenu:_previewSkin()
 	end
 
 	-- compatibilidade com nova API multi-imagem
-	local frameW = sheet.FrameWidth or 16
-	local frameH = sheet.FrameHeight or 32
+	local frameW = (sheet.FrameWidth or 16)
+	local frameH = (sheet.FrameHeight or 32)
 
 	-- cada troca de opcao gera uma nova EditableImage: libera a anterior para nao
 	-- estourar o limite de memoria do EditableImage
@@ -1127,72 +1127,38 @@ function MainMenu:_previewSkin()
 	end
 	self.PreviewImages = {}
 
-	-- Usa GetFrameImage se disponivel (nova API multi-imagem), senao usa spritesheet antiga
-	local hasFrameImage, idleImage = pcall(function()
-		if sheet.GetFrameImage then
-			return sheet:GetFrameImage("Idle", "Down", 0)
-		end
-		return nil
-	end)
-
-	if hasFrameImage and idleImage and idleImage:IsA("Instance") then
-		-- Nova API multi-imagem funcional
-		self.PreviewImages = { idleImage }
-		self.BigPreview.ImageContent = Content.fromObject(idleImage)
+	-- Usa spritesheet tradicional (Image + ArmedImage)
+	-- A API multi-imagem GetFrameImage ainda nao esta implementada no CharacterSprites
+	local sheetImage = sheet.Image
+	if sheetImage and sheetImage:IsA("Instance") then
+		self.PreviewImages = { sheetImage }
+		self.BigPreview.ImageContent = Content.fromObject(sheetImage)
 		self.BigPreview.ImageRectOffset = Vector2.zero
 		self.BigPreview.ImageRectSize = Vector2.new(frameW, frameH)
-		self.SkinPreview.ImageContent = Content.fromObject(idleImage)
+		self.SkinPreview.ImageContent = Content.fromObject(sheetImage)
 		self.SkinPreview.ImageRectOffset = Vector2.zero
 		self.SkinPreview.ImageRectSize = Vector2.new(frameW, frameH)
-		self.Portrait.ImageContent = Content.fromObject(idleImage)
+		self.Portrait.ImageContent = Content.fromObject(sheetImage)
 		self.Portrait.ImageRectOffset = Vector2.zero
 		self.Portrait.ImageRectSize = Vector2.new(frameW, frameH)
-	else
-		-- Fallback: API antiga ou falha na multi-imagem - usa spritesheet base
-		if sheet.Image and sheet.Image:IsA("Instance") then
-			self.PreviewImages = { sheet.Image }
-			if sheet.ArmedImage and sheet.ArmedImage:IsA("Instance") then
-				table.insert(self.PreviewImages, sheet.ArmedImage)
-			end
-			self.BigPreview.ImageContent = Content.fromObject(sheet.Image)
-			self.BigPreview.ImageRectOffset = Vector2.zero
-			self.BigPreview.ImageRectSize = Vector2.new(frameW, frameH)
-			self.SkinPreview.ImageContent = Content.fromObject(sheet.Image)
-			self.SkinPreview.ImageRectOffset = Vector2.zero
-			self.SkinPreview.ImageRectSize = Vector2.new(frameW, frameH)
-			self.Portrait.ImageContent = Content.fromObject(sheet.Image)
-			self.Portrait.ImageRectOffset = Vector2.zero
-			self.Portrait.ImageRectSize = Vector2.new(frameW, frameH)
-		end
 	end
 
 	-- prévia animada: o mesmo Idle do jogo em ciclo. Cada troca de opção gera uma
 	-- nova prévia; o token para o laço antigo para não animarem duas cópias.
 	self.PreviewToken = (self.PreviewToken or 0) + 1
 	local token = self.PreviewToken
-	local labels = { self.BigPreview, self.SkinPreview, self.Portrait }
 	task.spawn(function()
 		local frame = 0
 		while self.PreviewToken == token and self.Gui and self.Gui.Enabled do
 			local offset = sheet.GetFrameOffset("Idle", "Down", frame)
-			for _, label in ipairs(labels) do
-				if label.Parent and label:IsA("ImageLabel") then
-					if sheet.GetFrameImage then
-						-- Nova API multi-imagem: substitui a imagem a cada quadro
-						local frameImage = nil
-						local imgSuccess, result = pcall(function()
-							return sheet:GetFrameImage("Idle", "Down", frame)
-						end)
-						if imgSuccess and result and result:IsA("Instance") then
-							frameImage = result
-							label.ImageContent = Content.fromObject(frameImage)
-							label.ImageRectOffset = Vector2.zero
-						end
-					else
-						-- API antiga: usa ImageRectOffset para cortar a spritesheet
-						label.ImageRectOffset = offset
-					end
-				end
+			if self.BigPreview and self.BigPreview.Parent then
+				self.BigPreview.ImageRectOffset = offset
+			end
+			if self.SkinPreview and self.SkinPreview.Parent then
+				self.SkinPreview.ImageRectOffset = offset
+			end
+			if self.Portrait and self.Portrait.Parent then
+				self.Portrait.ImageRectOffset = offset
 			end
 			frame = (frame + 1) % 4
 			task.wait(0.25)
