@@ -30,6 +30,10 @@ local FACING_VECTOR = {
 	Up = Vector3.new(0, 0, -1),
 	Left = Vector3.new(-1, 0, 0),
 	Right = Vector3.new(1, 0, 0),
+	UpRight = Vector3.new(1, 0, -1).Unit,
+	UpLeft = Vector3.new(-1, 0, -1).Unit,
+	DownRight = Vector3.new(1, 0, 1).Unit,
+	DownLeft = Vector3.new(-1, 0, 1).Unit,
 }
 
 -- Altura da sela em px acima do chao (quadro do cavalo): usada para sentar o
@@ -108,7 +112,7 @@ function HorseController:_setPrompt(text)
 	self.Prompt.Visible = text ~= ""
 end
 
-function HorseController:_whistle(foot)
+function HorseController:_whistle()
 	-- nota musical subindo acima da cabeca do jogador
 	local character = self.Player.Character
 	local head = character and character:FindFirstChild("Head")

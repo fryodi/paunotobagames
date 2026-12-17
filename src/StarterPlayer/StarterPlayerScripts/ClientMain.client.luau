@@ -175,13 +175,13 @@ local appearance = mainMenu:Run()
 unparkCharacter()
 inputContext.Enabled = true
 
-local spriteRenderer, animator, grassImage
+local spriteRenderer, animator
 -- Texturas do mundo em segundo plano: se uma parte do mapa foi apagada ou trocada,
 -- o cliente continua e a camera segue o jogador normalmente.
 task.spawn(function()
-	local ok, image = pcall(WorldVisuals.Apply, Config)
-	if ok then
-		grassImage = image
+	local ok, erro = pcall(WorldVisuals.Apply, Config)
+	if not ok then
+		warn("Falha ao aplicar visuais do mundo: " .. tostring(erro))
 	end
 end)
 

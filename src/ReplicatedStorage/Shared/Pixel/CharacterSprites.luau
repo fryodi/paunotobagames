@@ -21,51 +21,55 @@ local C = Color3.fromRGB
 -- ============================================================
 local PAL = {
 	-- Contorno
-	OUT = C(12, 11, 18),       -- #0C0B12 quase preto azulado
-	EYE = C(0, 0, 0),          -- #000000 olho
+	OUT = C(12, 11, 18), -- #0C0B12 quase preto azulado
+	EYE = C(0, 0, 0), -- #000000 olho
+	E = C(0, 0, 0), -- alias para Stamp (olho)
 
 	-- CABELO (rampa 4 tons: marrom-escuro/castanho queimado)
-	H  = C(35, 27, 33),        -- #231B21 sombra
-	h  = C(47, 41, 46),        -- #2F292E base / também #33292D
-	Hm = C(71, 62, 65),        -- #473E41 meio
-	Hl = C(111, 87, 85),       -- #6F5755 luz/brilho (também #725752)
+	H = C(35, 27, 33), -- #231B21 sombra
+	h = C(47, 41, 46), -- #2F292E base / também #33292D
+	Hm = C(71, 62, 65), -- #473E41 meio
+	Hl = C(111, 87, 85), -- #6F5755 luz/brilho (também #725752)
+	m = C(111, 87, 85), -- brilho do cabelo (alias para Hl)
 
 	-- PELE (rampa 4 tons + olheira)
-	S  = C(220, 165, 140),     -- #DCA58C luz
-	s  = C(208, 145, 118),     -- #D09176 base
-	Sd = C(182, 134, 114),     -- #B68672 sombra
-	Sdd = C(155, 105, 91),     -- #9B695B sombra profunda
-	EYE_MARK = C(183, 114, 94),-- #B7725E mancha avermelhada sob olho
-	EYE_MARK_D = C(99, 56, 52),-- #633834 olheira mais escura
+	S = C(220, 165, 140), -- #DCA58C luz
+	s = C(208, 145, 118), -- #D09176 base
+	Sd = C(182, 134, 114), -- #B68672 sombra
+	Sdd = C(155, 105, 91), -- #9B695B sombra profunda
+	EYE_MARK = C(183, 114, 94), -- #B7725E mancha avermelhada sob olho
+	EYE_MARK_D = C(99, 56, 52), -- #633834 olheira mais escura
+	R = C(183, 114, 94), -- marca sob olhos (alias para EYE_MARK)
+	B = C(183, 114, 94), -- bochecha (usada em HEAD_LEFT)
 
 	-- CAMISA (camiseta manga curta, toda escura, sem gola dourada)
-	T  = C(35, 27, 33),        -- #231B21 base
-	t  = C(47, 41, 46),        -- #2F292E manga/ombro/sombra
-	U  = C(35, 27, 33),        -- mesma cor (sem contraste)
+	T = C(35, 27, 33), -- #231B21 base
+	t = C(47, 41, 46), -- #2F292E manga/ombro/sombra
+	U = C(35, 27, 33), -- mesma cor (sem contraste)
 
 	-- Faixa/cachecol (não usada no modelo base, mantida para compat)
-	Y  = C(120, 92, 52),
-	y  = C(84, 62, 34),
+	Y = C(120, 92, 52),
+	y = C(84, 62, 34),
 
 	-- CALÇA (cinza-azulado escuro)
-	P  = C(57, 58, 69),        -- #393A45 base
-	p  = C(47, 41, 46),        -- #2F292E sombra
-	Pl = C(124, 124, 133),     -- #7C7C85 luz ocasional
+	P = C(57, 58, 69), -- #393A45 base
+	p = C(47, 41, 46), -- #2F292E sombra
+	Pl = C(124, 124, 133), -- #7C7C85 luz ocasional
 
 	-- BOTA
-	K  = C(12, 11, 18),        -- #0C0B12 base
-	k  = C(35, 29, 36),        -- #231D24 topo/cano
+	K = C(12, 11, 18), -- #0C0B12 base
+	k = C(35, 29, 36), -- #231D24 topo/cano
 
 	-- ESPADA / LÂMINA (para poses armadas)
-	L  = C(218, 208, 204),     -- #DAD0CC luz
-	M  = C(166, 163, 170),     -- #A6A3AA meio
-	D  = C(124, 124, 133),     -- #7C7C85 sombra
-	G  = C(236, 190, 80),      -- guarda dourada (mantida)
-	W  = C(120, 82, 54),       -- cabo
+	L = C(218, 208, 204), -- #DAD0CC luz
+	M = C(166, 163, 170), -- #A6A3AA meio
+	D = C(124, 124, 133), -- #7C7C85 sombra
+	G = C(236, 190, 80), -- guarda dourada (mantida)
+	W = C(120, 82, 54), -- cabo
 
 	-- CAPA (não usada, mantida para compat)
-	V  = C(150, 46, 44),
-	v  = C(104, 30, 32),
+	V = C(150, 46, 44),
+	v = C(104, 30, 32),
 }
 
 local OUTLINE = C(12, 11, 18) -- #0C0B12
@@ -78,11 +82,21 @@ local DEFAULT_LOOK = {
 	HasCape = false,
 }
 
-local DIRECTIONS = { "Down", "Up", "Left", "Right" }
+local DIRECTIONS = { "Down", "Up", "Left", "Right", "DownLeft", "DownRight", "UpLeft", "UpRight" }
 local ANIMATIONS = { "Idle", "Walk", "Run", "Roll", "Attack", "Pickup", "Hurt", "Death" }
 local EXTRA_ANIMATIONS = {
 	AttackHeavy = { Host = "Attack", Start = 5 },
 	GetUp = { Host = "Death", Start = 8 },
+	Ride = { Host = "Pickup", Start = 5 },
+	Attack2 = { Host = "Attack", Start = 12 },
+	Attack3 = { Host = "Attack", Start = 17 },
+	HeavyCharge = { Host = "Attack", Start = 23 },
+}
+-- Extras da sheet armada: dividem a linha do ataque com espada (sem estourar 1024 px).
+local ARMED_EXTRA = {
+	AttackSword2 = { Host = "AttackSword", Start = 8, Pose = "Attack2" },
+	AttackSword3 = { Host = "AttackSword", Start = 16, Pose = "Attack3" },
+	AttackSwordCharge = { Host = "AttackSword", Start = 24, Pose = "HeavyCharge" },
 }
 local ARMED_ANIMATIONS = {
 	"IdleSword",
@@ -102,10 +116,7 @@ local FOOT = 29 -- última linha das botas (FeetInsetPx = 2)
 -- UTILITÁRIOS DE LOOK / PALETA
 -- ============================================================
 local function mergeLook(overrides)
-	local look = {}
-	for key, value in pairs(DEFAULT_LOOK) do
-		look[key] = value
-	end
+	local look = table.clone(DEFAULT_LOOK)
 	if overrides then
 		for key, value in pairs(overrides) do
 			look[key] = value
@@ -118,10 +129,7 @@ local function lookPalette(look)
 	if look.HasHair and look.HasOutfit and look.HasPants and look.HasBoots then
 		return PAL
 	end
-	local palette = {}
-	for key, value in pairs(PAL) do
-		palette[key] = value
-	end
+	local palette = table.clone(PAL)
 	if not look.HasHair then
 		palette.H, palette.h, palette.Hm, palette.Hl = PAL.S, PAL.s, PAL.Sd, PAL.S
 	end
@@ -143,9 +151,9 @@ end
 -- ============================================================
 local RIG = {
 	HeadX = 2,
-	HeadY = 0,        -- cabeça começa no topo (y=0), 13px de altura
-	HeadH = 13,       -- altura da cabeça
-	TorsoTop = 13,    -- tronco começa após cabeça
+	HeadY = 0, -- cabeça começa no topo (y=0), 13px de altura
+	HeadH = 13, -- altura da cabeça
+	TorsoTop = 13, -- tronco começa após cabeça
 	TorsoBottom = 21, -- 9px de tronco
 	BeltRow = 21,
 	HipY = 22,
@@ -162,53 +170,83 @@ local RIG = {
 
 -- CABEÇA FRENTE (Down) - cabelo bagunçado, franja irregular, olheiras
 local HEAD_DOWN = {
-	"............", -- y=0
-	"....HHHH....", -- y=1  topo cabelo
-	"..HHHHHHHH..", -- y=2
-	".HHHhmHmHHH.", -- y=3  franja irregular com mechas
-	".HHHHHHHHHH.", -- y=4
-	"HHHHHHHHHHHH", -- y=5
-	"HHHHHHHHHHHH", -- y=6
-	"HHSSSSSSSSHH", -- y=7  testa/olhos
-	"HSSESSSSESSH", -- y=8  olhos (E) + olheiras (S)
-	"HSSEMMMSSESH", -- y=9  bochechas com marca (M = EYE_MARK)
-	"HSSSSSSSSSSH", -- y=10
-	".SSSSSSSSSS.", -- y=11 queixo
-	"..SSSSSSSS..", -- y=12
-}
-
--- CABEÇA COSTAS (Up) - nuca cheia, franja caindo na frente
-local HEAD_UP = {
-	"............",
 	"....HHHH....",
-	"..HHHHHHHH..",
-	".HHHHHHHHHH.", -- franja vista de trás
-	".HHHHHHHHHH.",
+	"..HHhhHHHH..",
+	".HHhhHhhHHH.",
+	"HHhHHHHhhHHH",
+	"HhHHHHHHHHhH",
 	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	".HHHHHHHHHH.",
-	"..HHHHHHHH..",
+	"HHSHHHHHHSHH",
+	"HSSSHHHHSSSH",
+	"HSSESSSSESSH",
+	"HSSSSSSSSSSH",
+	".SSsSSSSsSS.",
+	"..SSSSSSSS..",
+	"...ssssss...",
 }
 
--- CABEÇA PERFIL (Left) - olhando para esquerda
+local HEAD_UP = {
+	"....HHHH....",
+	"..HHhhHHHH..",
+	".HHhhHhhHHH.",
+	"HHhHHHHhhHHH",
+	"HhHHHHHHHHhH",
+	"HHHHHhHHHHHH",
+	"HHHHHHHHHHHH",
+	"HHHHHHHHHHHH",
+	"HHHHHHHHHHHH",
+	"HHHHHHHHHHHH",
+	".HHHHHHHHHH.",
+	"..HHHHHHHH..",
+	"...HHHHHH...",
+}
+
 local HEAD_LEFT = {
-	"............",
-	".....HHHHH..",
-	"....HHHHHHH.",
-	"...HHhmHHHHH", -- franja lateral
-	"..HHHHHHHHHH",
-	".HHHHHHHHHHH",
+	".....HHHH...",
+	"...HHhhHHH..",
+	"..HHhhHhHHH.",
+	".HHhHHHHhHHH",
 	"HHHHHHHHHHHH",
 	"HHHHHHHHHHHH",
-	"SSSHHHHHHHHH", -- rosto em perfil
-	"SESHHHHHmHHH", -- olho (E) + marca (M)
-	"SESHHHHHmHHH",
-	"SSBHHHHHHHHH", -- B = bochecha/sombra
-	".SSHHHHHHH..",
+	"HSHHHHHHHHHH",
+	"SSSSHHHHHHHH",
+	"SESSSHHHHHHH",
+	"SSSSSSHHHHHH",
+	".SSsSSHHHHH.",
+	"..SSSSHHHH..",
+	"...sssHHH...",
+}
+
+-- Três quartos frontais e traseiros, desenhados separadamente do perfil.
+local HEAD_DOWNLEFT = {
+	"....HHHH....",
+	"..HHhhHHHH..",
+	".HHhhHhhHHH.",
+	"HHhHHHHhhHHH",
+	"HhHHHHHHHHhH",
+	"HHHHHHHHHHHH",
+	"HSHHHHHHHHHH",
+	"SSSSHHHHHHHH",
+	"SESSSSESHHHH",
+	"SSSSSSSSSHHH",
+	".SSsSSSSSHH.",
+	"..SSSSSSSH..",
+	"...ssssss...",
+}
+local HEAD_UPLEFT = {
+	"....HHHH....",
+	"..HHhhHHHH..",
+	".HHhhHhhHHH.",
+	"HHhHHHHhhHHH",
+	"HhHHHHHHHHhH",
+	"HHHHHHHHHHHH",
+	"HHHHHHHHHHHH",
+	"SSHHHHHHHHHH",
+	"SSHHHHHHHHHH",
+	"SSHHHHHHHHHH",
+	".SHHHHHHHHH.",
+	"..HHHHHHHH..",
+	"...HHHHHH...",
 }
 
 -- CABEÇA SEM CABELO (careca) - para skins sem cabelo
@@ -308,13 +346,61 @@ local BUZZ_LEFT = {
 -- Estilos de cabelo extras (pontas/volume) - coordenadas relativas ao canto da cabeça (x=0..12, y=0..12)
 local HAIR_EXTRAS = {
 	Grande = {
-		Down = { { -1, 2 }, { -1, 3 }, { -1, 4 }, { 13, 2 }, { 13, 3 }, { 13, 4 }, { 3, 13 }, { 4, 13 }, { 8, 13 }, { 9, 13 } },
-		Up = { { -1, 2 }, { -1, 3 }, { -1, 4 }, { 13, 2 }, { 13, 3 }, { 13, 4 }, { 3, 13 }, { 4, 13 }, { 8, 13 }, { 9, 13 } },
+		Down = {
+			{ -1, 2 },
+			{ -1, 3 },
+			{ -1, 4 },
+			{ 13, 2 },
+			{ 13, 3 },
+			{ 13, 4 },
+			{ 3, 13 },
+			{ 4, 13 },
+			{ 8, 13 },
+			{ 9, 13 },
+		},
+		Up = {
+			{ -1, 2 },
+			{ -1, 3 },
+			{ -1, 4 },
+			{ 13, 2 },
+			{ 13, 3 },
+			{ 13, 4 },
+			{ 3, 13 },
+			{ 4, 13 },
+			{ 8, 13 },
+			{ 9, 13 },
+		},
 		Left = { { 12, 2 }, { 12, 3 }, { 12, 4 }, { 3, 13 }, { 4, 13 } },
 	},
 	Abaixo = {
-		Down = { { -1, 3 }, { -1, 4 }, { -1, 5 }, { 13, 3 }, { 13, 4 }, { 13, 5 }, { 2, 13 }, { 3, 13 }, { 8, 13 }, { 9, 13 }, { 3, 14 }, { 8, 14 } },
-		Up = { { -1, 3 }, { -1, 4 }, { -1, 5 }, { 13, 3 }, { 13, 4 }, { 13, 5 }, { 2, 13 }, { 3, 13 }, { 8, 13 }, { 9, 13 }, { 3, 14 }, { 8, 14 } },
+		Down = {
+			{ -1, 3 },
+			{ -1, 4 },
+			{ -1, 5 },
+			{ 13, 3 },
+			{ 13, 4 },
+			{ 13, 5 },
+			{ 2, 13 },
+			{ 3, 13 },
+			{ 8, 13 },
+			{ 9, 13 },
+			{ 3, 14 },
+			{ 8, 14 },
+		},
+		Up = {
+			{ -1, 3 },
+			{ -1, 4 },
+			{ -1, 5 },
+			{ 13, 3 },
+			{ 13, 4 },
+			{ 13, 5 },
+			{ 2, 13 },
+			{ 3, 13 },
+			{ 8, 13 },
+			{ 9, 13 },
+			{ 3, 14 },
+			{ 8, 14 },
+		},
 		Left = { { 12, 3 }, { 12, 4 }, { 12, 5 }, { 2, 13 }, { 3, 13 }, { 3, 14 } },
 	},
 	Franja = {
@@ -333,12 +419,25 @@ local HAIR_EXTRAS = {
 		Left = { { 7, -3 }, { 8, -3 }, { 7, -2 }, { 8, -2 }, { 9, 0 } },
 	},
 	Ondas = {
-		Down = { { -1, 3 }, { -1, 4 }, { -1, 5 }, { 13, 3 }, { 13, 4 }, { 13, 5 }, { 2, 13 }, { 9, 13 }, { 3, 14 }, { 8, 14 } },
+		Down = {
+			{ -1, 3 },
+			{ -1, 4 },
+			{ -1, 5 },
+			{ 13, 3 },
+			{ 13, 4 },
+			{ 13, 5 },
+			{ 2, 13 },
+			{ 9, 13 },
+			{ 3, 14 },
+			{ 8, 14 },
+		},
 		Up = { { -1, 3 }, { -1, 4 }, { -1, 5 }, { 13, 3 }, { 13, 4 }, { 13, 5 } },
 		Left = { { 12, 3 }, { 12, 4 }, { 12, 5 }, { 2, 13 }, { 3, 13 } },
 	},
 	Raspado = { -- sem extras
-		Down = {}, Up = {}, Left = {},
+		Down = {},
+		Up = {},
+		Left = {},
 	},
 	Curto = { -- estilo padrão (franja leve)
 		Down = { { 3, 4 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 7, 4 }, { 8, 4 } },
@@ -352,90 +451,54 @@ local HAIR_EXTRAS = {
 -- ============================================================
 
 local function drawTorso(c, x0, x1, top, bottom, look)
+	local main = look.HasOutfit and PAL.T or PAL.S
+	local shade = look.HasOutfit and PAL.t or PAL.s
 	for y = top, bottom do
 		for x = x0, x1 do
-			local shade = x == x1
-			local color
-			if look.HasOutfit then
-				if y == top then
-					color = shade and PAL.t or PAL.T
-				elseif y == bottom and look.HasPants then
-					color = PAL.K
-				else
-					color = shade and PAL.t or PAL.T
-				end
-			else
-				color = shade and PAL.s or PAL.S
-			end
-			c:Set(x, y, color)
+			local edge = x == x0 or x == x1 or y == bottom
+			c:Set(x, y, edge and shade or main)
 		end
+	end
+	if bottom - top >= 5 then
+		c:Set(x0 + 1, top + 1, shade)
+		c:Set(x1 - 1, bottom - 1, shade)
 	end
 end
 
--- Braço 2px: manga curta no ombro, pele no resto, mão no fim
 local function drawArm(c, x, top, rows, elbowX, elbowY, far, look)
 	local upper = math.max(2, math.floor(rows / 2))
-	local lower = rows - upper
 	local sleeve = look.HasOutfit and (far and PAL.t or PAL.T) or PAL.S
-	local sleeveShade = look.HasOutfit and (far and PAL.T or PAL.t) or PAL.s
 	local skin = far and PAL.s or PAL.S
-	local skinShade = PAL.s
 	for i = 0, upper - 1 do
 		for dx = 0, 1 do
-			local color
-			if i < 2 then
-				color = (dx == 0) and sleeveShade or sleeve
-			else
-				color = (dx == 0) and skinShade or skin
-			end
-			c:Set(x + dx, top + i, color)
+			c:Set(x + dx, top + i, i < 2 and sleeve or (dx == 0 and PAL.s or skin))
 		end
 	end
 	local ex, ey = x + (elbowX or 0), top + upper + (elbowY or 0)
-	for i = 0, lower - 1 do
-		for dx = 0, 1 do
-			local color = (dx == 0) and skinShade or skin
-			c:Set(ex + dx, ey + i, color)
-		end
+	for i = 0, rows - upper - 1 do
+		c:Set(ex, ey + i, PAL.s)
+		c:Set(ex + 1, ey + i, skin)
 	end
-	return ex, ey + lower - 1
+	return ex, ey + rows - upper - 1
 end
 
--- Perna 3px com joelho articulado e bota nas 2 últimas linhas
 local function drawLeg(c, x, top, bottom, kneeX, far, look)
-	local mid = math.floor((top + bottom) / 2)
-	local thigh = look.HasPants and (far and PAL.p or PAL.P) or (far and PAL.s or PAL.S)
-	local thighShade = look.HasPants and PAL.p or PAL.s
-	for y = top, mid - 1 do
-		for dx = 0, 2 do
-			c:Set(x + dx, y, dx == 2 and thighShade or thigh)
-		end
-	end
-	for y = mid, bottom do
-		local isBoot = y >= bottom - 1
+	local knee = math.floor((top + bottom) / 2)
+	for y = top, bottom do
+		local bent = y >= knee and (kneeX or 0) or 0
+		local boots = look.HasBoots and y >= bottom - 1
 		for dx = 0, 2 do
 			local color
-			if isBoot and look.HasBoots then
-				color = (dx == 0) and PAL.k or PAL.K
+			if boots then
+				color = dx == 0 and PAL.k or PAL.K
 			elseif look.HasPants then
-				color = (dx == 2) and PAL.p or PAL.P
+				color = (far or dx == 2) and PAL.p or PAL.P
 			else
-				color = (dx == 2) and PAL.s or PAL.S
+				color = dx == 2 and PAL.s or PAL.S
 			end
-			c:Set(x + (kneeX or 0) + dx, y, color)
+			c:Set(x + dx + bent, y, color)
 		end
 	end
-end
-
-local function drawFoot(c, x, y, look)
-	local color = look.HasBoots and PAL.K or (look.HasPants and PAL.P or PAL.S)
-	local shade = look.HasBoots and PAL.k or color
-	c:Set(x - 1, y, color)
-	c:Set(x, y, color)
-	c:Set(x + 1, y, shade)
-	c:Set(x - 1, y - 1, color)
-	c:Set(x, y - 1, color)
-	c:Set(x + 1, y - 1, shade)
 end
 
 local function drawHead(c, look, x, y, dir)
@@ -446,7 +509,9 @@ local function drawHead(c, look, x, y, dir)
 	elseif style == "Raspado" then
 		template = dir == "Down" and BUZZ_DOWN or (dir == "Up" and BUZZ_UP or BUZZ_LEFT)
 	else
-		template = dir == "Down" and HEAD_DOWN or (dir == "Up" and HEAD_UP or HEAD_LEFT)
+		template = (
+			{ Down = HEAD_DOWN, Up = HEAD_UP, Left = HEAD_LEFT, DownLeft = HEAD_DOWNLEFT, UpLeft = HEAD_UPLEFT }
+		)[dir] or HEAD_LEFT
 	end
 	c:Stamp(template, x, y, PAL)
 	if look.HasHair and style ~= "Raspado" and HAIR_EXTRAS[style] then
@@ -511,11 +576,11 @@ local POSES = {
 
 	-- ATTACK BÁSICO: 5 frames (Config: Frames=5, Durations={0.06,0.06,0.08,0.10,0.06})
 	Attack = {
-		{ arm = 0, elbowY = 0 },           -- 1: guarda
+		{ arm = 0, elbowY = 0 }, -- 1: guarda
 		{ arm = -2, elbowY = -1, lean = -1 }, -- 2: preparo
-		{ arm = 3, elbowY = 1, lean = 1 },    -- 3: soco estendido
-		{ arm = 4, elbowY = 2, lean = 2, knee = 1, glow = 1 }, -- 4: golpe com arco
-		{ arm = 1, elbowY = 0, lean = 0 },    -- 5: recolhe
+		{ arm = 2, elbowY = 0, lean = 1, punch = 2 }, -- 3: soco estendido
+		{ arm = 2, elbowY = 0, lean = 1, knee = 1, punch = 3 }, -- 4: impacto
+		{ arm = 1, elbowY = 0, lean = 0 }, -- 5: recolhe
 	},
 
 	-- ATTACK PESADO: 7 frames (Config: Frames=7, Durations={0.12,0.10,0.14,0.08,0.10,0.16,0.18})
@@ -524,8 +589,8 @@ local POSES = {
 		{ arm = -3, elbowY = -2, lean = -1, crouch = 2 },
 		{ arm = -4, elbowY = -3, lean = -2, crouch = 2 },
 		{ arm = 2, elbowY = 1, lean = 1, crouch = 1 },
-		{ arm = 4, elbowY = 2, lean = 2, knee = 2, glow = 1 },
-		{ arm = 3, elbowY = 2, lean = 2, knee = 1 },
+		{ arm = 2, elbowY = 0, lean = 1, knee = 2, punch = 3 },
+		{ arm = 1, elbowY = 1, lean = 1, knee = 1, punch = 2 },
 		{ arm = 1, elbowY = 0, lean = 0 },
 	},
 
@@ -578,6 +643,33 @@ local POSES = {
 		{ crouch = 2 },
 		{},
 	},
+	Ride = {
+		{ ride = 0 },
+		{ ride = 1 },
+	},
+	-- Segundo golpe do combo: backhand (o braco cruza o corpo).
+	Attack2 = {
+		{ arm = 2, elbowX = -1, lean = 1 },
+		{ arm = 3, elbowX = -2, lean = 2 },
+		{ arm = -3, elbowX = 1, lean = -1, knee = 1 },
+		{ arm = -2, elbowX = 0, lean = 0 },
+		{ arm = 0 },
+	},
+	-- Terceiro golpe: estocada final, corpo alongado e joelho dobrado.
+	Attack3 = {
+		{ arm = -2, elbowY = -1, crouch = 1 },
+		{ arm = -3, elbowY = -2, crouch = 2, lean = -1 },
+		{ arm = 5, elbowY = 1, lean = 3, knee = 1 },
+		{ arm = 4, elbowY = 1, lean = 2, knee = 1 },
+		{ arm = 2, elbowY = 0, lean = 1 },
+		{ arm = 0 },
+	},
+	-- Carga do pesado: arma puxada para tras, corpo agachado.
+	HeavyCharge = {
+		{ arm = -3, elbowY = -2, crouch = 1, lean = -1 },
+		{ arm = -4, elbowY = -3, crouch = 2, lean = -2 },
+		{ arm = -3, elbowY = -2, crouch = 1, lean = -1 },
+	},
 }
 
 -- Animacoes armadas reaproveitam as poses base em ciclo
@@ -602,18 +694,18 @@ end
 -- ============================================================
 local BALL = {
 	"....HHHH....",
-	"..HHHHHHHH..",
-	".HHHHHHHHHH.",
-	".HHHSSSSHHH.",
-	"HHHSSSSSSHHH",
-	"HHSSESSESSHH",
-	"HHSSSSSSSSHH",
-	"HHHSBBBBSSHH",
-	"HHHSSSSSSHHH",
-	".HHHTTTTHHH.",
-	".HHHTTTHHHH.",
-	"..HHPPPPHH..",
-	"...KKKKKK...",
+	"..HHhhHHHH..",
+	".HHhHHHHhHH.",
+	"HHHHHHHHHHHH",
+	"HHHSSSSSHHHH",
+	"HHSSESSSSHHH",
+	"HHSSSSSSSTTH",
+	"HHHSSSSSTTTH",
+	".HHTTTTTTTP.",
+	".HTTTTTTPPP.",
+	"..TTPPPPPK..",
+	"...PPPKKK...",
+	"....KKKK....",
 }
 
 -- ============================================================
@@ -670,13 +762,13 @@ end
 
 local function renderBall(dir, phase, palette)
 	local body = PixelCanvas.new(FRAME_W, FRAME_H)
-	local ball = PixelCanvas.new(12, 13)
+	local ball = PixelCanvas.new(13, 13)
 	ball:Stamp(BALL, 0, 0, palette)
-	if dir == "Left" then
-		ball = ball:RotatedClockwise((phase % 4))
+	if dir == "Left" or dir == "DownLeft" or dir == "UpLeft" then
+		ball = ball:RotatedClockwise(phase % 4)
 	end
-	local arc = { 4, 7, 7, 4 }
-	body:Blit(ball, 2, 18 - arc[phase % 4 + 1], false)
+	-- A borda inferior permanece perto do piso em todas as fases.
+	body:Blit(ball, 1, 16, false)
 	return compose(body, nil)
 end
 
@@ -697,8 +789,31 @@ local function renderKneel(dir, look)
 	return compose(body, nil)
 end
 
+-- Cavaleiro montado: tronco e cabeca acima da sela, com a perna dobrada sobre o
+-- cavalo. O quadro e desenhado no pe do quadro e posicionado na altura da sela.
+local function renderRider(dir, look, bounce)
+	local body = PixelCanvas.new(FRAME_W, FRAME_H)
+	local top = 11 - (bounce or 0)
+	-- pernas dobradas sobre o cavalo (as duas de frente/costas)
+	if dir == "Down" or dir == "Up" then
+		drawLeg(body, 2, top + 18, top + 20, 3, true, look)
+		drawLeg(body, 10, top + 18, top + 20, -3, false, look)
+	else
+		drawLeg(body, 8, top + 18, top + 20, 3, false, look)
+	end
+	drawTorso(body, 5, 10, top + 12, top + 19, look)
+	drawArm(body, 4, top + 13, 5, -1, 1, true, look)
+	drawArm(body, 9, top + 13, 5, 1, 1, false, look)
+	local headDir = dir == "Down" and "Down" or (dir == "Up" and "Up" or "Left")
+	drawHead(body, look, 2, top, headDir)
+	return compose(body, nil)
+end
+
 local function renderFrame(dir, pose, look, sword)
 	look = look or DEFAULT_LOOK
+	if pose.ride then
+		return renderRider(dir, look, pose.ride)
+	end
 	if pose.ball then
 		return renderBall(dir, pose.ball, lookPalette(look))
 	end
@@ -726,21 +841,82 @@ local function renderFrame(dir, pose, look, sword)
 	local headY = RIG.HeadY - bob + crouch - headBob
 	local handX, handY
 
-	if dir == "Down" or dir == "Up" then
+	if dir == "Down" or dir == "Up" or dir == "DownLeft" or dir == "UpLeft" then
 		drawLeg(body, RIG.LegLeft, hipY - lift, FOOT - math.max(0, swing) - lift, math.round(knee * 0.6), false, look)
-		drawLeg(body, RIG.LegRight, hipY - lift, FOOT - math.max(0, -swing) - lift, -math.round(knee * 0.6), false, look)
+		drawLeg(
+			body,
+			RIG.LegRight,
+			hipY - lift,
+			FOOT - math.max(0, -swing) - lift,
+			-math.round(knee * 0.6),
+			false,
+			look
+		)
 		drawTorso(body, 5 + lean, 10 + lean, torsoTop, torsoBottom, look)
-		drawArm(body, RIG.ArmLeft + lean, RIG.ShoulderY - bob + crouch - math.round(arm * 0.6), 6, elbowX, elbowY, false, look)
-		handX, handY = drawArm(body, RIG.ArmRight + lean, RIG.ShoulderY - bob + crouch + math.round(arm * 0.6), 6, elbowX, elbowY, false, look)
-		drawHead(body, look, RIG.HeadX + lean, headY, dir)
+		drawArm(
+			body,
+			RIG.ArmLeft + lean,
+			RIG.ShoulderY - bob + crouch - math.round(arm * 0.6),
+			6,
+			elbowX,
+			elbowY,
+			false,
+			look
+		)
+		handX, handY = drawArm(
+			body,
+			RIG.ArmRight + lean,
+			RIG.ShoulderY - bob + crouch + math.round(arm * 0.6),
+			6,
+			elbowX,
+			elbowY,
+			false,
+			look
+		)
+		drawHead(body, look, RIG.HeadX + lean + ((dir == "DownLeft" or dir == "UpLeft") and -1 or 0), headY, dir)
 	else
+		-- perfil: a passada move as pernas para frente/para tras e a perna que
+		-- avanca sai do chao; sem isso a corrida de lado parecia so deslizar.
 		local farArm = -arm
-		drawArm(body, 7 + lean, RIG.ShoulderY - bob + crouch + math.round(farArm * 0.6), 6, elbowX, elbowY, true, look)
-		drawLeg(body, 6, hipY - lift, FOOT - lift, math.round(knee * 0.6), true, look)
-		drawLeg(body, 7, hipY - lift, FOOT - lift, -math.round(knee * 0.6), false, look)
-		drawTorso(body, 6 + lean, 10 + lean, torsoTop, torsoBottom, look)
-		handX, handY = drawArm(body, 8 + lean, RIG.ShoulderY - bob + crouch + math.round(arm * 0.6), 6, elbowX, elbowY, false, look)
-		drawHead(body, look, 2 + lean, headY, "Left")
+		local stride = swing
+		local nearLift = math.max(0, swing)
+		local farLift = math.max(0, -swing)
+		-- o rosto aponta para -X: inclinar para frente e -X, nao +X.
+		local sideLean = -lean
+		drawArm(
+			body,
+			7 + sideLean,
+			RIG.ShoulderY - bob + crouch + math.round(farArm * 0.6),
+			6,
+			elbowX,
+			elbowY,
+			true,
+			look
+		)
+		drawLeg(body, 6 + stride, hipY - lift, FOOT - lift - farLift, math.round(knee * 0.6), true, look)
+		drawLeg(body, 7 - stride, hipY - lift, FOOT - lift - nearLift, -math.round(knee * 0.6), false, look)
+		drawTorso(body, 6 + sideLean, 10 + sideLean, torsoTop, torsoBottom, look)
+		handX, handY = drawArm(
+			body,
+			8 + sideLean,
+			RIG.ShoulderY - bob + crouch + math.round(arm * 0.6),
+			6,
+			elbowX,
+			elbowY,
+			false,
+			look
+		)
+		drawHead(body, look, 2 + sideLean, headY, "Left")
+	end
+
+	if pose.punch and not sword then
+		local side = dir == "Down" and 1 or -1
+		local baseY = math.clamp(torsoTop + 3, 1, FRAME_H - 3)
+		local startX = math.clamp(handX, 2, FRAME_W - 3)
+		for n = 1, pose.punch do
+			body:Set(math.clamp(startX + side * n, 1, FRAME_W - 2), baseY, PAL.s)
+			body:Set(math.clamp(startX + side * n, 1, FRAME_W - 2), baseY + 1, PAL.S)
+		end
 	end
 
 	if sword then
@@ -795,22 +971,23 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 		dirIndex[name] = i
 	end
 
-	local function maxFrames(list)
-		local columns = 0
-		for _, anim in ipairs(list) do
-			columns = math.max(columns, clips[anim].Frames)
-		end
-		return columns
+	local function location(animationIndex, direction)
+		local index = dirIndex[direction] - 1
+		return (animationIndex - 1) * 4 + index % 4, (index >= 4 and 32 or 0)
+	end
+	local function directionForDrawing(direction)
+		local mirrored = direction == "Right" or direction == "DownRight" or direction == "UpRight"
+		local drawing = ({ Right = "Left", DownRight = "DownLeft", UpRight = "UpLeft" })[direction] or direction
+		return drawing, mirrored
 	end
 
 	-- Sheet base (desarmado)
-	local sheet = PixelCanvas.new(maxFrames(ANIMATIONS) * FRAME_W, #ANIMATIONS * #DIRECTIONS * FRAME_H)
+	local sheet = PixelCanvas.new(64 * FRAME_W, #ANIMATIONS * 4 * FRAME_H)
 	for _, anim in ipairs(ANIMATIONS) do
 		local frames = clips[anim].Frames
 		for _, dir in ipairs(DIRECTIONS) do
-			local row = (animIndex[anim] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			local mirrored = dir == "Right"
-			local drawDir = mirrored and "Left" or dir
+			local row, bank = location(animIndex[anim], dir)
+			local drawDir, mirrored = directionForDrawing(dir)
 			for f = 0, frames - 1 do
 				local frame
 				if anim == "Walk" then
@@ -820,7 +997,7 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 				else
 					frame = renderFrame(drawDir, poseAt(anim, f), look, false)
 				end
-				sheet:Blit(frame, f * FRAME_W, row * FRAME_H, mirrored)
+				sheet:Blit(frame, (bank + f) * FRAME_W, row * FRAME_H, mirrored)
 			end
 		end
 	end
@@ -829,32 +1006,42 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 	for extraAnim, layout in pairs(EXTRA_ANIMATIONS) do
 		local frames = clips[extraAnim].Frames
 		for _, dir in ipairs(DIRECTIONS) do
-			local row = (animIndex[layout.Host] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			local mirrored = dir == "Right"
-			local drawDir = mirrored and "Left" or dir
+			local row, bank = location(animIndex[layout.Host], dir)
+			local drawDir, mirrored = directionForDrawing(dir)
 			for f = 0, frames - 1 do
 				local frame = renderFrame(drawDir, poseAt(extraAnim, f), look, false)
-				sheet:Blit(frame, (layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
+				sheet:Blit(frame, (bank + layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
 			end
 		end
 	end
 
 	-- Sheet armado (com espada)
-	local armedSheet = PixelCanvas.new(maxFrames(ARMED_ANIMATIONS) * FRAME_W, #ARMED_ANIMATIONS * #DIRECTIONS * FRAME_H)
+	local armedSheet = PixelCanvas.new(64 * FRAME_W, #ARMED_ANIMATIONS * 4 * FRAME_H)
 	for _, anim in ipairs(ARMED_ANIMATIONS) do
 		local base = ARMED_BASE[anim] or "Idle"
 		local frames = clips[anim].Frames
 		for _, dir in ipairs(DIRECTIONS) do
-			local row = (armedIndex[anim] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			local mirrored = dir == "Right"
-			local drawDir = mirrored and "Left" or dir
+			local row, bank = location(armedIndex[anim], dir)
+			local drawDir, mirrored = directionForDrawing(dir)
 			for f = 0, frames - 1 do
 				local pose = poseAt(base, f)
 				if pose.ball then
 					pose = {}
 				end
 				local frame = renderFrame(drawDir, pose, look, true)
-				armedSheet:Blit(frame, f * FRAME_W, row * FRAME_H, mirrored)
+				armedSheet:Blit(frame, (bank + f) * FRAME_W, row * FRAME_H, mirrored)
+			end
+		end
+	end
+	-- Extras armados (combo 2/3 e carga) nas colunas livres da linha do ataque.
+	for _, layout in pairs(ARMED_EXTRA) do
+		local frames = clips[layout.Pose].Frames
+		for _, dir in ipairs(DIRECTIONS) do
+			local row, bank = location(armedIndex[layout.Host], dir)
+			local drawDir, mirrored = directionForDrawing(dir)
+			for f = 0, frames - 1 do
+				local frame = renderFrame(drawDir, poseAt(layout.Pose, f), look, true)
+				armedSheet:Blit(frame, (bank + layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
 			end
 		end
 	end
@@ -866,18 +1053,24 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 	end
 
 	return {
+		EightDirections = true,
 		Image = sheet:ToEditableImage(),
 		ArmedImage = armedSheet:ToEditableImage(),
 		IsArmed = function(anim)
-			return armedIndex[anim] ~= nil
+			return armedIndex[anim] ~= nil or ARMED_EXTRA[anim] ~= nil
 		end,
 		GetFrameOffset = function(anim, dir, frame)
+			local armedExtra = ARMED_EXTRA[anim]
+			if armedExtra then
+				local row, bank = location(armedIndex[armedExtra.Host], dir)
+				return Vector2.new((bank + armedExtra.Start + frame) * FRAME_W, row * FRAME_H)
+			end
 			local extra = EXTRA_ANIMATIONS[anim]
 			local host = extra and extra.Host or anim
 			local start = extra and extra.Start or 0
 			local index = armedIndex[host] or animIndex[host]
-			local row = (index - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			return Vector2.new((start + frame) * FRAME_W, row * FRAME_H)
+			local row, bank = location(index, dir)
+			return Vector2.new((bank + start + frame) * FRAME_W, row * FRAME_H)
 		end,
 	}
 end

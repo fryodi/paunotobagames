@@ -38,8 +38,6 @@ Config.Camera = {
 }
 
 Config.Character = {
-	-- Ativar somente com as oito direções presentes no atlas do protagonista.
-	EightDirectionsEnabled = false,
 	WalkSpeed = 7, -- studs/s (~3,5 tiles/s)
 	RunSpeed = 12, -- studs/s (~6 tiles/s)
 	FrameWidth = 16, -- px por quadro do sprite
