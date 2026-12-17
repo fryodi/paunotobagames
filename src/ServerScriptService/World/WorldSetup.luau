@@ -3,7 +3,13 @@
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
+local HellGenerator = require(script.Parent.HellGenerator)
+local ZoneService = require(script.Parent.ZoneService)
+
 local WorldSetup = {}
+local returnTag = "HellReturn"
+local floorParams = RaycastParams.new()
+floorParams.RespectCanCollide = true
 
 function WorldSetup.setupRegionalSpawns()
 	-- Cria attachments de spawns regionais em cada bioma
@@ -60,63 +66,143 @@ function WorldSetup.setupRegionalSpawns()
 	print("RegionalEnemySpawns configurados: " .. #spawnConfigurations .. " spawns")
 end
 
+local function markerPosition(marker)
+	if not marker:IsDescendantOf(Workspace) then
+		return nil
+	end
+	if marker:IsA("Attachment") then
+		local parent = marker.Parent
+		if parent and parent:IsA("BasePart") and parent.Anchored then
+			return marker.WorldPosition
+		end
+	elseif marker:IsA("BasePart") and marker.Anchored then
+		return marker.Position
+	end
+	return nil
+end
+
+local function safeStanding(position)
+	if ZoneService.IsHell(position) or ZoneService.GetZone(position).Policy.Hostile then
+		return false
+	end
+	local hit = Workspace:Raycast(position, -Vector3.yAxis * 7, floorParams)
+	return hit ~= nil and hit.Normal.Y >= 0.65
+end
+
+local function existingReturn()
+	for _, marker in CollectionService:GetTagged(returnTag) do
+		local position = markerPosition(marker)
+		if position and safeStanding(position) then
+			return marker, position
+		end
+	end
+	return nil, nil
+end
+
+local function floorPositionNear(base)
+	local offsets = {
+		Vector3.zero,
+		Vector3.new(8, 0, 0),
+		Vector3.new(-8, 0, 0),
+		Vector3.new(0, 0, 8),
+		Vector3.new(0, 0, -8),
+		Vector3.new(8, 0, 8),
+		Vector3.new(-8, 0, -8),
+	}
+	for _, offset in ipairs(offsets) do
+		local hit = Workspace:Raycast(base + offset, -Vector3.yAxis * 24, floorParams)
+		if hit and hit.Normal.Y >= 0.65 then
+			local candidate = hit.Position + Vector3.new(0, 3, 0)
+			if safeStanding(candidate) then
+				return candidate
+			end
+		end
+	end
+	return nil
+end
+
+local function findReturnPosition()
+	-- 1. SpawnLocation real do mundo principal (nunca posição fixa).
+	local spawn = Workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	if spawn and spawn.Enabled and spawn.Anchored then
+		local base = spawn.Position + Vector3.new(0, spawn.Size.Y / 2 + 2, 0)
+		local position = floorPositionNear(base)
+		if position then
+			return position
+		end
+	end
+	-- 2. Destinos seguros do mundo principal (portos/zonas protegidas).
+	for _, marker in CollectionService:GetTagged("WorldDestination") do
+		local position = markerPosition(marker)
+		if position and safeStanding(position) then
+			return position
+		end
+	end
+	-- 3. Ponto de partida de viagem em zona protegida também é candidato.
+	for _, marker in CollectionService:GetTagged("WorldDeparture") do
+		local position = markerPosition(marker)
+		if position and safeStanding(position) then
+			return position
+		end
+	end
+	return nil
+end
+
+local function createReturnMarker(position)
+	local part = Instance.new("Part")
+	part.Name = "HellReturnMarker"
+	part.Size = Vector3.new(4, 1, 4)
+	part.CFrame = CFrame.new(position)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Parent = Workspace
+
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "RootAttachment"
+	attachment.Parent = part
+	attachment:SetAttribute("RootHeight", 3)
+	CollectionService:AddTag(attachment, returnTag)
+	return attachment
+end
+
 function WorldSetup.setupHellMarkers()
-	-- Criar marcadores HellArrival, HellExit, HellReturn
-	-- Posições sugeridas ao redor da área do Inferno (center = Vector3.new(500, 0, 500))
+	-- HellArrival e HellExit ficam no Hell gerado (Workspace.Hell/Markers).
+	-- HellReturn fica no mundo principal, em um ponto seguro com piso encontrado
+	-- dinamicamente (SpawnLocation ou destino protegido), nunca em posição fixa.
+	local hellFolder = HellGenerator.getHellFolder()
+	local markers = nil
+	if hellFolder then
+		markers = HellGenerator.ensureMarkers(nil)
+	end
+	if not markers then
+		warn("WorldSetup: Inferno gerado ausente; execute HellGenerator.generate(seed) antes dos marcadores.")
+	end
 
-	-- HellArrival: ponto de entrada para o Inferno
-	local arrivalPart = Instance.new("Part")
-	arrivalPart.Name = "HellArrivalMarker"
-	arrivalPart.Size = Vector3.new(4, 1, 4)
-	arrivalPart.CFrame = CFrame.new(500, 1.5, 500)
-	arrivalPart.Anchored = true
-	arrivalPart.CanCollide = false
-	arrivalPart.CanQuery = false
-	arrivalPart.Transparency = 1
-	arrivalPart.Parent = Workspace
+	local returnPosition = nil
+	local returnMarker = existingReturn()
+	if returnMarker then
+		returnPosition = markerPosition(returnMarker)
+		print("HellReturn já configurado em " .. tostring(returnPosition))
+	else
+		returnPosition = findReturnPosition()
+		if returnPosition then
+			createReturnMarker(returnPosition)
+			print("HellReturn configurado em " .. tostring(returnPosition))
+		else
+			warn("WorldSetup: nenhum ponto seguro com piso encontrado para HellReturn")
+		end
+	end
 
-	local arrivalAttachment = Instance.new("Attachment")
-	arrivalAttachment.Name = "RootAttachment"
-	arrivalAttachment.Parent = arrivalPart
-	CollectionService:AddTag(arrivalAttachment, "HellArrival")
-	arrivalAttachment:SetAttribute("RootHeight", 1.5)
-
-	-- HellExit: ponto de saída do Inferno
-	local exitPart = Instance.new("Part")
-	exitPart.Name = "HellExitMarker"
-	exitPart.Size = Vector3.new(4, 1, 4)
-	exitPart.CFrame = CFrame.new(520, 1.5, 520)
-	exitPart.Anchored = true
-	exitPart.CanCollide = false
-	exitPart.CanQuery = false
-	exitPart.Transparency = 1
-	exitPart.Parent = Workspace
-
-	local exitAttachment = Instance.new("Attachment")
-	exitAttachment.Name = "RootAttachment"
-	exitAttachment.Parent = exitPart
-	CollectionService:AddTag(exitAttachment, "HellExit")
-	exitAttachment:SetAttribute("RootHeight", 1.5)
-
-	-- HellReturn: ponto de retorno para o mundo seguro
-	local returnPart = Instance.new("Part")
-	returnPart.Name = "HellReturnMarker"
-	returnPart.Size = Vector3.new(4, 1, 4)
-	returnPart.CFrame = CFrame.new(480, 1.5, 480)
-	returnPart.Anchored = true
-	returnPart.CanCollide = false
-	returnPart.CanQuery = false
-	returnPart.Transparency = 1
-	returnPart.Parent = Workspace
-
-	local returnAttachment = Instance.new("Attachment")
-	returnAttachment.Name = "RootAttachment"
-	returnAttachment.Parent = returnPart
-	CollectionService:AddTag(returnAttachment, "HellReturn")
-	returnAttachment:SetAttribute("RootHeight", 1.5)
-	-- Piso deve estar a até 7 studs abaixo da posição do marcador
-
-	print("Hell markers configurados: Arrival, Exit, Return")
+	if markers then
+		print("Hell markers configurados no Inferno gerado: Arrival, Exit, Return")
+	end
+	return {
+		markers = markers,
+		returnPosition = returnPosition,
+	}
 end
 
 function WorldSetup.Init()

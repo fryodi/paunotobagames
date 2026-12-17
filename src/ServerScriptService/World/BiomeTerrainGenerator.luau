@@ -75,6 +75,7 @@ local BIOME_CONFIG = {
 	Hell = {
 		name = "Inferno",
 		color = Color3.fromRGB(138, 0, 0),
+		material = Enum.Material.Slate,
 		noiseScale = 30,
 		heightVariation = 5,
 	},
@@ -118,6 +119,35 @@ local TILE_ASSET_IDS = {
 
 local CELL_SIZE = 16
 
+-- Retorna o AssetId real de um tile do Lote 1 (usado por geradores de lava e efeitos).
+function BiomeTerrainGenerator.GetTileAssetId(tileKey)
+	return TILE_ASSET_IDS[tileKey]
+end
+
+-- Cria uma célula de lava coagulável (rio/piscina) com textura pixel art do Inferno.
+function BiomeTerrainGenerator.GenerateLavaCell(parent, position, size, tileKey)
+	local lava = Instance.new("Part")
+	lava.Name = "LavaInfernal"
+	lava.Size = size or Vector3.new(CELL_SIZE, 1, CELL_SIZE)
+	lava.Position = position
+	lava.Anchored = true
+	lava.CanCollide = true
+	lava.Material = Enum.Material.Neon
+	lava.Color = Color3.fromRGB(255, 84, 28)
+	lava.Parent = parent
+
+	local assetId = TILE_ASSET_IDS[tileKey or "hell_lava"] or TILE_ASSET_IDS.hell_lava
+	if assetId then
+		local decal = Instance.new("Decal")
+		decal.Name = "TerrainTexture"
+		decal.Face = Enum.NormalId.Top
+		decal.Texture = assetId
+		decal.Parent = lava
+	end
+
+	return lava
+end
+
 -- Noise para variação de altura
 local function getHeightNoise(x, z, scale, variation)
 	local noise = math.noise(x / scale, z / scale)
@@ -140,7 +170,7 @@ function BiomeTerrainGenerator.GenerateTerrainCell(parent, position, biomeName, 
 	groundPart.Position = position + Vector3.new(0, 0.5 + (heightOffset or 0) / 2, 0)
 	groundPart.Anchored = true
 	groundPart.CanCollide = true
-	groundPart.Material = Enum.Material.Grass
+	groundPart.Material = config.material or Enum.Material.Grass
 	groundPart.Color = config.color
 	groundPart.Parent = parent
 
