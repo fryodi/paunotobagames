@@ -1274,20 +1274,65 @@ end
 function MainMenu:_play()
 	local folder = ReplicatedStorage:FindFirstChild("Profile")
 	local save = folder and folder:FindFirstChild("Save")
+	local playRemote = folder and folder:FindFirstChild("Play")
+
+	-- Envia a skin para o servidor
 	if save then
-		-- garante que a skin vista no menu é a mesma que entra no jogo
 		save:FireServer({ Skin = self.SkinChoice })
 	end
-	local remote = folder and folder:FindFirstChild("Play")
-	if remote then
-		remote:FireServer()
+
+	-- Aguarda acknowledgment do servidor antes de fechar o menu
+	-- O servidor confirma via RemoteFunction ou eventos de atributos
+	local function waitForServerAck()
+		-- Verifica se o perfil ja esta ready (jogador ja entrou antes)
+		local created = self.Player:GetAttribute("ProfileCreated") == true
+		local started = self.Player:GetAttribute("ProfileStarted") == true
+
+		if created and started then
+			-- Perfil ja existe - aguarda confirmacao rapida
+			if playRemote then
+				local ok = pcall(function()
+					return playRemote:InvokeServer()
+				end)
+				return ok
+			end
+			return true
+		end
+
+		-- Novo jogador - aguarda servidor inicializar o perfil
+		-- Timeout de 5 segundos para nao travar
+		local timeout = 5
+		local elapsed = 0
+		while elapsed < timeout do
+			task.wait(0.1)
+			elapsed += 0.1
+			local newCreated = self.Player:GetAttribute("ProfileCreated") == true
+			local newStarted = self.Player:GetAttribute("ProfileStarted") == true
+			if newCreated and newStarted then
+				if playRemote then
+					local ok = pcall(function()
+						return playRemote:InvokeServer()
+					end)
+					return ok
+				end
+				return true
+			end
+		end
+		return false
 	end
+
+	local serverReady = waitForServerAck()
+
 	if self.Audio then
 		self.Audio:PlayFlyWhoosh()
 		self.Audio:PlayUiConfirm()
 	end
-	self.Finished:Fire(ProfileConfig.BuildSkin(self.SkinChoice))
-	self.Gui.Enabled = false
+
+	-- Apenas dispara o evento se o servidor esta ready
+	if serverReady then
+		self.Finished:Fire(ProfileConfig.BuildSkin(self.SkinChoice))
+		self.Gui.Enabled = false
+	end
 end
 
 ------------------------------------------------------------------------------ perfil
