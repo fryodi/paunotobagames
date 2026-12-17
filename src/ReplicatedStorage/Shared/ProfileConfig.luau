@@ -65,14 +65,15 @@ ProfileConfig.Skin = {
 		{ Name = "Rosa", T = C(180, 84, 120), t = C(130, 52, 84), U = C(216, 124, 162) },
 	},
 	PantsColors = {
-		{ Name = "Marrom", P = C(116, 80, 58), p = C(88, 58, 42), K = C(70, 46, 38), k = C(106, 72, 54) },
 		{ Name = "Preto", P = C(44, 42, 50), p = C(30, 28, 34), K = C(26, 24, 30), k = C(52, 48, 58) },
+		{ Name = "Marrom", P = C(116, 80, 58), p = C(88, 58, 42), K = C(70, 46, 38), k = C(106, 72, 54) },
 		{ Name = "Azul", P = C(52, 66, 104), p = C(36, 46, 78), K = C(30, 34, 52), k = C(54, 62, 88) },
 		{ Name = "Verde", P = C(62, 88, 56), p = C(44, 64, 40), K = C(36, 48, 34), k = C(66, 84, 58) },
 		{ Name = "Vermelho", P = C(118, 52, 50), p = C(88, 36, 36), K = C(58, 30, 30), k = C(96, 50, 46) },
 		{ Name = "Cinza", P = C(96, 92, 98), p = C(70, 66, 74), K = C(52, 50, 56), k = C(84, 80, 88) },
 		{ Name = "Bege", P = C(156, 136, 104), p = C(118, 100, 74), K = C(84, 70, 52), k = C(122, 104, 78) },
 		{ Name = "Roxo", P = C(82, 64, 110), p = C(58, 44, 80), K = C(42, 32, 58), k = C(70, 54, 94) },
+		{ Name = "CinzaAzul", P = C(57, 58, 69), p = C(47, 41, 46), K = C(12, 11, 18), k = C(35, 29, 36) }, -- referência #393A45
 	},
 	HairStyles = {
 		{ Id = "Curto", Name = "Curto" },
@@ -98,7 +99,7 @@ ProfileConfig.DefaultSkin = {
 	HairStyle = "Curto",
 	HairColor = 1,
 	Shirt = 6, -- Marrom escura (cor padrão da referência)
-	Pants = 3, -- Cinza-azulado escuro (cor padrão da referência #393A45)
+	Pants = 9, -- Cinza-azulado escuro (cor padrão da referência #393A45)
 }
 
 -- A escolha salva (índices + estilo) vira paleta e look do CharacterSprites.
