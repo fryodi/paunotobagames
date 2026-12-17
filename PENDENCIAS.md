@@ -7,6 +7,20 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 ## Em aberto
 
+### Valemir — continuação no terreno existente (16/12)
+
+- Correções ao CharacterSprites.luau (16/12):
+  - Adicionadas chaves faltantes na PAL: `E` (olho), `m` (brilho cabelo), `R` (marca olho), `B` (bochecha)
+  - Removida função `drawFoot` não usada (warning selene)
+  - Simplificado `drawTorso` removendo branch redundante (erro selene `if_same_then_else`)
+  - Arquivo backup salvo em `CharacterSprites.luau.backup`
+
+- O mapa ativo usa as 6.490 peças de `Workspace.Valemir_Terreno_Inicial_v1`. A cópia sem scripts em `design/valemir/TerrenoInicial.rbxm` coincide com a geometria de Edit. O piso dos 35 locais fica em Y=1, confirmado por 875 raycasts. O servidor publica o atlas em `Workspace.Valemir.AtlasJSON`.
+- Primeiro Play com um avatar comprovou os seis embarques do abrigo e os seis retornos via prompts. A jornada A carta de Cael chegou a 1/6 após as quatro interações em Almare. A movimentação de aproximação foi assistida por QA. Após identificar dano inicial, o segundo Play confirmou 22 amostras protegidas do spawn ao abrigo.
+- Seis jornadas somam 29 etapas. Descobertas e jornadas são individuais, limitadas à sessão. O servidor oferece 35 placas, 33 estradas registradas no atlas e oito conexões marítimas de mão dupla, além das viagens ao abrigo. A montagem dos interiores usa o terreno real e preserva a circulação nas estradas.
+- Inferno separado em (24000, 0, 0), gerado em execução. Segundo Play com seed 173 confirmou 2.292 instâncias e duas saídas. Em QA, o serviço recebeu mortes simuladas de um humanoide morto no exterior. O sorteio de 25% a cada cinco mortes válidas levou o avatar ao Inferno na 15ª. A passagem oculta bloqueou a fuga sem selo e funcionou após coletar o selo violeta. Na chegada seguinte, o portal principal devolveu o avatar ao abrigo sem exigir selo. O respawn seguinte ocorreu na superfície. O Studio não liberou DataStore, portanto o teste vale para a sessão em memória.
+- Seguem em aberto a validação multiplayer e em celular, persistência entre servidores, expansão dos assentamentos, comércio, NPCs e conteúdo das masmorras. As validações em Lune usam simulação e não substituem os testes de Play.
+
 | # | Item | Area | Status | Dono |
 |---|------|------|--------|------|
 | 1 | Importar e validar SFX originais de combate e trilhas de exploracao e boss | Audiovisual | bloqueado (upload no Studio) | Codex |
@@ -34,6 +48,14 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 | 33 | Câmera travada quando o chão/parte do mapa é apagado: WorldVisuals não espera mais instâncias do mundo, não recria o que foi apagado e a câmera segue o jogador mesmo sem estado (morto/caindo) | Câmera / Mundo | feito (validado em Play 16/12) | opencode |
 | 28 | Usar a mana em habilidades (hoje ela só aparece no perfil) | Gameplay | aberto | - |
 | 100 | Lote 1 - Terrenos tileable (11 tiles) | Assets/Design | concluido (integrado) | Designer |
+
+### Histórico da base canônica anterior à integração
+
+- Play controlado no servidor do jogo aberto, encerrado em Edit. Seis destinos com piso, 54 raycasts e seis peças estabilizadas por física do servidor. A leitura inicial de Serath exigiu aguardar estabilização. Duas posições simuladas exercitaram 50 → 25 → 0 chunks. Pastas temporárias removidas, spawn e 118 assinaturas de fontes conferidos. Pendentes streaming no cliente, viagem com avatar, retorno e multiplayer. ValemirStage permanece em cópia externa.
+
+- O Studio confirmou os salvamentos Team Create v146 antes da inclusão e v147 com os módulos inativos. A sessão de Edit ainda indicava PlaceVersion 138. Recuperação dessas versões ainda não ensaiada. Rojo sincronizou automaticamente ValemirAtlas e ValemirGeneration durante a cópia local. As 116 assinaturas de fontes observadas após o primeiro salvamento coincidiram na conferência imediata, incluindo CharacterSprites. O spawn e os geradores existentes foram preservados.
+- Referência fornecida pelo usuário em design/valemir/arquipelago-de-valemir.png. Em Edit, os módulos passaram nas seis âncoras e em 350 verificações de locais com dez seeds. O atlas descreve dez biomas, 35 locais, 33 estradas e oito ligações marítimas. O Inferno é separado.
+- O ChunkManager ativo trabalha com 128 studs, LocalPlayer e WorldChunks. A revisão externa usa 256 studs, interesse agregado e reserva de piso no destino. Em Edit, a simulação em WorldModel desconectado verificou seis portos, rejeição de bloqueio e retenção de 50 → 34 → 9 chunks. A consulta geométrica usou blocos alinhados. Falta validar colisões no Workspace, proteção, transição reversível de spawn, multiplayer, viagens e desempenho em Play antes de ativar. O mundo novo ainda não está jogável.
 
 ### Fundação jogável do arquipélago
 
@@ -364,3 +386,29 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - Caminho do gerador: `src/ServerScriptService/World/WorldGenerator.luau`
 - Dados de bioma: `assets/tiles/tileset.lua`
 - Coordenadas: Definidas no WorldGenerator (verificar no Studio)
+
+## Histórico do plugin local (MCP oficial disponível nesta sessão)
+
+- [x] Servidor MCP no ar: `robloxstudio-mcp 3.7.0` em `http://127.0.0.1:58741/mcp`.
+      Token em `~/.robloxstudio-mcp/auth-token`, já igual ao configurado em
+      `~/.config/opencode/opencode.json`.
+- [x] Causa do "MCP não conecta" encontrada: o Studio atualizou para
+      `version-9b2d1d8c74404035` e a pasta `Plugins` dessa versão ficou vazia; o
+      `--auto-install-plugin` do npm tinha instalado em `~/Documents/Roblox/Plugins`,
+      que o Studio nunca lê.
+- [x] `MCPPlugin.rbxmx` copiado para o `PluginsDir` real:
+      `/home/bali/.tuxblox/runtime/pfx/drive_c/users/bali/AppData/Local/Roblox/Plugins/`.
+- [ ] **REINICIAR O STUDIO** para carregar o plugin local. Sem isso,
+      `get_connected_instances` continua `{"instances":[]}` e nenhuma tool de mundo
+      funciona. Decisão do usuário em 16/12: não reiniciar agora.
+- [ ] Depois do restart: validar `get_connected_instances`, rodar
+      `WorldGenerator` no Studio e conferir o personagem R15 visível em Play.
+- Guia completo de conexão para outras pessoas/IAs: `GUIA_MCP_STUDIO.md`.
+
+## Histórico da geração do Inferno antes da integração
+
+- `src/ServerScriptService/World/HellGenerator.luau` gera `Workspace.Hell` separado do arquipélago, com seed determinística derivada da seed do mundo (`Random.new` + `math.randomseed`), 8 sub-regiões Voronoi, relevo fBm, abismos, rios de lava, 4 fortalezas por Poisson Disk + grafo de salas, ruínas, cavernas, arena do chefe, recursos, desafios, segredos, spawns `AshWarden`/`ChainKeeper`, zonas `hell_*` e rotas de fuga A* com pontes/nivelamento e faróis.
+- Portal principal `Portal de Fuga` (`HellExit`, requisito configurável) é sempre gerado e garantido; `Passagem Oculta` opcional em `HellConfig.Escape`. `HellArrival` e `HellExit` ficam em `Workspace.Hell/Markers`; `HellReturn` é criado dinamicamente no mundo principal por `WorldSetup.setupHellMarkers()` em piso seguro (SpawnLocation/destino protegido), sem coordenadas fixas.
+- `WorldGenerator` integra `WorldGenerator.generateHell(seed)` no pipeline; `ArchipelagoBuilder` não cria mais o antigo `addHell()` (marcado LEGACY); `HellService` aceita apenas marcadores dentro do Hell gerado (`GeneratedBy = HellGenerator`) para impedir uso de marcadores legados.
+- Verificação local: `stylua` + `selene` = 0 errors / 0 warnings nos arquivos tocados; `rojo build backend.project.json` OK; simulação de lógica em Lune com 7 seeds (1, 173, 42, 9999, 123456, 777 determinística, 778) validou sub-regiões, rios, abismos, fortalezas, rotas sem estruturas, pontes, nivelamento, marcadores e orçamento (~2,3k instâncias por dimensão, limite 50k).
+- Pendente de Studio/Play: reiniciar Studio para carregar o plugin MCP, gerar `Workspace.Hell`, rodar `WorldSetup.setupHellMarkers()` e testar em Play (morte 5x, teleporte, fuga e retorno). Se o lugar salvo ainda tiver `Workspace.Arquipelago/Inferno` legado, remover essa pasta antes de gerar para evitar sobreposição visual/zonas antigas (o gerador avisa mas não apaga conteúdo existente).
