@@ -98,7 +98,7 @@ ProfileConfig.DefaultSkin = {
 	HairStyle = "Curto",
 	HairColor = 1,
 	Shirt = 6, -- Marrom escura (cor padrão da referência)
-	Pants = 1,
+	Pants = 3, -- Cinza-azulado escuro (cor padrão da referência #393A45)
 }
 
 -- A escolha salva (índices + estilo) vira paleta e look do CharacterSprites.
