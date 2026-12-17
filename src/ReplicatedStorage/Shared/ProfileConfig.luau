@@ -97,7 +97,7 @@ ProfileConfig.DefaultSkin = {
 	Tone = 1,
 	HairStyle = "Curto",
 	HairColor = 1,
-	Shirt = 1,
+	Shirt = 6, -- Marrom escura (cor padrão da referência)
 	Pants = 1,
 }
 
@@ -124,6 +124,11 @@ function ProfileConfig.BuildSkin(choice)
 		p = pants.p,
 		K = pants.K,
 		k = pants.k,
+		-- Chaves adicionais necessárias para CharacterSprites
+		E = C(0, 0, 0), -- preto para olhos
+		B = C(183, 114, 94), -- marca sob olhos/bochecha
+		R = C(183, 114, 94), -- marca sob olhos (alias)
+		m = C(111, 87, 85), -- brilho do cabelo
 	}
 	local look = {
 		HasHair = true,
