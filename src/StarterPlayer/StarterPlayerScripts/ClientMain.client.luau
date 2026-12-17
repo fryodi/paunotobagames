@@ -394,6 +394,8 @@ end
 -- Roda logo depois da camera padrao para ter a palavra final sobre a posicao da camera.
 RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local state = playerController:Update(dt)
+	-- Hit stop: por alguns milissegundos a animacao quase congela no impacto.
+	local animDt = hitFeedback:AnimationDt(dt)
 
 	-- Dano: recuo curto. Morte: mantém o corpo caído (animação Death) até o respawn.
 	if hurtTime > 0 then
@@ -562,23 +564,12 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 			animation = armed and "HurtSword" or "Hurt"
 			animationTime = 0.42 - hurtTime
 		elseif combatState.Phase ~= "Idle" then
-			-- ataque: soco sem espada, golpe de espada com ela na mão (nunca os dois juntos)
-			attackElapsed += dt
-			if armed then
-				if combatState.AttackKind == "Dash" then
-					animation = "AttackSwordDash"
-				elseif combatState.AttackKind == "Heavy" then
-					animation = "AttackSwordHeavy"
-				else
-					animation = "AttackSword"
-				end
+			-- ataque: o CombatController manda a animacao de cada golpe (combo/carga)
+			attackElapsed += animDt
+			local animName = armed and combatState.ArmedAnimation or combatState.Animation
+			if animName and (armed or not state.Lunging) then
+				animation = animName
 				animationTime = attackElapsed
-			elseif not state.Lunging then
-				if combatState.AttackKind == "Heavy" then
-					animation, animationTime = "AttackHeavy", attackElapsed
-				else
-					animation, animationTime = "Attack", 0
-				end
 			end
 		else
 			attackElapsed = 0
@@ -606,7 +597,7 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 		if hidden then
 			spriteRenderer:SetVisible(false)
 		else
-			local frame = animator:Update(dt, animation, animationTime, speedMul)
+			local frame = animator:Update(animDt, animation, animationTime, speedMul)
 			spriteRenderer:SetVisible(true)
 			spriteRenderer:Render(foot, cameraController, animation, state.Facing, frame)
 		end

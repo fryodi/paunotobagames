@@ -107,12 +107,13 @@ local function maybeFury(player, humanoid, lost)
 	if state.furyUntil and t < state.furyUntil then
 		return
 	end
-	state.furyUntil = t + 6
+	local duration = 6 + (player:GetAttribute("FuryDurationBonus") or 0)
+	state.furyUntil = t + duration
 	player:SetAttribute("FuryDamageMul", 1.2)
 	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + lost * 0.5)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	Feedback:FireClient(player, "Fury", { Position = root and root.Position or Vector3.zero })
-	task.delay(6, function()
+	task.delay(duration, function()
 		if not state.furyUntil or now() < state.furyUntil - 0.1 then
 			return
 		end
@@ -152,12 +153,34 @@ local function applyHit(player, humanoid, root, damage, enemy, canParry, impactC
 	then
 		return
 	end
-	damage *= 1 - math.clamp(player:GetAttribute("DamageResist") or 0, 0, 0.6)
+	local resist = player:GetAttribute("DamageResist") or 0
+	if humanoid.MaxHealth > 0 and humanoid.Health / humanoid.MaxHealth < 0.3 then
+		resist += player:GetAttribute("LastStandResist") or 0
+	end
+	damage *= 1 - math.clamp(resist, 0, 0.6)
 	local t = now()
 
 	if t < (player:GetAttribute("InvulnUntil") or 0) then
 		Feedback:FireClient(player, "Dodged", { Position = root.Position })
 		return
+	end
+	-- "Passo Fantasma": chance de esquivar por completo.
+	if math.random() < (player:GetAttribute("DodgeChance") or 0) then
+		Feedback:FireClient(player, "Dodged", { Position = root.Position })
+		return
+	end
+	-- Escudo runico: absorve o dano antes de chegar na vida.
+	local shield = player:GetAttribute("Shield") or 0
+	if shield > 0 then
+		local absorbed = math.min(shield, damage)
+		damage -= absorbed
+		player:SetAttribute("Shield", shield - absorbed)
+	end
+	-- "Segunda Vida": sobrevive a um golpe letal com 25% da vida.
+	if damage >= humanoid.Health and player:GetAttribute("SecondWind") then
+		player:SetAttribute("SecondWind", false)
+		damage = math.max(0, humanoid.Health - humanoid.MaxHealth * 0.25)
+		Feedback:FireClient(player, "HealAura", { Position = root.Position })
 	end
 
 	if canParry and t < (player:GetAttribute("ParryUntil") or 0) then
@@ -186,6 +209,22 @@ local function applyHit(player, humanoid, root, damage, enemy, canParry, impactC
 
 	damageHostile(player, humanoid, damage)
 	Feedback:FireClient(player, "Damaged", { Damage = damage, Position = root.Position })
+
+	-- Efeitos de quem leva dano: zera a sequencia, cura, espinhos e invulnerabilidade.
+	local state = getState(player)
+	state.combo = 0
+	local healOnHurt = player:GetAttribute("HealOnHurt") or 0
+	if healOnHurt > 0 and humanoid.Health > 0 then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * healOnHurt)
+	end
+	local thorns = player:GetAttribute("Thorns") or 0
+	if thorns > 0 and enemy and enemy.Part and enemy.Controller then
+		enemy.Controller:Damage(enemy, thorns, nil, 0.4, player)
+	end
+	local invulnBonus = player:GetAttribute("InvulnBonus")
+	if invulnBonus then
+		player:SetAttribute("InvulnUntil", math.max(player:GetAttribute("InvulnUntil") or 0, t + invulnBonus))
+	end
 
 	if enemy and enemy.Part then
 		local dir = root.Position - enemy.Part.Position
@@ -264,6 +303,24 @@ end
 local function onDeath(enemy, attacker)
 	for _, player in ipairs(Players:GetPlayers()) do
 		ProgressionService.AwardWave(player)
+	end
+	-- Cartas de abate: acumula furia crescente e dispara o impero.
+	if attacker and attacker.Parent == Players then
+		local state = getState(attacker)
+		state.rampage = (state.rampage or 0) + 1
+		if attacker:GetAttribute("BerserkOnKill") then
+			state.furyUntil = now() + 4
+			attacker:SetAttribute("FuryDamageMul", 1.25)
+			task.delay(4, function()
+				if attacker.Parent ~= Players then
+					return
+				end
+				if state.furyUntil and now() >= state.furyUntil - 0.1 then
+					state.furyUntil = nil
+					attacker:SetAttribute("FuryDamageMul", 1)
+				end
+			end)
+		end
 	end
 	killLifesteal(attacker)
 	if enemy.Type == "Boss" then
@@ -349,7 +406,7 @@ HellService.Start()
 
 local attackKinds = { Light = true, Heavy = true, Dash = true, Riposte = true }
 
-AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
+AttackRequest.OnServerEvent:Connect(function(player, kind, facing, comboStep, chargeRatio)
 	local state = getState(player)
 	local entry = findEntry(player)
 	if not entry or entry.Humanoid.Health <= 0 then
@@ -365,6 +422,25 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 	local t = now()
 	if t < state.attackReadyAt then
 		return
+	end
+
+	-- Combo leve: o servidor mantem a propria sequencia e nao confia no indice do cliente.
+	local step = 0
+	if kind == "Light" then
+		if not state.comboUntil or t > state.comboUntil then
+			state.comboStep = 0
+		end
+		local expected = math.min((state.comboStep or 0) + 1, #P.Combo)
+		step = math.clamp(tonumber(comboStep) or expected, 1, expected)
+		state.comboStep = step
+		state.comboUntil = t + 1.1
+	elseif kind ~= "Riposte" then
+		state.comboStep = 0
+	end
+	-- Carga do pesado: o cliente manda a fracao segurada, o servidor limita a 0..1.
+	local charge = 0
+	if kind == "Heavy" then
+		charge = math.clamp(tonumber(chargeRatio) or 0, 0, 1)
 	end
 
 	local isRiposte = kind == "Riposte"
@@ -384,7 +460,18 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 				Hitstop = 0.06,
 				Stagger = 1.6,
 			}
-		or (kind == "Heavy" and P.Heavy or (isDash and P.Dash or P.Light))
+		or (kind == "Heavy" and P.Heavy or (isDash and P.Dash or (kind == "Light" and P.Combo[step] or P.Light)))
+
+	-- Carga: mais dano, mais interrupcao e mais hit stop no golpe pesado.
+	local chargeDamageMul = 1
+	local chargeStaggerMul = 1
+	local hitstop = def.Hitstop or 0.04
+	if kind == "Heavy" and charge > 0 then
+		local cfg = P.Charge
+		chargeDamageMul = 1 + (cfg.DamageMulMax - 1) * charge
+		chargeStaggerMul = 1 + (cfg.KnockbackMulMax - 1) * charge
+		hitstop = math.min(P.HitstopMax, hitstop * (1 + (cfg.HitstopMulMax - 1) * charge))
+	end
 
 	local flatFacing = Vector3.new(facing.X, 0, facing.Z)
 	if flatFacing.Magnitude < 0.01 then
@@ -423,7 +510,7 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 				and ZoneService.CanEngage(position, enemy.Part.Position)
 				and (not enemy.Def.Biome or EnemyAI.HasClearPath(position, enemy.Part.Position))
 			then
-				local damage = def.Damage * state.damageMul * (player:GetAttribute("SkillDamageMul") or 1)
+				local damage = def.Damage * state.damageMul * (player:GetAttribute("SkillDamageMul") or 1) * chargeDamageMul
 				if isDash then
 					damage *= P.Dash.CritMul -- investida = acerto crítico
 				end
@@ -433,15 +520,62 @@ AttackRequest.OnServerEvent:Connect(function(player, kind, facing)
 				-- Bônus das cartas: multiplicador temporário da fúria e dano fixo da arma.
 				damage = damage * (player:GetAttribute("FuryDamageMul") or 1)
 					+ (player:GetAttribute("BonusDamage") or 0)
-				if enemy.Controller:Damage(enemy, damage, flatFacing, isRiposte and 1.6 or def.Stagger, player) then
+				-- Cartas expandidas: multiplicadores situacionais.
+				local tarotMul = 1
+				if kind == "Heavy" then
+					tarotMul *= 1 + (player:GetAttribute("HeavyDamageMul") or 0)
+				end
+				if isDash then
+					tarotMul *= 1 + (player:GetAttribute("DashDamageMul") or 0)
+				end
+				if isRiposte then
+					tarotMul *= 1 + (player:GetAttribute("ParryDamageMul") or 0)
+				end
+				local enemyHp = enemy.Part:GetAttribute("HP")
+				local enemyMax = enemy.Part:GetAttribute("MaxHP")
+				if enemyHp and enemyMax and enemyMax > 0 and enemyHp / enemyMax <= 0.35 then
+					tarotMul *= 1 + (player:GetAttribute("ExecutionBonus") or 0)
+				end
+				if state.opening then
+					tarotMul *= 1 + (player:GetAttribute("OpeningBonus") or 0)
+				end
+				tarotMul *= 1 + (state.rampage or 0) * (player:GetAttribute("RampagePerKill") or 0)
+				tarotMul *= 1 + math.min(state.combo or 0, 5) * (player:GetAttribute("ComboPerHit") or 0)
+				if entry.Humanoid.Health / entry.Humanoid.MaxHealth < 0.4 then
+					tarotMul *= 1 + (player:GetAttribute("LowHpDamage") or 0)
+				end
+				if math.random() < (player:GetAttribute("CritChance") or 0) then
+					tarotMul *= 1 + (player:GetAttribute("CritMul") or 0.75)
+				end
+				damage *= tarotMul
+				local stagger = isRiposte and 1.6 or def.Stagger
+				if stagger then
+					stagger *= chargeStaggerMul
+				end
+				if enemy.Controller:Damage(enemy, damage, flatFacing, stagger, player) then
 					local lifesteal = player:GetAttribute("SkillLifesteal") or 0
 					if lifesteal > 0 then
 						entry.Humanoid.Health = math.min(entry.Humanoid.MaxHealth, entry.Humanoid.Health + lifesteal)
+					end
+					-- Efeitos de acerto: sequencia, abertura, cura e stamina.
+					state.combo = math.min(5, (state.combo or 0) + 1)
+					state.opening = false
+					local hitSteal = player:GetAttribute("HitLifesteal") or 0
+					if hitSteal > 0 and entry.Humanoid.Health > 0 then
+						entry.Humanoid.Health = math.min(
+							entry.Humanoid.MaxHealth,
+							entry.Humanoid.Health + entry.Humanoid.MaxHealth * hitSteal
+						)
+					end
+					local staminaOnHit = player:GetAttribute("StaminaOnHit") or 0
+					if staminaOnHit > 0 then
+						Feedback:FireClient(player, "StaminaGain", { Amount = staminaOnHit })
 					end
 					Feedback:FireClient(player, "Hit", {
 						Position = enemy.Part.Position,
 						Damage = damage,
 						Heavy = kind == "Heavy" or isRiposte or isDash,
+						Hitstop = hitstop,
 					})
 					hitCount += 1
 				end
@@ -482,7 +616,10 @@ RollRequest.OnServerEvent:Connect(function(player)
 		return
 	end
 	state.rollReadyAt = t + PlayerConfig.Roll.Duration + PlayerConfig.Roll.Cooldown
-	player:SetAttribute("InvulnUntil", t + P.RollIframes + (player:GetAttribute("SkillRollBonus") or 0))
+	player:SetAttribute(
+		"InvulnUntil",
+		t + P.RollIframes + (player:GetAttribute("SkillRollBonus") or 0) + (player:GetAttribute("RollIframeBonus") or 0)
+	)
 end)
 
 ------------------------------------------------------------------------------ ondas e recompensas
@@ -491,19 +628,55 @@ end)
 local TAROT_RUN_ATTRIBUTES = {
 	"DamageResist",
 	"HealAura",
+	"HealAuraBonus",
 	"KillLifesteal",
 	"FuryOnHurt",
 	"StaminaAura",
 	"BonusDamage",
 	"FuryDamageMul",
 	"StaminaCostMul",
+	"HeavyDamageMul",
+	"CritChance",
+	"CritMul",
+	"ExecutionBonus",
+	"OpeningBonus",
+	"RampagePerKill",
+	"ComboPerHit",
+	"HitLifesteal",
+	"FuryDurationBonus",
+	"DashDamageMul",
+	"ParryDamageMul",
+	"StaminaOnHit",
+	"LowHpDamage",
+	"BerserkOnKill",
+	"DodgeChance",
+	"SecondWind",
+	"ShieldMax",
+	"Shield",
+	"Thorns",
+	"RegenHealth",
+	"HealOnHurt",
+	"InvulnBonus",
+	"LastStandResist",
+	"StaminaRegenMul",
+	"RegenDelayBonus",
+	"RunDrainMul",
+	"ExhaustRecoverBonus",
+	"RollIframeBonus",
+	"AuraIntervalMul",
+	"AuraRestoreBonus",
+	"MoveSpeedMul",
 }
 
 function resetTarotBonuses(player)
 	for _, name in ipairs(TAROT_RUN_ATTRIBUTES) do
 		player:SetAttribute(name, nil)
 	end
-	getState(player).furyUntil = nil
+	local state = getState(player)
+	state.furyUntil = nil
+	state.combo = nil
+	state.opening = nil
+	state.rampage = nil
 end
 
 -- Sorteia uma opção da categoria. Alguns efeitos sorteiam um número na hora.
@@ -514,6 +687,7 @@ local function rollTarotOption(category)
 		Name = option.Name,
 		Description = option.Description,
 		Details = option.Details,
+		Effect = option.Effect,
 		Category = category.Name,
 		CategoryId = category.Id,
 		Color = category.Color,
@@ -551,6 +725,46 @@ local function rollTarotOption(category)
 	return entry
 end
 
+-- Efeitos declarativos das cartas (Effect no CombatConfig): soma, multiplica ou liga
+-- um atributo do jogador. Os atributos sao lidos nos pontos de combate abaixo.
+local function applyTarotEffect(player, humanoid, effect)
+	local kind = effect.Kind
+	if kind == "HealthPercent" then
+		local bonus = math.floor(P.MaxHealth * (effect.Value or 0.10))
+		player:SetAttribute("RunHealthBonus", (player:GetAttribute("RunHealthBonus") or 0) + bonus)
+		if humanoid then
+			humanoid.MaxHealth = P.MaxHealth
+				+ (player:GetAttribute("RunHealthBonus") or 0)
+				+ (player:GetAttribute("SkillHealthBonus") or 0)
+			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + bonus)
+		end
+	elseif kind == "StaminaMax" then
+		player:SetAttribute("RunStaminaBonus", (player:GetAttribute("RunStaminaBonus") or 0) + (effect.Value or 10))
+	elseif kind == "Resist" then
+		player:SetAttribute("DamageResist", math.min(0.6, (player:GetAttribute("DamageResist") or 0) + (effect.Add or 0.10)))
+	elseif effect.Attribute then
+		local name = effect.Attribute
+		if effect.Flag then
+			player:SetAttribute(name, true)
+			return
+		end
+		local current = player:GetAttribute(name)
+		local value
+		if effect.Mul then
+			value = (current or 1) * effect.Mul
+		else
+			value = (current or 0) + (effect.Add or 0)
+		end
+		if effect.Max then
+			value = math.min(effect.Max, value)
+		end
+		if effect.Min then
+			value = math.max(effect.Min, value)
+		end
+		player:SetAttribute(name, value)
+	end
+end
+
 local function applyTarotOption(player, option)
 	local state = getState(player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -584,6 +798,8 @@ local function applyTarotOption(player, option)
 		player:SetAttribute("StaminaAura", true)
 	elseif id == "StaminaCost" then
 		player:SetAttribute("StaminaCostMul", 0.75)
+	elseif option.Effect then
+		applyTarotEffect(player, humanoid, option.Effect)
 	end
 end
 
@@ -604,6 +820,17 @@ local function startWave(index)
 	end
 	runState.waveIndex = index
 	runState.rewardOpen = false
+	-- Cartas por onda: abertura e escudo.
+	local firstPlayer = Players:GetPlayers()[1]
+	if firstPlayer then
+		local state = getState(firstPlayer)
+		state.opening = true
+		local shieldMax = firstPlayer:GetAttribute("ShieldMax")
+		if shieldMax then
+			local humanoid = firstPlayer.Character and firstPlayer.Character:FindFirstChildOfClass("Humanoid")
+			firstPlayer:SetAttribute("Shield", (humanoid and humanoid.MaxHealth or 100) * shieldMax)
+		end
+	end
 
 	local count = #wave.Enemies
 	for i, typeName in ipairs(wave.Enemies) do
@@ -632,7 +859,8 @@ local function openTarot()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid and player:GetAttribute("HealAura") then
-		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * 0.15)
+		local heal = 0.15 + (player:GetAttribute("HealAuraBonus") or 0)
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * heal)
 		local root = character:FindFirstChild("HumanoidRootPart")
 		Feedback:FireClient(player, "HealAura", { Position = root and root.Position or Vector3.zero })
 	end
@@ -810,6 +1038,18 @@ local function onPlayer(player)
 	if player.Character then
 		onCharacter(player, player.Character)
 	end
+	-- "Regeneracao": cura continua enquanto a carta estiver ativa.
+	task.spawn(function()
+		while player.Parent == Players do
+			task.wait(1)
+			local regen = player:GetAttribute("RegenHealth")
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if regen and humanoid and humanoid.Health > 0 then
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + regen)
+			end
+		end
+	end)
 end
 
 Players.PlayerAdded:Connect(onPlayer)

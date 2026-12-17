@@ -1,8 +1,17 @@
 --[[
-	CombatController - le os inputs de combate (Attack/Heavy/Parry/Block), preve o tempo das
-	animacoes localmente e pede a acao ao servidor. O servidor decide se acertou.
-	O rolamento continua no PlayerController; aqui so avisamos o servidor quando ele comeca
-	(para os i-frames valerem no servidor, que e a autoridade do dano).
+	CombatController - maquina de estados do combate do jogador.
+
+	Acoes: Light (combo de 3 golpes), HeavyCharge -> Heavy, Dash, Riposte, Parry, Block.
+	Cada acao tem Windup/Active/Recover proprios (CombatConfig); o servidor recebe o
+	pedido no inicio e resolve o dano na janela ativa (task.delay do Windup).
+
+	Regras:
+	  • uma acao por vez: dois ataques nunca rodam juntos;
+	  • buffer de 0,30 s para emendar o proximo golpe do combo;
+	  • o buffer NAO ignora a recuperacao: o golpe seguinte so entra depois de 35%
+	    da recuperacao do anterior;
+	  • pesado: segura para carregar, solta para executar (carga aumenta dano/impacto);
+	  • o rolamento continua no PlayerController; aqui so avisamos o servidor.
 ]]
 
 local Players = game:GetService("Players")
@@ -13,7 +22,7 @@ local CombatController = {}
 CombatController.__index = CombatController
 
 -- Tempos do riposte no cliente, iguais aos do servidor (Parry não define Windup/Active/Recover).
-local RIPOSTE_TIMING = { Windup = 0.05, Active = 0.12, Recover = 0.20 }
+local RIPOSTE_TIMING = { Windup = 0.05, Active = 0.12, Recover = 0.20, Damage = 45, Range = 5.5 }
 
 local FACING_VECTORS = {
 	Down = Vector3.new(0, 0, 1),
@@ -38,18 +47,27 @@ function CombatController.new(config, inputContext, stamina)
 		HeavyAction = inputContext:WaitForChild("Heavy"),
 		ParryAction = inputContext:WaitForChild("Parry"),
 		BlockAction = inputContext:WaitForChild("Block"),
-		Phase = "Idle",
+		-- Estado da acao atual
+		Action = "Idle", -- Idle | Light | HeavyCharge | Heavy | Riposte
+		Phase = "Idle", -- Idle | Charge | Windup | Active | Recover
 		PhaseTime = 0,
 		AttackKind = nil,
+		CurrentDef = nil,
+		CurrentAnimation = nil,
+		CurrentArmedAnimation = nil,
+		ComboStep = 0,
+		ComboBuffered = nil,
+		BufferTime = 0,
+		ChargeTime = 0,
 		Cooldown = 0,
 		ParryCooldown = 0,
 		Blocking = false,
 		WasRolling = false,
+		Armed = false,
 		OnAttack = nil,
 		OnParry = nil,
 		OnAttackActive = nil,
 		OnDash = nil,
-		Armed = false,
 	}, CombatController)
 
 	self._attackWasDown = false
@@ -85,27 +103,61 @@ function CombatController:GetFacingVector(state)
 end
 
 function CombatController:IsBusy()
-	return self.Phase ~= "Idle"
+	return self.Action ~= "Idle"
 end
 
-function CombatController:_startAttack(kind)
-	if self:IsBusy() or self.Cooldown > 0 then
-		return false
-	end
-
-	local p = self.Config.Player
-	local def = kind == "Heavy" and p.Heavy or (kind == "Dash" and p.Dash) or p.Light
-	if not self.Stamina:TrySpend(def.Stamina) then
-		return false
-	end
-
+-- Entra numa acao com sua definicao e animacoes proprias.
+function CombatController:_beginAction(action, def, animation, armedAnimation, kind)
+	self.Action = action
 	self.Phase = "Windup"
 	self.PhaseTime = 0
 	self.AttackKind = kind
-	self.Cooldown = def.Windup + def.Active + def.Recover + def.Cooldown
-	self.Remotes.Attack:FireServer(kind, self:GetFacingVector(self.LastState))
+	self.CurrentDef = def
+	self.CurrentAnimation = animation
+	self.CurrentArmedAnimation = armedAnimation
+	self.ComboBuffered = nil
+	self.BufferTime = 0
+end
+
+function CombatController:_finishAction()
+	self.Action = "Idle"
+	self.Phase = "Idle"
+	self.PhaseTime = 0
+	self.AttackKind = nil
+	self.CurrentDef = nil
+	self.CurrentAnimation = nil
+	self.CurrentArmedAnimation = nil
+	self.ComboStep = 0
+	self.ChargeTime = 0
+end
+
+function CombatController:_startCombo(step)
+	local def = self.Config.Player.Combo[step]
+	if not def then
+		return false
+	end
+	if not self.Stamina:TrySpend(def.Stamina) then
+		return false
+	end
+	self.ComboStep = step
+	self:_beginAction("Light", def, def.Animation, def.ArmedAnimation, "Light")
+	self.Remotes.Attack:FireServer("Light", self:GetFacingVector(self.LastState), step)
 	if self.OnAttack then
-		self.OnAttack(kind)
+		self.OnAttack("Light")
+	end
+	return true
+end
+
+function CombatController:_startHeavy(chargeRatio)
+	local def = self.Config.Player.Heavy
+	if not self.Stamina:TrySpend(def.Stamina) then
+		return false
+	end
+	self:_beginAction("Heavy", def, "AttackHeavy", "AttackSwordHeavy", "Heavy")
+	self.ChargeRatio = chargeRatio
+	self.Remotes.Attack:FireServer("Heavy", self:GetFacingVector(self.LastState), 0, chargeRatio)
+	if self.OnAttack then
+		self.OnAttack("Heavy")
 	end
 	return true
 end
@@ -114,9 +166,7 @@ function CombatController:_tryRiposte()
 	local untilValue = self.Player:GetAttribute("RiposteUntil") or 0
 	if workspace:GetServerTimeNow() < untilValue then
 		self.Remotes.Attack:FireServer("Riposte", self:GetFacingVector(self.LastState))
-		self.Phase = "Windup"
-		self.PhaseTime = 0
-		self.AttackKind = "Riposte"
+		self:_beginAction("Riposte", RIPOSTE_TIMING, "Attack", "AttackSword", "Riposte")
 		self.Cooldown = 0.35
 		if self.OnAttack then
 			self.OnAttack("Riposte")
@@ -146,6 +196,59 @@ function CombatController:_tryParry()
 	return true
 end
 
+-- Apertou o ataque leve: inicia o combo ou guarda o proximo golpe no buffer.
+function CombatController:_onAttackPressed()
+	if self.Action == "Idle" then
+		if not self:_tryRiposte() then
+			self:_startCombo(1)
+		end
+	elseif self.Action == "Light" and self.ComboStep < #self.Config.Player.Combo then
+		-- buffer: registra o proximo golpe; ele so entra depois da recuperacao
+		self.ComboBuffered = self.ComboStep + 1
+		self.BufferTime = self.Config.Player.ComboBuffer
+	end
+end
+
+function CombatController:_onHeavyPressed(state)
+	if self.Action ~= "Idle" then
+		return
+	end
+	-- correndo com a espada: botao direito vira investida (dash + critico)
+	if self.Armed and state and state.Running then
+		if self:_tryRiposte() then
+			return
+		end
+		local def = self.Config.Player.Dash
+		if self.Stamina:TrySpend(def.Stamina) then
+			self:_beginAction("Dash", def, "Attack", "AttackSwordDash", "Dash")
+			self.Remotes.Attack:FireServer("Dash", self:GetFacingVector(state))
+			if self.OnAttack then
+				self.OnAttack("Dash")
+			end
+			if self.OnDash then
+				self.OnDash()
+			end
+			return
+		end
+	end
+	self.Action = "HeavyCharge"
+	self.Phase = "Charge"
+	self.PhaseTime = 0
+	self.ChargeTime = 0
+	self.CurrentAnimation = "HeavyCharge"
+	self.CurrentArmedAnimation = "AttackSwordCharge"
+end
+
+function CombatController:_onHeavyReleased()
+	if self.Action ~= "HeavyCharge" then
+		return
+	end
+	local charge = self.Config.Player.Charge
+	local span = math.max(0.01, charge.MaxTime - charge.MinTime)
+	local ratio = math.clamp((self.ChargeTime - charge.MinTime) / span, 0, 1)
+	self:_startHeavy(ratio)
+end
+
 -- state: o estado devolvido por PlayerController:Update (Facing, Rolling...).
 function CombatController:Update(dt, state)
 	self.LastState = state
@@ -156,14 +259,17 @@ function CombatController:Update(dt, state)
 	if self.ParryCooldown > 0 then
 		self.ParryCooldown = math.max(0, self.ParryCooldown - dt)
 	end
+	if self.BufferTime > 0 then
+		self.BufferTime = math.max(0, self.BufferTime - dt)
+		if self.BufferTime == 0 then
+			self.ComboBuffered = nil
+		end
+	end
 
-	-- fases locais do ataque (so para efeito visual)
-	if self.Phase ~= "Idle" then
+	-- Avanca a acao atual
+	if self.Action == "Light" or self.Action == "Heavy" or self.Action == "Riposte" then
 		self.PhaseTime += dt
-		local p = self.Config.Player
-		local def = self.AttackKind == "Heavy" and p.Heavy
-			or (self.AttackKind == "Dash" and p.Dash)
-			or (self.AttackKind == "Riposte" and RIPOSTE_TIMING or p.Light)
+		local def = self.CurrentDef
 		if self.Phase == "Windup" and self.PhaseTime >= def.Windup then
 			self.Phase = "Active"
 			self.PhaseTime = 0
@@ -173,10 +279,18 @@ function CombatController:Update(dt, state)
 		elseif self.Phase == "Active" and self.PhaseTime >= def.Active then
 			self.Phase = "Recover"
 			self.PhaseTime = 0
-		elseif self.Phase == "Recover" and self.PhaseTime >= def.Recover then
-			self.Phase = "Idle"
-			self.AttackKind = nil
+		elseif self.Phase == "Recover" then
+			-- emenda o proximo golpe do combo so depois de 35% da recuperacao
+			if self.ComboBuffered then
+				if self.PhaseTime >= def.Recover * 0.35 and self:_startCombo(self.ComboBuffered) then
+					-- continuou o combo
+				end
+			elseif self.PhaseTime >= def.Recover then
+				self:_finishAction()
+			end
 		end
+	elseif self.Action == "HeavyCharge" then
+		self.ChargeTime += dt
 	end
 
 	-- rolamento comecou: avisa o servidor para abrir a janela de i-frames
@@ -193,19 +307,12 @@ function CombatController:Update(dt, state)
 	local parryDown = self.ParryAction:GetState() == true
 
 	if attackDown and not self._attackWasDown then
-		if not self:_tryRiposte() then
-			self:_startAttack("Light")
-		end
+		self:_onAttackPressed()
 	end
 	if heavyDown and not self._heavyWasDown then
-		-- correndo com a espada: botão direito vira investida (dash + crítico)
-		if self.Armed and state and state.Running and self:_startAttack("Dash") then
-			if self.OnDash then
-				self.OnDash()
-			end
-		elseif not self:_tryRiposte() then
-			self:_startAttack("Heavy")
-		end
+		self:_onHeavyPressed(state)
+	elseif not heavyDown and self._heavyWasDown then
+		self:_onHeavyReleased()
 	end
 	if parryDown and not self._parryWasDown then
 		self:_tryParry()
@@ -220,9 +327,21 @@ function CombatController:Update(dt, state)
 		self.Remotes.Block:FireServer(blocking)
 	end
 
+	local chargeRatio = 0
+	if self.Action == "HeavyCharge" then
+		local charge = self.Config.Player.Charge
+		local span = math.max(0.01, charge.MaxTime - charge.MinTime)
+		chargeRatio = math.clamp((self.ChargeTime - charge.MinTime) / span, 0, 1)
+	end
+
 	return {
 		Phase = self.Phase,
+		Action = self.Action,
 		AttackKind = self.AttackKind,
+		Animation = self.CurrentAnimation,
+		ArmedAnimation = self.CurrentArmedAnimation,
+		ComboStep = self.ComboStep,
+		Charge = chargeRatio,
 		ParryCooldown = self.ParryCooldown,
 		Blocking = self.Blocking,
 	}

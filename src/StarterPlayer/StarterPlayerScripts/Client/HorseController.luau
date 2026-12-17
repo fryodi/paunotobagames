@@ -180,8 +180,9 @@ function HorseController:Update(dt, state, cameraController)
 	local foot = state.FootPosition
 	local distance = self:_distance(foot)
 	local range = self.Config.Horse.MountRange
-	-- o parry desliga perto do cavalo (o F e o mesmo botao de montar)
-	self.Player:SetAttribute("NearHorse", distance <= range)
+	-- o parry desliga perto do cavalo (o F e o mesmo botao de montar);
+	-- enquanto o cavalo esta escondido ele nao bloqueia nada.
+	self.Player:SetAttribute("NearHorse", self.State ~= "Hidden" and distance <= range)
 
 	local callDown = self.CallAction:GetState() == true
 	local callPressed = callDown and not self._callWasDown

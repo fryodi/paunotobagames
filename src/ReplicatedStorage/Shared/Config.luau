@@ -92,6 +92,13 @@ Config.Character = {
 		GetUp = { Frames = 6, Durations = { 0.10, 0.10, 0.10, 0.10, 0.10, 0.10 } },
 		-- Cavaleiro sentado no cavalo (compartilha a linha do Pickup)
 		Ride = { Frames = 2, Fps = 2 },
+		-- Combo leve (2o e 3o golpes) e carga do pesado: dividem a linha do ataque
+		Attack2 = { Frames = 5, Durations = { 0.05, 0.05, 0.06, 0.07, 0.06 } },
+		Attack3 = { Frames = 6, Durations = { 0.06, 0.06, 0.08, 0.10, 0.08, 0.10 } },
+		HeavyCharge = { Frames = 3, Fps = 8 },
+		AttackSword2 = { Frames = 5, Durations = { 0.05, 0.05, 0.06, 0.07, 0.06 } },
+		AttackSword3 = { Frames = 6, Durations = { 0.06, 0.06, 0.08, 0.10, 0.08, 0.10 } },
+		AttackSwordCharge = { Frames = 3, Fps = 8 },
 	},
 }
 

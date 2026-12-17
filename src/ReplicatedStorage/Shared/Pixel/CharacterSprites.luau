@@ -57,6 +57,15 @@ local EXTRA_ANIMATIONS = {
 	AttackHeavy = { Host = "Attack", Start = 5 },
 	GetUp = { Host = "Death", Start = 8 },
 	Ride = { Host = "Pickup", Start = 5 },
+	Attack2 = { Host = "Attack", Start = 12 },
+	Attack3 = { Host = "Attack", Start = 17 },
+	HeavyCharge = { Host = "Attack", Start = 23 },
+}
+-- Extras da sheet armada: dividem a linha do ataque com espada (sem estourar 1024 px).
+local ARMED_EXTRA = {
+	AttackSword2 = { Host = "AttackSword", Start = 8, Pose = "Attack2" },
+	AttackSword3 = { Host = "AttackSword", Start = 16, Pose = "Attack3" },
+	AttackSwordCharge = { Host = "AttackSword", Start = 24, Pose = "HeavyCharge" },
 }
 local ARMED_ANIMATIONS = {
 	"IdleSword",
@@ -507,6 +516,29 @@ local POSES = {
 		{ ride = 0 },
 		{ ride = 1 },
 	},
+	-- Segundo golpe do combo: backhand (o braco cruza o corpo).
+	Attack2 = {
+		{ arm = 2, elbowX = -1, lean = 1 },
+		{ arm = 3, elbowX = -2, lean = 2 },
+		{ arm = -3, elbowX = 1, lean = -1, knee = 1 },
+		{ arm = -2, elbowX = 0, lean = 0 },
+		{ arm = 0 },
+	},
+	-- Terceiro golpe: estocada final, corpo alongado e joelho dobrado.
+	Attack3 = {
+		{ arm = -2, elbowY = -1, crouch = 1 },
+		{ arm = -3, elbowY = -2, crouch = 2, lean = -1 },
+		{ arm = 5, elbowY = 1, lean = 3, knee = 1 },
+		{ arm = 4, elbowY = 1, lean = 2, knee = 1 },
+		{ arm = 2, elbowY = 0, lean = 1 },
+		{ arm = 0 },
+	},
+	-- Carga do pesado: arma puxada para tras, corpo agachado.
+	HeavyCharge = {
+		{ arm = -3, elbowY = -2, crouch = 1, lean = -1 },
+		{ arm = -4, elbowY = -3, crouch = 2, lean = -2 },
+		{ arm = -3, elbowY = -2, crouch = 1, lean = -1 },
+	},
 }
 
 -- Animacoes armadas reaproveitam as poses base em ciclo.
@@ -808,6 +840,19 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 			end
 		end
 	end
+	-- Extras armados (combo 2/3 e carga) nas colunas livres da linha do ataque.
+	for extraAnim, layout in pairs(ARMED_EXTRA) do
+		local frames = clips[layout.Pose].Frames
+		for _, dir in ipairs(DIRECTIONS) do
+			local row = (armedIndex[layout.Host] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
+			local mirrored = dir == "Right"
+			local drawDir = mirrored and "Left" or dir
+			for f = 0, frames - 1 do
+				local frame = renderFrame(drawDir, poseAt(layout.Pose, f), look, true)
+				armedSheet:Blit(frame, (layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
+			end
+		end
+	end
 
 	if paletteOverrides then
 		for key in pairs(paletteOverrides) do
@@ -819,9 +864,14 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 		Image = sheet:ToEditableImage(),
 		ArmedImage = armedSheet:ToEditableImage(),
 		IsArmed = function(anim)
-			return armedIndex[anim] ~= nil
+			return armedIndex[anim] ~= nil or ARMED_EXTRA[anim] ~= nil
 		end,
 		GetFrameOffset = function(anim, dir, frame)
+			local armedExtra = ARMED_EXTRA[anim]
+			if armedExtra then
+				local row = (armedIndex[armedExtra.Host] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
+				return Vector2.new((armedExtra.Start + frame) * FRAME_W, row * FRAME_H)
+			end
 			local extra = EXTRA_ANIMATIONS[anim]
 			local host = extra and extra.Host or anim
 			local start = extra and extra.Start or 0

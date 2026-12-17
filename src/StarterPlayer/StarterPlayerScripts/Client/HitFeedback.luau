@@ -118,6 +118,20 @@ function HitFeedback:Shake(amount)
 	self.ShakeAmount = math.max(self.ShakeAmount, amount)
 end
 
+-- Hit stop: congela a animacao por alguns milissegundos no impacto.
+function HitFeedback:HitStop(duration)
+	self.HitStopLeft = math.max(self.HitStopLeft or 0, math.min(duration or 0.04, 0.12))
+end
+
+-- dt efetivo da animacao: quase zero enquanto o hit stop dura.
+function HitFeedback:AnimationDt(dt)
+	if (self.HitStopLeft or 0) > 0 then
+		self.HitStopLeft = math.max(0, self.HitStopLeft - dt)
+		return dt * 0.05
+	end
+	return dt
+end
+
 function HitFeedback:_flash(frame, color, strength)
 	frame.BackgroundColor3 = color
 	frame.BackgroundTransparency = 1 - strength
@@ -571,6 +585,8 @@ function HitFeedback:Handle(kind, data)
 	data = data or {}
 	local position = data.Position
 	if kind == "Hit" then
+		-- hit stop curto no impacto: peso sem travar a experiencia
+		self:HitStop(data.Hitstop or (data.Heavy and 0.07 or 0.035))
 		self:Shake(data.Heavy and 0.55 or 0.3)
 		if position then
 			self:HitSpark(
