@@ -17,12 +17,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
 local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local CombatConfig = require(Shared:WaitForChild("CombatConfig"))
-local CharacterSprites = require(Shared:WaitForChild("Pixel"):WaitForChild("CharacterSprites"))
+local CharacterAppearance = require(Shared:WaitForChild("CharacterAppearance"))
+local CharacterAnimationConfig = require(Shared:WaitForChild("CharacterAnimationConfig"))
 
 local Client = script.Parent:WaitForChild("Client")
 local WorldVisuals = require(Client:WaitForChild("WorldVisuals"))
@@ -182,12 +184,51 @@ task.spawn(function()
 		grassImage = image
 	end
 end)
-local built = pcall(function()
-	local sheet = CharacterSprites.Build(appearance and appearance.Palette, appearance and appearance.Look)
-	spriteRenderer = SpriteRenderer.new(sheet, Config.Character, Config.StudsPerPixel)
-	animator = SpriteAnimator.new(Config.Character.Clips)
-end)
-if not built then
+
+-- Aparencia do protagonista: a sheet vem do catalogo CharacterAppearance, que
+-- permite trocar o visual em jogo sem tocar no personagem fisico.
+local appearanceName = "Default"
+local appearanceParams = appearance
+local appearanceBuilds = 0
+local function rebuildSprite()
+	local sheet = CharacterAppearance.Build(
+		appearanceName,
+		appearanceParams and appearanceParams.Palette,
+		appearanceParams and appearanceParams.Look
+	)
+	if not sheet then
+		return
+	end
+	if spriteRenderer then
+		spriteRenderer:SetSheet(sheet)
+	else
+		spriteRenderer = SpriteRenderer.new(sheet, Config.Character, Config.StudsPerPixel)
+	end
+	-- contador de reconstrucoes (debug de troca de aparencia)
+	appearanceBuilds += 1
+	player:SetAttribute("SpriteSheetVersion", appearanceBuilds)
+end
+local built = pcall(rebuildSprite)
+if built then
+	animator = SpriteAnimator.new(Config.Character.Clips, CharacterAnimationConfig.Rules)
+	CharacterAppearance.Changed.Event:Connect(function(name, palette, look)
+		appearanceName = name
+		appearanceParams = { Palette = palette, Look = look }
+		local ok, err = pcall(rebuildSprite)
+		if not ok then
+			warn("[PixelGame] Falha ao trocar a aparencia: " .. tostring(err))
+		end
+	end)
+	-- Atalho de desenvolvimento: P reconstroi a aparencia atual (para testar skins novas).
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or input.UserInputType ~= Enum.UserInputType.Keyboard then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.P and appearanceParams then
+			CharacterAppearance.Swap(CharacterAppearance.Current, appearanceParams.Palette, appearanceParams.Look)
+		end
+	end)
+else
 	spriteRenderer, animator = nil, nil
 	showSetupNotice()
 end

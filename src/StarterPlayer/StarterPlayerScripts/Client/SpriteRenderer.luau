@@ -1,8 +1,13 @@
 --[[
-	SpriteRenderer — mostra o sprite 2D no mundo.
-	Uma Part fina (invisível) fica sempre PERPENDICULAR à câmera e carrega um SurfaceGui com uma
-	ImageLabel (pixelada) apontando para um quadro da spritesheet. Assim o personagem nunca parece
-	um modelo 3D e não sofre distorção com a inclinação da câmera.
+	SpriteRenderer - mostra o sprite 2D do personagem no mundo.
+
+	Uma Part invisivel (que fica sempre PERPENDICULAR a camera) carrega um
+	BillboardGui com ImageLabels pixelados apontando para o quadro atual da
+	spritesheet. O BillboardGui nunca usa AlwaysOnTop: paredes e objetos na
+	frente do personagem cobrem o sprite normalmente.
+
+	A API publica continua a mesma (Part, CenterAboveFeet, SetVisible, Render),
+	entao quem ja usa (ClientMain, HorseController) nao precisa mudar.
 ]]
 
 local SpriteRenderer = {}
@@ -31,13 +36,16 @@ function SpriteRenderer.new(sheet, characterConfig, studsPerPixel)
 	part.Locked = true
 	part.Parent = holder
 
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back -- a câmera enxerga a face de trás (a Part olha na direção da câmera)
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = characterConfig.SpritePixelsPerStud
-	gui.LightInfluence = 0 -- sem iluminação: cores exatamente iguais às do desenho
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	-- BillboardGui sempre de frente para a camera e respeitando a profundidade
+	-- do cenario (AlwaysOnTop = false).
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Sprite"
 	gui.Adornee = part
+	gui.Size = UDim2.fromScale(widthStuds, heightStuds)
+	gui.LightInfluence = 0 -- cores exatamente iguais as do desenho
+	gui.AlwaysOnTop = false
+	gui.ClipsDescendants = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = part
 
 	local function makeLabel(image)
@@ -61,18 +69,29 @@ function SpriteRenderer.new(sheet, characterConfig, studsPerPixel)
 		Gui = gui,
 		Label = label,
 		ArmedLabel = armedLabel,
-		-- altura do centro do quadro em relação aos pés (os pés ficam FeetInsetPx acima da borda inferior)
+		-- altura do centro do quadro em relacao aos pes (os pes ficam FeetInsetPx acima da borda inferior)
 		CenterAboveFeet = heightStuds / 2 - characterConfig.FeetInsetPx * studsPerPixel,
 		_offset = nil,
 		_armed = false,
 	}, SpriteRenderer)
 end
 
+-- Troca a spritesheet sem recriar o renderer (troca de aparencia/skin em jogo).
+function SpriteRenderer:SetSheet(sheet)
+	self.Sheet = sheet
+	self.Label.ImageContent = Content.fromObject(sheet.Image)
+	self.ArmedLabel.ImageContent = Content.fromObject(sheet.ArmedImage)
+	self._offset = nil
+	self._armed = false
+	self.Label.Visible = true
+	self.ArmedLabel.Visible = false
+end
+
 function SpriteRenderer:SetVisible(visible)
 	self.Gui.Enabled = visible
 end
 
--- footPosition: pés do personagem (já encaixado na grade). basis: { Look, Up } da câmera.
+-- footPosition: pes do personagem (ja encaixado na grade). basis: { Look, Up } da camera.
 function SpriteRenderer:Render(footPosition, basis, animation, direction, frame)
 	local armed = self.Sheet.IsArmed(animation)
 	local label = armed and self.ArmedLabel or self.Label
@@ -88,7 +107,7 @@ function SpriteRenderer:Render(footPosition, basis, animation, direction, frame)
 		label.ImageRectOffset = offset
 	end
 
-	-- levemente na frente do chão (em direção à câmera) para nunca atravessar o campo
+	-- levemente na frente do chao (em direcao a camera) para nunca atravessar o campo
 	local center = footPosition + basis.Up * self.CenterAboveFeet - basis.Look * 1.6
 	self.Part.CFrame = CFrame.lookAt(center, center + basis.Look, basis.Up)
 end

@@ -1,26 +1,82 @@
 --[[
-	SpriteAnimator — avança os quadros da animação atual (Idle / Walk / Run / Roll).
-	• Idle/Walk/Run: avançam por FPS; Walk <-> Run preserva a fase do passo.
-	• O parâmetro speedMultiplier acelera/desacelera a animação (usado no idle cansado).
-	• Roll: o quadro vem do TEMPO decorrido do rolamento (clip.Durations), então a animação fica sempre
-	  sincronizada com os 1,5 s do rolamento, mesmo se o FPS oscilar.
+	SpriteAnimator - avanca os quadros da animacao atual (Idle / Walk / Run / ...).
+
+	• Clipes com Fps repetem em laco; clipes com Durations (ataques, dano, morte)
+	  executam uma vez e seguram o ultimo quadro.
+	• Walk <-> Run preserva a fase do passo.
+	• O parametro speedMultiplier acelera/desacelera a animacao.
+	• Rules (opcional) faz o animator decidir se aceita a troca de animacao:
+	    Rules.Priority[animacao] = numero (maior = mais importante)
+	  Uma animacao so entra se tiver prioridade >= a atual ou se a atual ja
+	  terminou. Sem Rules, toda troca e aceita (comportamento antigo, usado pelo
+	  cavalo).
 ]]
 
 local SpriteAnimator = {}
 SpriteAnimator.__index = SpriteAnimator
 
-function SpriteAnimator.new(clips)
+function SpriteAnimator.new(clips, rules)
 	return setmetatable({
 		Clips = clips,
+		Rules = rules,
 		Animation = "Idle",
 		Frame = 0,
 		Timer = 0,
+		Time = 0, -- tempo acumulado na animacao atual
 	}, SpriteAnimator)
 end
 
--- Retorna o índice (0-based) do quadro atual.
+-- Duracao total do clipe atual (Durations somadas ou Frames / Fps).
+function SpriteAnimator:ClipDuration(animation)
+	local clip = self.Clips[animation or self.Animation]
+	if not clip then
+		return 0
+	end
+	if clip.Durations then
+		local total = 0
+		for _, duration in ipairs(clip.Durations) do
+			total += duration
+		end
+		return total
+	end
+	return (clip.Frames or 1) / (clip.Fps or 1)
+end
+
+-- Uma animacao de laco nunca termina; uma de execucao unica termina no fim.
+function SpriteAnimator:IsFinished()
+	local clip = self.Clips[self.Animation]
+	if not clip then
+		return true
+	end
+	if not clip.Durations then
+		return false -- Fps = laco
+	end
+	return (self.Time or 0) >= self:ClipDuration()
+end
+
+function SpriteAnimator:_accepts(animation)
+	if not self.Rules or animation == self.Animation then
+		return true
+	end
+	local priority = self.Rules.Priority or {}
+	local nextP = priority[animation] or 0
+	local currentP = priority[self.Animation] or 0
+	if nextP >= currentP then
+		return true
+	end
+	-- prioridade menor so entra quando a animacao atual terminou
+	return self:IsFinished()
+end
+
+-- Retorna o indice (0-based) do quadro atual.
 function SpriteAnimator:Update(dt, animation, animationTime, speedMultiplier)
+	if not self:_accepts(animation) then
+		animation = self.Animation
+	end
 	local clip = self.Clips[animation]
+	if not clip then
+		return self.Frame
+	end
 
 	if clip.Durations then
 		local frame = clip.Frames - 1
@@ -32,7 +88,11 @@ function SpriteAnimator:Update(dt, animation, animationTime, speedMultiplier)
 				break
 			end
 		end
+		if animation ~= self.Animation then
+			self.Time = 0
+		end
 		self.Animation, self.Frame, self.Timer = animation, frame, 0
+		self.Time = (self.Time or 0) + dt
 		return frame
 	end
 
@@ -47,10 +107,12 @@ function SpriteAnimator:Update(dt, animation, animationTime, speedMultiplier)
 			self.Timer = 0
 		end
 		self.Animation = animation
+		self.Time = 0
 	end
 
 	local step = 1 / clip.Fps
 	self.Timer += dt * (speedMultiplier or 1)
+	self.Time = (self.Time or 0) + dt
 	while self.Timer >= step do
 		self.Timer -= step
 		self.Frame = (self.Frame + 1) % clip.Frames
