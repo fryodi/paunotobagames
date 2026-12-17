@@ -326,6 +326,8 @@ ReplicatedStorage:WaitForChild("Items"):WaitForChild("Remotes").Pickup.OnClientE
 end)
 
 combat.OnAttack = function(kind)
+	-- Cada golpe do combo e cada soltura começam no primeiro quadro.
+	attackElapsed = 0
 	if armed then
 		audio:PlaySwordSwing(kind)
 	else
