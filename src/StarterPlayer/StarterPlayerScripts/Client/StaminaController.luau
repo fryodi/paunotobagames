@@ -107,15 +107,17 @@ function StaminaController:_updateAura(dt)
 	if not root then
 		return
 	end
+	local interval = AURA_INTERVAL * (self.Player:GetAttribute("AuraIntervalMul") or 1)
+	local restore = AURA_RESTORE + (self.Player:GetAttribute("AuraRestoreBonus") or 0)
 	self._auraTimer = (self._auraTimer or 0) + dt
-	if self._auraTimer >= AURA_INTERVAL then
+	if self._auraTimer >= interval then
 		self._auraTimer = 0
 		self:_placeAura(root)
 	elseif self._auraPart then
 		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5)
 		self._auraPart.Transparency = 0.3 + pulse * 0.25
 		if (root.Position - self._auraPart.Position).Magnitude <= AURA_RADIUS then
-			self.Current = math.min(self.Max, self.Current + AURA_RESTORE)
+			self.Current = math.min(self.Max, self.Current + restore)
 			self:_clearAura()
 		end
 	end
@@ -131,22 +133,26 @@ function StaminaController:Update(dt, wantsRun, moving, rolling)
 
 	local cfg = self.Config
 	local costMul = self.Player:GetAttribute("StaminaCostMul") or 1
+	local drainMul = self.Player:GetAttribute("RunDrainMul") or 1
+	local regenMul = self.Player:GetAttribute("StaminaRegenMul") or 1
+	local delayBonus = self.Player:GetAttribute("RegenDelayBonus") or 0
 	local running = wantsRun and moving and not rolling and not self.Exhausted and self.Current > 0
 
 	if running then
-		self.Current = math.max(0, self.Current - cfg.RunDrainPerSecond * costMul * dt)
+		self.Current = math.max(0, self.Current - cfg.RunDrainPerSecond * costMul * drainMul * dt)
 		self._sinceSpend = 0
 		if self.Current <= 0 then
 			self.Exhausted = true
 		end
 	elseif not rolling then
 		self._sinceSpend += dt
-		if self._sinceSpend >= cfg.RegenDelay then
-			self.Current = math.min(self.Max, self.Current + cfg.RegenPerSecond * dt)
+		if self._sinceSpend >= math.max(0.2, cfg.RegenDelay - delayBonus) then
+			self.Current = math.min(self.Max, self.Current + cfg.RegenPerSecond * regenMul * dt)
 		end
 	end
 
-	if self.Exhausted and self.Current >= self.Max * cfg.ExhaustRecoverFraction then
+	local recover = cfg.ExhaustRecoverFraction + (self.Player:GetAttribute("ExhaustRecoverBonus") or 0)
+	if self.Exhausted and self.Current >= self.Max * recover then
 		self.Exhausted = false
 	end
 
