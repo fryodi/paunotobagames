@@ -12,7 +12,6 @@ local PlayerController = {}
 PlayerController.__index = PlayerController
 
 local DEADZONE = 0.1
-local DIAGONAL_THRESHOLD = math.tan(math.pi / 8)
 local MIN_REAL_SPEED = 0.5 -- studs/s: abaixo disso o personagem é considerado parado (não gasta stamina)
 
 function PlayerController.new(config, inputContext, stamina)
