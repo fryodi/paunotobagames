@@ -491,7 +491,12 @@ local function toggle(parent, text, position, value, onChange)
 		setState(not state, true)
 		onChange(state)
 	end)
-	return { Row = row, Set = function(newValue) setState(newValue, false) end }
+	return {
+		Row = row,
+		Set = function(newValue)
+			setState(newValue, false)
+		end,
+	}
 end
 
 local function slider(parent, text, position, value, onChange)
@@ -502,7 +507,8 @@ local function slider(parent, text, position, value, onChange)
 	label.TextColor3 = Theme.Text
 	local track = Theme.block(row, UDim2.new(1, -60, 0, 6), UDim2.new(0, 0, 0, 30), Theme.Track)
 	local fill = Theme.block(track, UDim2.fromScale(value, 1), UDim2.new(), GOLD)
-	local valueLabel = Theme.label(row, tostring(math.floor(value * 100)), UDim2.fromOffset(50, 18), UDim2.new(1, -50, 0, 20), 14)
+	local valueLabel =
+		Theme.label(row, tostring(math.floor(value * 100)), UDim2.fromOffset(50, 18), UDim2.new(1, -50, 0, 20), 14)
 	valueLabel.TextXAlignment = Enum.TextXAlignment.Right
 	valueLabel.TextColor3 = Theme.Muted
 	local function setValue(newValue)
@@ -517,10 +523,14 @@ local function slider(parent, text, position, value, onChange)
 	click.Text = ""
 	click.Parent = row
 	click.InputBegan:Connect(function(input)
-		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+		if
+			input.UserInputType ~= Enum.UserInputType.MouseButton1
+			and input.UserInputType ~= Enum.UserInputType.Touch
+		then
 			return
 		end
-		local ratio = math.clamp((input.Position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+		local ratio =
+			math.clamp((input.Position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
 		setValue(ratio)
 		onChange(ratio)
 	end)
@@ -646,9 +656,15 @@ function MainMenu:_build()
 	}
 	self.NavButtons = {}
 	for index, entry in ipairs(entries) do
-		local target = button(nav, entry.Text, UDim2.fromOffset(272, 56), UDim2.fromOffset(0, (index - 1) * 72), function()
-			self:_onNav(entry.Id)
-		end)
+		local target = button(
+			nav,
+			entry.Text,
+			UDim2.fromOffset(272, 56),
+			UDim2.fromOffset(0, (index - 1) * 72),
+			function()
+				self:_onNav(entry.Id)
+			end
+		)
 		local icon = Instance.new("ImageLabel")
 		icon.Name = "Icon"
 		icon.Size = UDim2.fromOffset(22, 22)
@@ -725,8 +741,13 @@ function MainMenu:_buildMainView(parent)
 	local xpTrack = Theme.block(profile, UDim2.fromOffset(250, 8), UDim2.fromOffset(276, 168), Theme.Track)
 	local xpFill = Theme.block(xpTrack, UDim2.fromScale(0, 1), UDim2.new(), GOLD)
 	self.XpFill = xpFill
-	local lore = Theme.label(profile, "Um jovem marcado por um passado sombrio,\ne um futuro incerto.",
-		UDim2.new(1, -40, 0, 50), UDim2.fromOffset(20, 246), 14)
+	local lore = Theme.label(
+		profile,
+		"Um jovem marcado por um passado sombrio,\ne um futuro incerto.",
+		UDim2.new(1, -40, 0, 50),
+		UDim2.fromOffset(20, 246),
+		14
+	)
 	lore.TextColor3 = Theme.Stone
 	lore.Font = Enum.Font.Garamond
 
@@ -769,7 +790,13 @@ function MainMenu:_buildMainView(parent)
 	skinName.TextXAlignment = Enum.TextXAlignment.Left
 	skinName.TextColor3 = Theme.Text
 	self.SkinName = skinName
-	local skinDesc = Theme.label(skinPanel, "Monte sua aparência na aba Skin.", UDim2.new(1, -110, 0, 40), UDim2.fromOffset(94, 68), 12)
+	local skinDesc = Theme.label(
+		skinPanel,
+		"Monte sua aparência na aba Skin.",
+		UDim2.new(1, -110, 0, 40),
+		UDim2.fromOffset(94, 68),
+		12
+	)
 	skinDesc.TextWrapped = true
 	skinDesc.TextXAlignment = Enum.TextXAlignment.Left
 	skinDesc.TextColor3 = Theme.Muted
@@ -782,8 +809,13 @@ function MainMenu:_buildMainView(parent)
 
 	-- lore inferior
 	local bottom = panel(view, UDim2.fromOffset(600, 92), UDim2.fromOffset(0, 460))
-	local bottomText = Theme.label(bottom, "Um jovem marcado por um passado sombrio, e um futuro incerto.",
-		UDim2.new(1, -30, 1, 0), UDim2.fromOffset(15, 0), 15)
+	local bottomText = Theme.label(
+		bottom,
+		"Um jovem marcado por um passado sombrio, e um futuro incerto.",
+		UDim2.new(1, -30, 1, 0),
+		UDim2.fromOffset(15, 0),
+		15
+	)
 	bottomText.Font = Enum.Font.Garamond
 	bottomText.TextColor3 = Theme.Muted
 	return view
@@ -803,22 +835,46 @@ function MainMenu:_buildConfigView(parent)
 		label.TextColor3 = GOLD
 	end
 	section("GRÁFICOS", 46)
-	self.ConfigControls.Graphics = toggle(card, "Modo leve (celulares fracos)", UDim2.fromOffset(20, 72), self.Settings.Graphics == "Light", function(value)
-		self:_click()
-		self:_saveSettings({ Graphics = value and "Light" or "Normal" })
-	end)
+	self.ConfigControls.Graphics = toggle(
+		card,
+		"Modo leve (celulares fracos)",
+		UDim2.fromOffset(20, 72),
+		self.Settings.Graphics == "Light",
+		function(value)
+			self:_click()
+			self:_saveSettings({ Graphics = value and "Light" or "Normal" })
+		end
+	)
 	section("SOM", 126)
-	self.ConfigControls.MasterVolume = slider(card, "Volume geral", UDim2.fromOffset(20, 152), self.Settings.MasterVolume, function(value)
-		self:_saveSettings({ MasterVolume = value })
-	end)
-	self.ConfigControls.MobsVolume = slider(card, "Som dos mobs", UDim2.fromOffset(20, 204), self.Settings.MobsVolume, function(value)
-		self:_saveSettings({ MobsVolume = value })
-	end)
+	self.ConfigControls.MasterVolume = slider(
+		card,
+		"Volume geral",
+		UDim2.fromOffset(20, 152),
+		self.Settings.MasterVolume,
+		function(value)
+			self:_saveSettings({ MasterVolume = value })
+		end
+	)
+	self.ConfigControls.MobsVolume = slider(
+		card,
+		"Som dos mobs",
+		UDim2.fromOffset(20, 204),
+		self.Settings.MobsVolume,
+		function(value)
+			self:_saveSettings({ MobsVolume = value })
+		end
+	)
 	section("ACESSIBILIDADE", 262)
-	self.ConfigControls.HideNicknames = toggle(card, "Esconder apelidos dos jogadores", UDim2.fromOffset(20, 288), self.Settings.HideNicknames, function(value)
-		self:_click()
-		self:_saveSettings({ HideNicknames = value })
-	end)
+	self.ConfigControls.HideNicknames = toggle(
+		card,
+		"Esconder apelidos dos jogadores",
+		UDim2.fromOffset(20, 288),
+		self.Settings.HideNicknames,
+		function(value)
+			self:_click()
+			self:_saveSettings({ HideNicknames = value })
+		end
+	)
 	button(card, "Voltar", UDim2.fromOffset(150, 44), UDim2.fromOffset(20, 480), function()
 		self:_switchTab("Main")
 	end)
@@ -877,39 +933,43 @@ function MainMenu:_skinOptions()
 	-- a prévia grande acompanha a escolha atual em todas as telas da aba Skin
 	self:_previewSkin()
 
-	if not self.Category then
-		-- antes da personalizacao: escolha de genero (uma vez so)
-		if not self.SkinChoice.Gender then
-			self:_genderChoices()
-			return
-		end
-		local categories = {
-			{ Id = "Pele", Tip = "Tom de pele" },
-			{ Id = "Cabelo", Tip = "Estilo e cor" },
-			{ Id = "Camisa", Tip = "Cor da camisa" },
-			{ Id = "Calça", Tip = "Cor da calça" },
-		}
-		for index, entry in ipairs(categories) do
-			local target = button(column, entry.Id, UDim2.fromOffset(280, 52), UDim2.fromOffset(0, (index - 1) * 64), function()
+	-- Direciona direto para personalizacao de skin (sem obrigacao de escolha de genero)
+	local categories = {
+		{ Id = "Pele", Tip = "Tom de pele" },
+		{ Id = "Cabelo", Tip = "Estilo e cor" },
+		{ Id = "Camisa", Tip = "Cor da camisa" },
+		{ Id = "Calça", Tip = "Cor da calça" },
+	}
+	for index, entry in ipairs(categories) do
+		local target = button(
+			column,
+			entry.Id,
+			UDim2.fromOffset(280, 52),
+			UDim2.fromOffset(0, (index - 1) * 64),
+			function()
 				self:_click()
 				self.Category = entry.Id
 				self:_skinOptions()
-			end)
-			local tip = Theme.label(target, entry.Tip, UDim2.new(1, -20, 0, 16), UDim2.new(0, 0, 1, -18), 11)
-			tip.TextColor3 = Theme.Muted
-		end
-		local genderLabel = Theme.label(column, "Genero: " .. tostring(self.SkinChoice.Gender),
-			UDim2.fromOffset(280, 18), UDim2.fromOffset(0, 262), 13)
-		genderLabel.TextXAlignment = Enum.TextXAlignment.Left
-		genderLabel.TextColor3 = GOLD
-		local locked = Theme.label(column, "Escolha unica: nao pode ser alterada depois.",
-			UDim2.fromOffset(280, 18), UDim2.fromOffset(0, 282), 12)
-		locked.TextXAlignment = Enum.TextXAlignment.Left
-		locked.TextColor3 = Theme.Muted
-		return
+			end
+		)
+		local tip = Theme.label(target, entry.Tip, UDim2.new(1, -20, 0, 16), UDim2.new(0, 0, 1, -18), 11)
+		tip.TextColor3 = Theme.Muted
 	end
+	local genderLabel = Theme.label(
+		column,
+		"Genero: " .. tostring(self.SkinChoice.Gender or "N/A"),
+		UDim2.fromOffset(280, 18),
+		UDim2.fromOffset(0, 262),
+		13
+	)
+	genderLabel.TextXAlignment = Enum.TextXAlignment.Left
+	genderLabel.TextColor3 = GOLD
+	local locked =
+		Theme.label(column, "Estilo disponivel para futuro.", UDim2.fromOffset(280, 18), UDim2.fromOffset(0, 282), 12)
+	locked.TextXAlignment = Enum.TextXAlignment.Left
+	locked.TextColor3 = Theme.Muted
 
-	local back = button(column, "← " .. self.Category, UDim2.fromOffset(280, 40), UDim2.new(), function()
+	local back = button(column, "← " .. (self.Category or "Skin"), UDim2.fromOffset(280, 40), UDim2.new(), function()
 		self:_click()
 		self.Category = nil
 		self:_skinOptions()
@@ -921,27 +981,38 @@ function MainMenu:_skinOptions()
 		for index, item in ipairs(list) do
 			local col = (index - 1) % 6
 			local row = (index - 1) // 6
-			local frame = swatch(column, getColor(item), UDim2.fromOffset(38, 38), isSelected(index),
-				function()
-					self:_click()
-					onPick(index, frame)
-				end)
+			local frame = swatch(column, getColor(item), UDim2.fromOffset(38, 38), isSelected(index), function()
+				self:_click()
+				onPick(index, frame)
+			end)
 			frame.Position = UDim2.fromOffset(2 + col * 48, startRow + row * 48)
 		end
 	end
 
 	if self.Category == "Pele" then
-		grid(options.Tones, function(item) return item.S end, function(index) return index == self.SkinChoice.Tone end, function(index)
+		grid(options.Tones, function(item)
+			return item.S
+		end, function(index)
+			return index == self.SkinChoice.Tone
+		end, function(index)
 			self.SkinChoice.Tone = index
 			self:_skinOptions()
 		end, 56)
 	elseif self.Category == "Camisa" then
-		grid(options.ShirtColors, function(item) return item.T end, function(index) return index == self.SkinChoice.Shirt end, function(index)
+		grid(options.ShirtColors, function(item)
+			return item.T
+		end, function(index)
+			return index == self.SkinChoice.Shirt
+		end, function(index)
 			self.SkinChoice.Shirt = index
 			self:_skinOptions()
 		end, 56)
 	elseif self.Category == "Calça" then
-		grid(options.PantsColors, function(item) return item.P end, function(index) return index == self.SkinChoice.Pants end, function(index)
+		grid(options.PantsColors, function(item)
+			return item.P
+		end, function(index)
+			return index == self.SkinChoice.Pants
+		end, function(index)
 			self.SkinChoice.Pants = index
 			self:_skinOptions()
 		end, 56)
@@ -951,11 +1022,17 @@ function MainMenu:_skinOptions()
 		title.TextColor3 = GOLD
 		for index, style in ipairs(options.HairStyles) do
 			local selected = style.Id == self.SkinChoice.HairStyle
-			local target = button(column, style.Name, UDim2.fromOffset(132, 34), UDim2.fromOffset(((index - 1) % 2) * 144, 68 + ((index - 1) // 2) * 42), function()
-				self:_click()
-				self.SkinChoice.HairStyle = style.Id
-				self:_skinOptions()
-			end)
+			local target = button(
+				column,
+				style.Name,
+				UDim2.fromOffset(132, 34),
+				UDim2.fromOffset(((index - 1) % 2) * 144, 68 + ((index - 1) // 2) * 42),
+				function()
+					self:_click()
+					self.SkinChoice.HairStyle = style.Id
+					self:_skinOptions()
+				end
+			)
 			target.TextSize = 14
 			if selected then
 				target.BackgroundColor3 = GOLD
@@ -967,7 +1044,11 @@ function MainMenu:_skinOptions()
 		local colorTitle = Theme.label(column, "COR", UDim2.fromOffset(280, 16), UDim2.fromOffset(0, colorY), 12)
 		colorTitle.TextXAlignment = Enum.TextXAlignment.Left
 		colorTitle.TextColor3 = GOLD
-		grid(options.HairColors, function(item) return item.H end, function(index) return index == self.SkinChoice.HairColor end, function(index)
+		grid(options.HairColors, function(item)
+			return item.H
+		end, function(index)
+			return index == self.SkinChoice.HairColor
+		end, function(index)
 			self.SkinChoice.HairColor = index
 			self:_skinOptions()
 		end, colorY + 22)
@@ -1001,8 +1082,13 @@ function MainMenu:_genderChoices()
 	local tip = Theme.label(female, "EM BREVE", UDim2.new(1, -18, 0, 14), UDim2.new(0, 0, 1, -18), 11)
 	tip.TextXAlignment = Enum.TextXAlignment.Right
 	tip.TextColor3 = Theme.Muted
-	local note = Theme.label(column, "Escolha uma vez: depois de confirmar,\nnao sera possivel trocar o genero.",
-		UDim2.fromOffset(280, 44), UDim2.fromOffset(0, 176), 12)
+	local note = Theme.label(
+		column,
+		"Escolha uma vez: depois de confirmar,\nnao sera possivel trocar o genero.",
+		UDim2.fromOffset(280, 44),
+		UDim2.fromOffset(0, 176),
+		12
+	)
 	note.TextYAlignment = Enum.TextYAlignment.Top
 	note.TextXAlignment = Enum.TextXAlignment.Left
 	note.TextColor3 = Theme.Muted
@@ -1309,10 +1395,10 @@ function MainMenu:_refresh(name, level)
 		self.PortraitHint.Text = ""
 		self.SkinName.Text = "Aparência salva"
 	else
-		self.Portrait.ImageContent = Content.none
-		self.SkinPreview.ImageContent = Content.none
-		self.PortraitHint.Text = "N/A"
-		self.SkinName.Text = "Nenhuma"
+		-- Mostra a preview da skin atual mesmo antes da confirmacao
+		self:_previewSkin()
+		self.PortraitHint.Text = "Prévia da sua aparência"
+		self.SkinName.Text = "Aparência atual"
 	end
 
 	local health = started and self.Player:GetAttribute("ProfileHealth") or nil

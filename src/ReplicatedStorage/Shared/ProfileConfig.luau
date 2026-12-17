@@ -134,7 +134,7 @@ function ProfileConfig.BuildSkin(choice)
 	local look = {
 		HasHair = true,
 		HairStyle = skin.HairStyle or "Curto",
-		Gender = skin.Gender,
+		Gender = skin.Gender or "Masculino", -- valor default se nao especificado
 		HasOutfit = true,
 		HasPants = true,
 		HasBoots = true,
