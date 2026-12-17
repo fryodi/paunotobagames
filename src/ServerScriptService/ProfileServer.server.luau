@@ -17,6 +17,9 @@ local store = DataStoreService:GetDataStore(STORE_NAME, SCOPE)
 local profiles = {}
 local assigned = setmetatable({}, { __mode = "k" })
 local saving = {}
+local dirty = {}
+local loadFailed = {}
+local lastSaveRequest = {}
 
 -- Remotes ---------------------------------------------------------------------
 local folder = ReplicatedStorage:FindFirstChild("Profile")
@@ -105,18 +108,42 @@ end
 
 local function save(player)
 	local profile = profiles[player]
-	if not profile or saving[player] then
+	if not profile or loadFailed[player] then
+		return
+	end
+	dirty[player] = copy(profile)
+	if saving[player] then
 		return
 	end
 	saving[player] = true
 	task.spawn(function()
-		local ok, err = pcall(function()
-			store:SetAsync("User_" .. player.UserId, profile, { player.UserId })
-		end)
-		saving[player] = nil
-		if not ok then
-			warn("[Perfil] não salvou " .. player.Name .. ": " .. tostring(err))
+		while dirty[player] do
+			local snapshot = dirty[player]
+			dirty[player] = nil
+			local ok, err
+			for attempt = 1, 3 do
+				ok, err = pcall(function()
+					store:UpdateAsync("User_" .. player.UserId, function(old)
+						local merged = type(old) == "table" and copy(old) or {}
+						for key, value in pairs(snapshot) do
+							merged[key] = value
+						end
+						return merged
+					end, { player.UserId })
+				end)
+				if ok then
+					break
+				end
+				task.wait(attempt)
+			end
+			if not ok then
+				warn("[Perfil] não salvou " .. player.Name .. ": " .. tostring(err))
+				-- Mantém a alteração mais recente para nova tentativa ou encerramento.
+				dirty[player] = dirty[player] or snapshot
+				break
+			end
 		end
+		saving[player] = nil
 	end)
 end
 
@@ -125,6 +152,7 @@ local function load(player)
 		return store:GetAsync("User_" .. player.UserId)
 	end)
 	local profile
+	loadFailed[player] = not ok
 	if ok and type(data) == "table" then
 		profile = copy(ProfileConfig.Defaults)
 		for key, value in pairs(data) do
@@ -137,8 +165,12 @@ local function load(player)
 			warn("[Perfil] DataStore indisponível para " .. player.Name .. "; usando perfil da sessão.")
 		end
 	end
+	if player.Parent ~= Players then
+		return
+	end
 	profiles[player] = profile
 	publish(player)
+	player:SetAttribute("ProfileReady", true)
 	ReadyRemote:FireClient(player, {
 		Name = profile.Name,
 		Level = profile.Level,
@@ -221,6 +253,11 @@ SaveRemote.OnServerEvent:Connect(function(player, patch)
 	if not profile or type(patch) ~= "table" then
 		return
 	end
+	local now = os.clock()
+	if lastSaveRequest[player] and now - lastSaveRequest[player] < 0.25 then
+		return
+	end
+	lastSaveRequest[player] = now
 	if patch.Skin ~= nil then
 		profile.Skin = mergeSkin(profile.Skin, patch.Skin)
 		profile.Created = true
@@ -244,12 +281,13 @@ SaveRemote.OnServerEvent:Connect(function(player, patch)
 		end
 	end
 	publish(player)
+	player:SetAttribute("ProfileSaveRevision", (player:GetAttribute("ProfileSaveRevision") or 0) + 1)
 	save(player)
 end)
 
 PlayRemote.OnServerEvent:Connect(function(player)
 	local profile = profiles[player]
-	if not profile then
+	if not profile or player:GetAttribute("InMenu") ~= true then
 		return
 	end
 	if not profile.Started then
@@ -287,11 +325,15 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	save(player)
 	profiles[player] = nil
+	lastSaveRequest[player] = nil
 end)
 
 game:BindToClose(function()
 	for player in pairs(profiles) do
 		save(player)
 	end
-	task.wait(1)
+	local deadline = os.clock() + 25
+	repeat
+		task.wait(0.1)
+	until next(saving) == nil or os.clock() >= deadline
 end)

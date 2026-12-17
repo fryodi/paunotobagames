@@ -15,6 +15,7 @@ SpriteRenderer.__index = SpriteRenderer
 
 function SpriteRenderer.new(sheet, characterConfig, studsPerPixel)
 	local frameW, frameH = characterConfig.FrameWidth, characterConfig.FrameHeight
+	studsPerPixel = characterConfig.StudsPerPixel or studsPerPixel
 	local widthStuds, heightStuds = frameW * studsPerPixel, frameH * studsPerPixel
 
 	local holder = workspace:FindFirstChild("ClientSprites")
@@ -77,8 +78,27 @@ function SpriteRenderer.new(sheet, characterConfig, studsPerPixel)
 	}, SpriteRenderer)
 end
 
+local function releaseSheet(sheet)
+	if not sheet then
+		return
+	end
+	local released = {}
+	local function release(image)
+		if image and not released[image] then
+			released[image] = true
+			image:Destroy()
+		end
+	end
+	for _, image in pairs(sheet.Images or {}) do
+		release(image)
+	end
+	release(sheet.Image)
+	release(sheet.ArmedImage)
+end
+
 -- Troca a spritesheet sem recriar o renderer (troca de aparencia/skin em jogo).
 function SpriteRenderer:SetSheet(sheet)
+	local previous = self.Sheet
 	self.Sheet = sheet
 	self.Label.ImageContent = Content.fromObject(sheet.Image)
 	self.ArmedLabel.ImageContent = Content.fromObject(sheet.ArmedImage)
@@ -87,6 +107,15 @@ function SpriteRenderer:SetSheet(sheet)
 	self._armed = false
 	self.Label.Visible = true
 	self.ArmedLabel.Visible = false
+	if previous ~= sheet then
+		releaseSheet(previous)
+	end
+end
+
+function SpriteRenderer:Destroy()
+	self.Part:Destroy()
+	releaseSheet(self.Sheet)
+	self.Sheet = nil
 end
 
 function SpriteRenderer:SetVisible(visible)
