@@ -65,17 +65,19 @@ function SpriteAnimator:_accepts(animation)
 		return true
 	end
 	-- prioridade menor so entra quando a animacao atual terminou
-	return self:IsFinished()
+	local current = self.Clips[self.Animation]
+	return (current ~= nil and current.Durations == nil) or self:IsFinished()
 end
 
 -- Retorna o indice (0-based) do quadro atual.
 function SpriteAnimator:Update(dt, animation, animationTime, speedMultiplier)
 	if not self:_accepts(animation) then
 		animation = self.Animation
+		animationTime = self.Time
 	end
 	local clip = self.Clips[animation]
 	if not clip then
-		return self.Frame
+		return self.Frame, self.Animation
 	end
 
 	if clip.Durations then
@@ -93,7 +95,7 @@ function SpriteAnimator:Update(dt, animation, animationTime, speedMultiplier)
 		end
 		self.Animation, self.Frame, self.Timer = animation, frame, 0
 		self.Time = (self.Time or 0) + dt
-		return frame
+		return frame, self.Animation
 	end
 
 	if animation ~= self.Animation then
@@ -117,7 +119,7 @@ function SpriteAnimator:Update(dt, animation, animationTime, speedMultiplier)
 		self.Timer -= step
 		self.Frame = (self.Frame + 1) % clip.Frames
 	end
-	return self.Frame
+	return self.Frame, self.Animation
 end
 
 return SpriteAnimator

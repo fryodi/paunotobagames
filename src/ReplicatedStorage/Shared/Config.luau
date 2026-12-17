@@ -38,6 +38,8 @@ Config.Camera = {
 }
 
 Config.Character = {
+	-- Ativar somente com as oito direções presentes no atlas do protagonista.
+	EightDirectionsEnabled = false,
 	WalkSpeed = 7, -- studs/s (~3,5 tiles/s)
 	RunSpeed = 12, -- studs/s (~6 tiles/s)
 	FrameWidth = 16, -- px por quadro do sprite
@@ -49,17 +51,17 @@ Config.Character = {
 		Attack = { Frames = 5, Durations = { 0.06, 0.06, 0.08, 0.10, 0.06 } },
 		-- Soco forte sem espada: mesma duracao do ataque pesado do CombatConfig (0,88 s)
 		AttackHeavy = { Frames = 7, Durations = { 0.12, 0.10, 0.14, 0.08, 0.10, 0.16, 0.18 } },
-		-- Passada contínua: 60 quadros a 60 fps = 1 ciclo por segundo (movimento liso de verdade)
-		Walk = { Frames = 60, Fps = 60 },
-		Run = { Frames = 30, Fps = 60 },
+		-- Oito poses distintas por ciclo para caminhada e corrida.
+		Walk = { Frames = 8, Fps = 8 },
+		Run = { Frames = 8, Fps = 16 },
 		-- Rolamento: 10 quadros com durações próprias que somam Config.Roll.Duration (1,5 s)
 		Roll = { Frames = 8, Durations = { 0.12, 0.15, 0.18, 0.18, 0.18, 0.18, 0.23, 0.28 } },
 		-- Coleta: agacha, toca na espada, levanta a mão com brilho e dá um pulinho (1,10 s)
 		Pickup = { Frames = 5, Durations = { 0.20, 0.25, 0.30, 0.20, 0.15 } },
 		-- Com a espada equipada (botão 1)
 		IdleSword = { Frames = 2, Fps = 1.5 },
-		WalkSword = { Frames = 60, Fps = 60 },
-		RunSword = { Frames = 30, Fps = 60 },
+		WalkSword = { Frames = 8, Fps = 8 },
+		RunSword = { Frames = 8, Fps = 16 },
 		AttackSword = { Frames = 8, Durations = { 0.03, 0.04, 0.04, 0.04, 0.05, 0.05, 0.05, 0.06 } },
 		AttackSwordHeavy = {
 			Frames = 16,

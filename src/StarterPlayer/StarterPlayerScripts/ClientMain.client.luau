@@ -638,9 +638,9 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 		if hidden then
 			spriteRenderer:SetVisible(false)
 		else
-			local frame = animator:Update(animDt, animation, animationTime, speedMul)
+			local frame, animacaoAtiva = animator:Update(animDt, animation, animationTime, speedMul)
 			spriteRenderer:SetVisible(true)
-			spriteRenderer:Render(foot, cameraController, animation, state.Facing, frame)
+			spriteRenderer:Render(foot, cameraController, animacaoAtiva, state.Facing, frame)
 		end
 	end
 end)

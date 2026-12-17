@@ -247,7 +247,8 @@ SaveRemote.OnServerEvent:Connect(function(player, patch)
 	save(player)
 end)
 
-PlayRemote.OnServerEvent:Connect(function(player)	local profile = profiles[player]
+PlayRemote.OnServerEvent:Connect(function(player)
+	local profile = profiles[player]
 	if not profile then
 		return
 	end

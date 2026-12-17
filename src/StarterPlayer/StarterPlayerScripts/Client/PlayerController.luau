@@ -13,6 +13,7 @@ PlayerController.__index = PlayerController
 
 local DEADZONE = 0.1
 local AXIS_TIE = 0.05
+local DIAGONAL_THRESHOLD = math.tan(math.pi / 8)
 local MIN_REAL_SPEED = 0.5 -- studs/s: abaixo disso o personagem é considerado parado (não gasta stamina)
 
 function PlayerController.new(config, inputContext, stamina)
@@ -104,6 +105,10 @@ local FACING_VECTOR = {
 	Up = Vector3.new(0, 0, -1),
 	Left = Vector3.new(-1, 0, 0),
 	Right = Vector3.new(1, 0, 0),
+	UpRight = Vector3.new(1, 0, -1).Unit,
+	UpLeft = Vector3.new(-1, 0, -1).Unit,
+	DownRight = Vector3.new(1, 0, 1).Unit,
+	DownLeft = Vector3.new(-1, 0, 1).Unit,
 }
 
 -- Trava o movimento enquanto uma interface (menu de espólio) está aberta, sem mexer na animação.
@@ -330,20 +335,11 @@ function PlayerController:Update(dt)
 	}
 end
 
--- Escolhe uma das 4 direções do sprite. Na diagonal mantém a direção atual se ela ainda for válida.
+-- Oito setores mantêm a direção visual coerente com a movimentação.
 function PlayerController:_resolveFacing(move)
-	local ax, ay = math.abs(move.X), math.abs(move.Y)
-	if ax > ay + AXIS_TIE then
-		return move.X > 0 and "Right" or "Left"
-	elseif ay > ax + AXIS_TIE then
-		return move.Y > 0 and "Up" or "Down"
-	end
-	local horizontal = move.X > 0 and "Right" or "Left"
-	local vertical = move.Y > 0 and "Up" or "Down"
-	if self.Facing == horizontal or self.Facing == vertical then
-		return self.Facing
-	end
-	return vertical
+	local angle = math.atan2(move.Y, move.X)
+	local sector = math.floor((angle + math.pi / 8) / (math.pi / 4)) % 8
+	return ({ "Right", "UpRight", "Up", "UpLeft", "Left", "DownLeft", "Down", "DownRight" })[sector + 1]
 end
 
 return PlayerController

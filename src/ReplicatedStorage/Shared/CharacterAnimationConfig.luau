@@ -22,8 +22,11 @@ CharacterAnimationConfig.Clips = Config.Character.Clips
 
 CharacterAnimationConfig.Priority = {
 	Idle = 0,
+	IdleSword = 0,
 	Walk = 1,
+	WalkSword = 1,
 	Run = 2,
+	RunSword = 2,
 	Pickup = 4,
 	Roll = 5,
 	Hurt = 5,

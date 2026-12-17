@@ -420,3 +420,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - `WorldGenerator` integra `WorldGenerator.generateHell(seed)` no pipeline; `ArchipelagoBuilder` não cria mais o antigo `addHell()` (marcado LEGACY); `HellService` aceita apenas marcadores dentro do Hell gerado (`GeneratedBy = HellGenerator`) para impedir uso de marcadores legados.
 - Verificação local: `stylua` + `selene` = 0 errors / 0 warnings nos arquivos tocados; `rojo build backend.project.json` OK; simulação de lógica em Lune com 7 seeds (1, 173, 42, 9999, 123456, 777 determinística, 778) validou sub-regiões, rios, abismos, fortalezas, rotas sem estruturas, pontes, nivelamento, marcadores e orçamento (~2,3k instâncias por dimensão, limite 50k).
 - Pendente de Studio/Play: reiniciar Studio para carregar o plugin MCP, gerar `Workspace.Hell`, rodar `WorldSetup.setupHellMarkers()` e testar em Play (morte 5x, teleporte, fuga e retorno). Se o lugar salvo ainda tiver `Workspace.Arquipelago/Inferno` legado, remover essa pasta antes de gerar para evitar sobreposição visual/zonas antigas (o gerador avisa mas não apaga conteúdo existente).
+
+### Validação do Inferno em 17/12
+
+- Restauradas as funções de lava e a configuração de marcadores que estavam ausentes nas versões integradas. Em Play, a seed 173 gerou 2.289 instâncias e duas rotas, com `EscapeReady=true`, sem os erros anteriores em `HellGenerator:27`, `HellGenerator:840` e `HellBoot:45`.
+- A confirmação de `HellReturn` ainda falhou no início do Play. A entrada e a fuga não foram revalidadas. Investigar a inicialização do abrigo de Valemir e restaurar o contrato completo do `HellService` antes de considerar o Inferno pronto. O DataStore real permaneceu indisponível no Studio.

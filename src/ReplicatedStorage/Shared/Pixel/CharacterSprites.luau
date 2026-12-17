@@ -116,10 +116,7 @@ local FOOT = 29 -- última linha das botas (FeetInsetPx = 2)
 -- UTILITÁRIOS DE LOOK / PALETA
 -- ============================================================
 local function mergeLook(overrides)
-	local look = {}
-	for key, value in pairs(DEFAULT_LOOK) do
-		look[key] = value
-	end
+	local look = table.clone(DEFAULT_LOOK)
 	if overrides then
 		for key, value in pairs(overrides) do
 			look[key] = value
@@ -132,10 +129,7 @@ local function lookPalette(look)
 	if look.HasHair and look.HasOutfit and look.HasPants and look.HasBoots then
 		return PAL
 	end
-	local palette = {}
-	for key, value in pairs(PAL) do
-		palette[key] = value
-	end
+	local palette = table.clone(PAL)
 	if not look.HasHair then
 		palette.H, palette.h, palette.Hm, palette.Hl = PAL.S, PAL.s, PAL.Sd, PAL.S
 	end
@@ -176,53 +170,51 @@ local RIG = {
 
 -- CABEÇA FRENTE (Down) - cabelo bagunçado, franja irregular, olheiras
 local HEAD_DOWN = {
-	"............", -- y=0
-	"....HHHH....", -- y=1  topo cabelo
-	"..HHHHHHHH..", -- y=2
-	".HHHhmHmHHH.", -- y=3  franja irregular com mechas
-	".HHHHHHHHHH.", -- y=4
-	"HHHHHHHHHHHH", -- y=5
-	"HHHHHHHHHHHH", -- y=6
-	"HHSSSSSSSSHH", -- y=7  testa/olhos
-	"HSSESSSSESSH", -- y=8  olhos (E) + olheiras (S)
-	"HSSEMMMSSESH", -- y=9  bochechas com marca (M = EYE_MARK)
-	"HSSSSSSSSSSH", -- y=10
-	".SSSSSSSSSS.", -- y=11 queixo
-	"..SSSSSSSS..", -- y=12
-}
-
--- CABEÇA COSTAS (Up) - nuca cheia, franja caindo na frente
-local HEAD_UP = {
-	"............",
 	"....HHHH....",
-	"..HHHHHHHH..",
-	".HHHHHHHHHH.", -- franja vista de trás
-	".HHHHHHHHHH.",
+	"..HHhhHHHH..",
+	".HHhhHhhHHH.",
+	"HHhHHHHhhHHH",
+	"HhHHHHHHHHhH",
 	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	"HHHHHHHHHHHH",
-	".HHHHHHHHHH.",
-	"..HHHHHHHH..",
+	"HHSHHHHHHSHH",
+	"HSSSHHHHSSSH",
+	"HSSESSSSESSH",
+	"HSSSSSSSSSSH",
+	".SSsSSSSsSS.",
+	"..SSSSSSSS..",
+	"...ssssss...",
 }
 
--- CABEÇA PERFIL (Left) - olhando para esquerda
+local HEAD_UP = {
+	"....HHHH....",
+	"..HHhhHHHH..",
+	".HHhhHhhHHH.",
+	"HHhHHHHhhHHH",
+	"HhHHHHHHHHhH",
+	"HHHHHhHHHHHH",
+	"HHHHHHHHHHHH",
+	"HHHHHHHHHHHH",
+	"HHHHHHHHHHHH",
+	"HHHHHHHHHHHH",
+	".HHHHHHHHHH.",
+	"..HHHHHHHH..",
+	"...HHHHHH...",
+}
+
 local HEAD_LEFT = {
-	"............",
-	".....HHHHH..",
-	"....HHHHHHH.",
-	"...HHhmHHHHH", -- franja lateral
-	"..HHHHHHHHHH",
-	".HHHHHHHHHHH",
+	".....HHHH...",
+	"...HHhhHHH..",
+	"..HHhhHhHHH.",
+	".HHhHHHHhHHH",
 	"HHHHHHHHHHHH",
 	"HHHHHHHHHHHH",
-	"SSSHHHHHHHHH", -- rosto em perfil
-	"SESHHHHHmHHH", -- olho (E) + marca (M)
-	"SESHHHHHmHHH",
-	"SSBHHHHHHHHH", -- B = bochecha/sombra
-	".SSHHHHHHH..",
+	"HSHHHHHHHHHH",
+	"SSSSHHHHHHHH",
+	"SESSSHHHHHHH",
+	"SSSSSSHHHHHH",
+	".SSsSSHHHHH.",
+	"..SSSSHHHH..",
+	"...sssHHH...",
 }
 
 -- CABEÇA SEM CABELO (careca) - para skins sem cabelo
@@ -427,69 +419,52 @@ local HAIR_EXTRAS = {
 -- ============================================================
 
 local function drawTorso(c, x0, x1, top, bottom, look)
+	local main = look.HasOutfit and PAL.T or PAL.S
+	local shade = look.HasOutfit and PAL.t or PAL.s
 	for y = top, bottom do
 		for x = x0, x1 do
-			local shade = x == x1
-			if look.HasOutfit then
-				c:Set(x, y, shade and PAL.t or PAL.T)
-			else
-				c:Set(x, y, shade and PAL.s or PAL.S)
-			end
+			local edge = x == x0 or x == x1 or y == bottom
+			c:Set(x, y, edge and shade or main)
 		end
+	end
+	if bottom - top >= 5 then
+		c:Set(x0 + 1, top + 1, shade)
+		c:Set(x1 - 1, bottom - 1, shade)
 	end
 end
 
--- Braço 2px: manga curta no ombro, pele no resto, mão no fim
 local function drawArm(c, x, top, rows, elbowX, elbowY, far, look)
 	local upper = math.max(2, math.floor(rows / 2))
-	local lower = rows - upper
 	local sleeve = look.HasOutfit and (far and PAL.t or PAL.T) or PAL.S
-	local sleeveShade = look.HasOutfit and (far and PAL.T or PAL.t) or PAL.s
 	local skin = far and PAL.s or PAL.S
-	local skinShade = PAL.s
 	for i = 0, upper - 1 do
 		for dx = 0, 1 do
-			local color
-			if i < 2 then
-				color = (dx == 0) and sleeveShade or sleeve
-			else
-				color = (dx == 0) and skinShade or skin
-			end
-			c:Set(x + dx, top + i, color)
+			c:Set(x + dx, top + i, i < 2 and sleeve or (dx == 0 and PAL.s or skin))
 		end
 	end
 	local ex, ey = x + (elbowX or 0), top + upper + (elbowY or 0)
-	for i = 0, lower - 1 do
-		for dx = 0, 1 do
-			local color = (dx == 0) and skinShade or skin
-			c:Set(ex + dx, ey + i, color)
-		end
+	for i = 0, rows - upper - 1 do
+		c:Set(ex, ey + i, PAL.s)
+		c:Set(ex + 1, ey + i, skin)
 	end
-	return ex, ey + lower - 1
+	return ex, ey + rows - upper - 1
 end
 
--- Perna 3px com joelho articulado e bota nas 2 últimas linhas
 local function drawLeg(c, x, top, bottom, kneeX, far, look)
-	local mid = math.floor((top + bottom) / 2)
-	local thigh = look.HasPants and (far and PAL.p or PAL.P) or (far and PAL.s or PAL.S)
-	local thighShade = look.HasPants and PAL.p or PAL.s
-	for y = top, mid - 1 do
-		for dx = 0, 2 do
-			c:Set(x + dx, y, dx == 2 and thighShade or thigh)
-		end
-	end
-	for y = mid, bottom do
-		local isBoot = y >= bottom - 1
+	local knee = math.floor((top + bottom) / 2)
+	for y = top, bottom do
+		local bent = y >= knee and (kneeX or 0) or 0
+		local boots = look.HasBoots and y >= bottom - 1
 		for dx = 0, 2 do
 			local color
-			if isBoot and look.HasBoots then
-				color = (dx == 0) and PAL.k or PAL.K
+			if boots then
+				color = dx == 0 and PAL.k or PAL.K
 			elseif look.HasPants then
-				color = (dx == 2) and PAL.p or PAL.P
+				color = (far or dx == 2) and PAL.p or PAL.P
 			else
-				color = (dx == 2) and PAL.s or PAL.S
+				color = dx == 2 and PAL.s or PAL.S
 			end
-			c:Set(x + (kneeX or 0) + dx, y, color)
+			c:Set(x + dx + bent, y, color)
 		end
 	end
 end

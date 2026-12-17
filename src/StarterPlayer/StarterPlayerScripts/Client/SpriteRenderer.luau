@@ -101,7 +101,13 @@ function SpriteRenderer:Render(footPosition, basis, animation, direction, frame)
 		self.ArmedLabel.Visible = armed
 		self._offset = nil
 	end
-	local offset = self.Sheet.GetFrameOffset(animation, direction, frame)
+	-- As folhas legadas, como a do cavalo, mantêm quatro direções.
+	local direcaoVisual = direction
+	if not self.Sheet.EightDirections then
+		direcaoVisual = ({ UpRight = "Right", UpLeft = "Left", DownRight = "Right", DownLeft = "Left" })[direction]
+			or direction
+	end
+	local offset = self.Sheet.GetFrameOffset(animation, direcaoVisual, frame)
 	if offset ~= self._offset then
 		self._offset = offset
 		label.ImageRectOffset = offset

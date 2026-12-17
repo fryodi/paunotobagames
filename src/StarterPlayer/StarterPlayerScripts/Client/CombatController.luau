@@ -29,6 +29,10 @@ local FACING_VECTORS = {
 	Up = Vector3.new(0, 0, -1),
 	Left = Vector3.new(-1, 0, 0),
 	Right = Vector3.new(1, 0, 0),
+	UpRight = Vector3.new(1, 0, -1).Unit,
+	UpLeft = Vector3.new(-1, 0, -1).Unit,
+	DownRight = Vector3.new(1, 0, 1).Unit,
+	DownLeft = Vector3.new(-1, 0, 1).Unit,
 }
 
 function CombatController.new(config, inputContext, stamina)
