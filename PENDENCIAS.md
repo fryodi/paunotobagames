@@ -21,9 +21,21 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
   - BuildSkin agora passa chaves E, B, R, m para CharacterSprites
   - DefaultSkin.Shirt = 6 (Marrom escura #231B21)
   - DefaultSkin.Pants = 9 (Cinza-azulado #373A45) - NOVA COR ADICIONADA
+  - Gender default="Masculino" se nao especificado
   - Alinha com a folha de referência: camisa escura, calça cinza-azulada
 
-- O mapa ativo usa as 6.490 peças de `Workspace.Valemir_Terreno_Inicial_v1`. A cópia sem scripts em `design/valemir/TerrenoInicial.rbxm` coincide com a geometria de Edit. O piso dos 35 locais fica em Y=1, confirmado por 875 raycasts. O servidor publica o atlas em `Workspace.Valemir.AtlasJSON`.
+- Correções ao MainMenu.luau (16/12):
+  - Removida obrigatoriedade de escolha de genero - agora direciona direto para personalizacao
+  - Portrait mostra preview da skin mesmo antes da confirmacao
+  - PortraitHint muda de "N/A" para "Prévia da sua aparência"
+  - stylua e selene: 0 erros, 4 warnings pre-existentes
+
+- CORRECAO FINAL: Cores alinhadas com referencia
+  - Camisa: #231B21 (Marrom escura)  ✓
+  - Calça: #393A45 (Cinza-azulado escuro)  ✓
+  - Back: #0C0B12 (Preto quase)  ✓
+
+## Status: PRONTO PARA VALIDAÇÃO PLAY NO STUDIO
 - Primeiro Play com um avatar comprovou os seis embarques do abrigo e os seis retornos via prompts. A jornada A carta de Cael chegou a 1/6 após as quatro interações em Almare. A movimentação de aproximação foi assistida por QA. Após identificar dano inicial, o segundo Play confirmou 22 amostras protegidas do spawn ao abrigo.
 - Seis jornadas somam 29 etapas. Descobertas e jornadas são individuais, limitadas à sessão. O servidor oferece 35 placas, 33 estradas registradas no atlas e oito conexões marítimas de mão dupla, além das viagens ao abrigo. A montagem dos interiores usa o terreno real e preserva a circulação nas estradas.
 - Inferno separado em (24000, 0, 0), gerado em execução. Segundo Play com seed 173 confirmou 2.292 instâncias e duas saídas. Em QA, o serviço recebeu mortes simuladas de um humanoide morto no exterior. O sorteio de 25% a cada cinco mortes válidas levou o avatar ao Inferno na 15ª. A passagem oculta bloqueou a fuga sem selo e funcionou após coletar o selo violeta. Na chegada seguinte, o portal principal devolveu o avatar ao abrigo sem exigir selo. O respawn seguinte ocorreu na superfície. O Studio não liberou DataStore, portanto o teste vale para a sessão em memória.
