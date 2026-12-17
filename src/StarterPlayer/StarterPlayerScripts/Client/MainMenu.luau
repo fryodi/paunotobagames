@@ -1467,13 +1467,15 @@ function MainMenu:_refresh(name, level)
 
 	if created then
 		self:_previewSkin()
-		self.PortraitHint.Text = ""
+		-- Apenas mostrar texto quando skin nao foi confirmada
+		self.PortraitHint.Text = "Aparência salva"
 		self.SkinName.Text = "Aparência salva"
 	else
 		-- Mostra a preview da skin atual mesmo antes da confirmacao
 		self:_previewSkin()
-		self.PortraitHint.Text = "Prévia da sua aparência"
-		self.SkinName.Text = "Aparência atual"
+		-- Preserva N/A como placeholder quando ainda nao foi criado
+		self.PortraitHint.Text = "N/A"
+		self.SkinName.Text = "Nenhuma"
 	end
 
 	local health = started and self.Player:GetAttribute("ProfileHealth") or nil
