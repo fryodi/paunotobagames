@@ -1469,13 +1469,16 @@ function MainMenu:_refresh(name, level)
 		self:_previewSkin()
 		-- Apenas mostrar texto quando skin nao foi confirmada
 		self.PortraitHint.Text = "Aparência salva"
+		self.PortraitHint.Visible = true
 		self.SkinName.Text = "Aparência salva"
 	else
 		-- Mostra a preview da skin atual mesmo antes da confirmacao
 		self:_previewSkin()
-		-- Preserva N/A como placeholder quando ainda nao foi criado
-		self.PortraitHint.Text = "N/A"
-		self.SkinName.Text = "Nenhuma"
+		-- Esconder texto quando preview esta visivel, senao mostrar N/A
+		local hasPreview = self.Portrait and self.Portrait.ImageContent and self.Portrait.ImageContent ~= Content.none
+		self.PortraitHint.Text = hasPreview and "" or "N/A"
+		self.PortraitHint.Visible = not hasPreview
+		self.SkinName.Text = hasPreview and "Aparência atual" or "Nenhuma"
 	end
 
 	local health = started and self.Player:GetAttribute("ProfileHealth") or nil
