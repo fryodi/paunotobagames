@@ -109,7 +109,8 @@ local ARMED_ANIMATIONS = {
 	"DeathSword",
 }
 
-local FRAME_W, FRAME_H = Config.Character.FrameWidth, Config.Character.FrameHeight
+local FRAME_W, FRAME_H = 16, 32
+local OUTPUT_W, OUTPUT_H = 32, 64
 local FOOT = 29 -- última linha das botas (FeetInsetPx = 2)
 
 -- ============================================================
@@ -171,16 +172,16 @@ local RIG = {
 -- CABEÇA FRENTE (Down) - cabelo bagunçado, franja irregular, olheiras
 local HEAD_DOWN = {
 	"....HHHH....",
-	"..HHhhHHHH..",
-	".HHhhHhhHHH.",
-	"HHhHHHHhhHHH",
-	"HhHHHHHHHHhH",
-	"HHHHHHHHHHHH",
+	"..HhhHHhHH..",
+	".HhhHhhHHhH.",
+	"HHhHHHhhHHhH",
+	"HhHHhHHHHHhH",
+	"HHHhHHHHHHHH",
 	"HHSHHHHHHSHH",
 	"HSSSHHHHSSSH",
 	"HSSESSSSESSH",
-	"HSSSSSSSSSSH",
-	".SSsSSSSsSS.",
+	"HSSsSSSSsSSH",
+	".SsSSSSSSsS.",
 	"..SSSSSSSS..",
 	"...ssssss...",
 }
@@ -220,11 +221,11 @@ local HEAD_LEFT = {
 -- Três quartos frontais e traseiros, desenhados separadamente do perfil.
 local HEAD_DOWNLEFT = {
 	"....HHHH....",
-	"..HHhhHHHH..",
-	".HHhhHhhHHH.",
-	"HHhHHHHhhHHH",
-	"HhHHHHHHHHhH",
-	"HHHHHHHHHHHH",
+	"..HhhHHhHH..",
+	".HhhHhhHHhH.",
+	"HHhHHHhhHHhH",
+	"HhHHhHHHHHhH",
+	"HHHhHHHHHHHH",
 	"HSHHHHHHHHHH",
 	"SSSSHHHHHHHH",
 	"SESSSSESHHHH",
@@ -235,11 +236,11 @@ local HEAD_DOWNLEFT = {
 }
 local HEAD_UPLEFT = {
 	"....HHHH....",
-	"..HHhhHHHH..",
-	".HHhhHhhHHH.",
-	"HHhHHHHhhHHH",
-	"HhHHHHHHHHhH",
-	"HHHHHHHHHHHH",
+	"..HhhHHhHH..",
+	".HhhHhhHHhH.",
+	"HHhHHHhhHHhH",
+	"HhHHhHHHHHhH",
+	"HHHhHHHHHHHH",
 	"HHHHHHHHHHHH",
 	"SSHHHHHHHHHH",
 	"SSHHHHHHHHHH",
@@ -462,6 +463,10 @@ local function drawTorso(c, x0, x1, top, bottom, look)
 	if bottom - top >= 5 then
 		c:Set(x0 + 1, top + 1, shade)
 		c:Set(x1 - 1, bottom - 1, shade)
+		if look.HasOutfit then
+			c:Set(x0 + 1, top + 4, shade)
+			c:Set(x1 - 1, top + 3, shade)
+		end
 	end
 end
 
@@ -515,7 +520,8 @@ local function drawHead(c, look, x, y, dir)
 	end
 	c:Stamp(template, x, y, PAL)
 	if look.HasHair and style ~= "Raspado" and HAIR_EXTRAS[style] then
-		for _, pixel in ipairs(HAIR_EXTRAS[style][dir] or {}) do
+		local extraDirection = ({ DownLeft = "Down", UpLeft = "Up" })[dir] or dir
+		for _, pixel in ipairs(HAIR_EXTRAS[style][extraDirection] or {}) do
 			c:Set(x + pixel[1], y + pixel[2], PAL.H)
 		end
 	end
@@ -524,16 +530,19 @@ end
 -- Espada na mão
 local function drawSword(c, hx, hy, dx, dy, length)
 	length = length or 7
+	local function paint(x, y, color)
+		c:Set(math.clamp(math.round(x), 1, FRAME_W - 2), math.clamp(math.round(y), 1, FRAME_H - 3), color)
+	end
 	local px, py = -dy, dx
-	c:Set(hx - dx, hy - dy, PAL.W)
-	c:Set(hx - dx * 2, hy - dy * 2, PAL.G)
-	c:Set(hx + px, hy + py, PAL.G)
-	c:Set(hx - px, hy - py, PAL.G)
-	for i = 2, length do
-		local x, y = hx + math.round(dx * i), hy + math.round(dy * i)
-		local tip = i >= length - 1
-		c:Set(x, y, tip and PAL.L or PAL.M)
-		c:Set(x + px, y + py, tip and PAL.M or PAL.D)
+	paint(hx - dx, hy - dy, PAL.W)
+	paint(hx + px, hy + py, PAL.G)
+	paint(hx - px, hy - py, PAL.G)
+	for i = 1, length do
+		local x, y = hx + dx * i, hy + dy * i
+		paint(x, y, i >= length - 1 and PAL.L or PAL.M)
+		if i < length - 1 then
+			paint(x + px, y + py, PAL.D)
+		end
 	end
 end
 
@@ -730,33 +739,20 @@ end
 
 local function renderLying(dir, look, stage)
 	local body = PixelCanvas.new(FRAME_W, FRAME_H)
-	local top = 23 - math.min(stage, 3)
-	local skin = PAL.S
-	local skinShade = PAL.s
-	local pants = look.HasPants and PAL.P or skin
-	local shirt = look.HasOutfit and PAL.T or skin
-	-- pernas e botas a direita
-	body:Fill(11, top + 4, 4, 3, pants)
-	if look.HasBoots then
-		body:Fill(13, top + 5, 2, 2, PAL.K)
+	local top = 22 + math.min(stage, 3)
+	local shirt = look.HasOutfit and PAL.T or PAL.S
+	local pants = look.HasPants and PAL.P or PAL.S
+	local boots = look.HasBoots and PAL.K or pants
+	-- Cabeça lateral e silhueta deitada, apoiadas na mesma linha de base.
+	body:Fill(1, top, 5, 3, look.HasHair and PAL.H or PAL.S)
+	body:Fill(2, top + 2, 4, 3, PAL.S)
+	if dir ~= "Up" and dir ~= "UpLeft" then
+		body:Set(2, top + 3, PAL.EYE)
 	end
-	-- tronco
-	body:Fill(6, top + 3, 6, 4, shirt)
-	-- braço caído
-	body:Fill(4, top + 6, 3, 2, skin)
-	-- cabeça a esquerda
-	if look.HasHair then
-		body:Fill(1, top, 6, 3, PAL.H)
-		body:Set(2, top, PAL.h)
-	end
-	body:Fill(1, top + 2, 7, 5, skin)
-	body:Set(1, top + 6, skinShade)
-	if dir == "Down" then
-		body:Set(3, top + 4, PAL.EYE)
-		body:Set(5, top + 4, PAL.EYE)
-	elseif dir == "Left" then
-		body:Set(2, top + 5, PAL.EYE)
-	end
+	body:Fill(6, top + 2, 5, 3, shirt)
+	body:Fill(5, top + 4, 3, 1, PAL.s)
+	body:Fill(10, top + 3, 4, 2, pants)
+	body:Fill(13, top + 3, 2, 2, boots)
 	return compose(body, nil)
 end
 
@@ -825,8 +821,8 @@ local function renderFrame(dir, pose, look, sword)
 	end
 
 	local body = PixelCanvas.new(FRAME_W, FRAME_H)
-	local bob = pose.bob or 0
-	local lean = pose.lean or 0
+	local bob = math.clamp(pose.bob or 0, -1, 1)
+	local lean = math.clamp(pose.lean or 0, -1, 1)
 	local crouch = pose.crouch or 0
 	local swing = pose.swing or 0
 	local knee = pose.knee or 0
@@ -838,7 +834,7 @@ local function renderFrame(dir, pose, look, sword)
 	local hipY = RIG.HipY - bob + crouch
 	local torsoTop = RIG.TorsoTop - bob + crouch
 	local torsoBottom = RIG.TorsoBottom - bob + crouch
-	local headY = RIG.HeadY - bob + crouch - headBob
+	local headY = math.clamp(RIG.HeadY - bob + crouch - headBob, 1, FRAME_H - RIG.HeadH - 2)
 	local handX, handY
 
 	if dir == "Down" or dir == "Up" or dir == "DownLeft" or dir == "UpLeft" then
@@ -873,7 +869,7 @@ local function renderFrame(dir, pose, look, sword)
 			false,
 			look
 		)
-		drawHead(body, look, RIG.HeadX + lean + ((dir == "DownLeft" or dir == "UpLeft") and -1 or 0), headY, dir)
+		drawHead(body, look, math.clamp(RIG.HeadX + lean, 2, 3), headY, dir)
 	else
 		-- perfil: a passada move as pernas para frente/para tras e a perna que
 		-- avanca sai do chao; sem isso a corrida de lado parecia so deslizar.
@@ -906,7 +902,7 @@ local function renderFrame(dir, pose, look, sword)
 			false,
 			look
 		)
-		drawHead(body, look, 2 + sideLean, headY, "Left")
+		drawHead(body, look, math.clamp(2 + sideLean, 2, 3), headY, "Left")
 	end
 
 	if pose.punch and not sword then
@@ -960,117 +956,134 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 	end
 	local clips = Config.Character.Clips
 
-	local animIndex, dirIndex, armedIndex = {}, {}, {}
-	for i, name in ipairs(ANIMATIONS) do
-		animIndex[name] = i
-	end
-	for i, name in ipairs(ARMED_ANIMATIONS) do
-		armedIndex[name] = i
-	end
+	local dirIndex = {}
 	for i, name in ipairs(DIRECTIONS) do
-		dirIndex[name] = i
+		dirIndex[name] = i - 1
 	end
-
-	local function location(animationIndex, direction)
-		local index = dirIndex[direction] - 1
-		return (animationIndex - 1) * 4 + index % 4, (index >= 4 and 32 or 0)
+	local function drawing(direction)
+		return ({ Right = "Left", DownRight = "DownLeft", UpRight = "UpLeft" })[direction] or direction,
+			direction == "Right" or direction == "DownRight" or direction == "UpRight"
 	end
-	local function directionForDrawing(direction)
-		local mirrored = direction == "Right" or direction == "DownRight" or direction == "UpRight"
-		local drawing = ({ Right = "Left", DownRight = "DownLeft", UpRight = "UpLeft" })[direction] or direction
-		return drawing, mirrored
+	-- Cada animação usa uma imagem própria, mantendo ambas as dimensões abaixo de 1024.
+	local canvases = {}
+	local function createAtlas(name, width)
+		assert(width <= 32, "Animação excede a largura máxima da spritesheet")
+		canvases[name] = PixelCanvas.new(width * OUTPUT_W, #DIRECTIONS * OUTPUT_H)
 	end
-
-	-- Sheet base (desarmado)
-	local sheet = PixelCanvas.new(64 * FRAME_W, #ANIMATIONS * 4 * FRAME_H)
-	for _, anim in ipairs(ANIMATIONS) do
-		local frames = clips[anim].Frames
+	for _, name in ipairs(ANIMATIONS) do
+		local width = clips[name].Frames
+		for extraName, extra in pairs(EXTRA_ANIMATIONS) do
+			if extra.Host == name then
+				width = math.max(width, extra.Start + clips[extraName].Frames)
+			end
+		end
+		createAtlas(name, width)
+	end
+	for _, name in ipairs(ARMED_ANIMATIONS) do
+		local width = clips[name].Frames
+		for _, extra in pairs(ARMED_EXTRA) do
+			if extra.Host == name then
+				width = math.max(width, extra.Start + clips[extra.Pose].Frames)
+			end
+		end
+		createAtlas(name, width)
+	end
+	local function renderNative(direction, pose, sword)
+		local frame = renderFrame(direction, pose, look, sword):Upscaled(2)
+		-- Detalhes em resolução nativa nas peças, sem modificar cores da skin.
+		if not pose.ball and not pose.lying and not pose.kneel and not pose.ride then
+			local top = math.clamp(
+				RIG.HeadY - math.clamp(pose.bob or 0, -1, 1) + (pose.crouch or 0) - (pose.head or 0),
+				1,
+				FRAME_H - RIG.HeadH - 2
+			) * 2
+			local left = math.clamp(RIG.HeadX + math.clamp(pose.lean or 0, -1, 1), 2, 3) * 2
+			if look.HasHair then
+				frame:Set(left + 5, top + 5, PAL.Hl)
+				frame:Set(left + 8, top + 3, PAL.Hm)
+				frame:Set(left + 15, top + 8, PAL.Hm)
+				frame:Set(left + 19, top + 6, PAL.Hl)
+			end
+			if direction ~= "Up" and direction ~= "UpLeft" then
+				frame:Set(left + 9, top + 20, PAL.s)
+				frame:Set(left + 15, top + 21, PAL.s)
+			end
+		end
+		return frame
+	end
+	local function add(name, anim, index, count, direction, sword, start)
+		local drawDir, mirrored = drawing(direction)
+		local pose = poseAt(anim, index)
+		if sword and pose.ball then
+			pose = {}
+		end
+		local frame
+		if anim == "Walk" then
+			frame = renderWalkFrame(drawDir, index, count, look):Upscaled(2)
+		elseif anim == "Run" then
+			frame = renderRunFrame(drawDir, index, count, look, sword):Upscaled(2)
+		else
+			frame = renderNative(drawDir, pose, sword)
+		end
+		canvases[name]:Blit(frame, (start + index) * OUTPUT_W, dirIndex[direction] * OUTPUT_H, mirrored)
+	end
+	for _, name in ipairs(ANIMATIONS) do
 		for _, dir in ipairs(DIRECTIONS) do
-			local row, bank = location(animIndex[anim], dir)
-			local drawDir, mirrored = directionForDrawing(dir)
-			for f = 0, frames - 1 do
-				local frame
-				if anim == "Walk" then
-					frame = renderWalkFrame(drawDir, f, frames, look)
-				elseif anim == "Run" then
-					frame = renderRunFrame(drawDir, f, frames, look, false)
-				else
-					frame = renderFrame(drawDir, poseAt(anim, f), look, false)
-				end
-				sheet:Blit(frame, (bank + f) * FRAME_W, row * FRAME_H, mirrored)
+			for f = 0, clips[name].Frames - 1 do
+				add(name, name, f, clips[name].Frames, dir, false, 0)
 			end
 		end
 	end
-
-	-- Extras na mesma linha da animação hospedeira
-	for extraAnim, layout in pairs(EXTRA_ANIMATIONS) do
-		local frames = clips[extraAnim].Frames
+	for name, extra in pairs(EXTRA_ANIMATIONS) do
 		for _, dir in ipairs(DIRECTIONS) do
-			local row, bank = location(animIndex[layout.Host], dir)
-			local drawDir, mirrored = directionForDrawing(dir)
-			for f = 0, frames - 1 do
-				local frame = renderFrame(drawDir, poseAt(extraAnim, f), look, false)
-				sheet:Blit(frame, (bank + layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
+			for f = 0, clips[name].Frames - 1 do
+				add(extra.Host, name, f, clips[name].Frames, dir, false, extra.Start)
 			end
 		end
 	end
-
-	-- Sheet armado (com espada)
-	local armedSheet = PixelCanvas.new(64 * FRAME_W, #ARMED_ANIMATIONS * 4 * FRAME_H)
-	for _, anim in ipairs(ARMED_ANIMATIONS) do
-		local base = ARMED_BASE[anim] or "Idle"
-		local frames = clips[anim].Frames
+	for _, name in ipairs(ARMED_ANIMATIONS) do
+		local anim = ARMED_BASE[name] or "Idle"
 		for _, dir in ipairs(DIRECTIONS) do
-			local row, bank = location(armedIndex[anim], dir)
-			local drawDir, mirrored = directionForDrawing(dir)
-			for f = 0, frames - 1 do
-				local pose = poseAt(base, f)
-				if pose.ball then
-					pose = {}
-				end
-				local frame = renderFrame(drawDir, pose, look, true)
-				armedSheet:Blit(frame, (bank + f) * FRAME_W, row * FRAME_H, mirrored)
+			for f = 0, clips[name].Frames - 1 do
+				add(name, anim, f, clips[name].Frames, dir, true, 0)
 			end
 		end
 	end
-	-- Extras armados (combo 2/3 e carga) nas colunas livres da linha do ataque.
-	for _, layout in pairs(ARMED_EXTRA) do
-		local frames = clips[layout.Pose].Frames
+	for _, extra in pairs(ARMED_EXTRA) do
 		for _, dir in ipairs(DIRECTIONS) do
-			local row, bank = location(armedIndex[layout.Host], dir)
-			local drawDir, mirrored = directionForDrawing(dir)
-			for f = 0, frames - 1 do
-				local frame = renderFrame(drawDir, poseAt(layout.Pose, f), look, true)
-				armedSheet:Blit(frame, (bank + layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
+			for f = 0, clips[extra.Pose].Frames - 1 do
+				add(extra.Host, extra.Pose, f, clips[extra.Pose].Frames, dir, true, extra.Start)
 			end
 		end
 	end
-
 	if paletteOverrides then
 		for key in pairs(paletteOverrides) do
 			PAL[key] = previous[key]
 		end
 	end
-
+	local images = {}
+	for name, canvas in pairs(canvases) do
+		images[name] = canvas:ToEditableImage()
+	end
+	local function locate(anim)
+		local extra = EXTRA_ANIMATIONS[anim] or ARMED_EXTRA[anim]
+		return extra and extra.Host or anim, extra and extra.Start or 0
+	end
 	return {
 		EightDirections = true,
-		Image = sheet:ToEditableImage(),
-		ArmedImage = armedSheet:ToEditableImage(),
+		Images = images,
+		Image = images.Idle,
+		ArmedImage = images.IdleSword,
 		IsArmed = function(anim)
-			return armedIndex[anim] ~= nil or ARMED_EXTRA[anim] ~= nil
+			return images[anim] ~= nil and ARMED_BASE[anim] ~= nil or ARMED_EXTRA[anim] ~= nil
+		end,
+		GetFrameImage = function(anim)
+			local host = locate(anim)
+			return images[host]
 		end,
 		GetFrameOffset = function(anim, dir, frame)
-			local armedExtra = ARMED_EXTRA[anim]
-			if armedExtra then
-				local row, bank = location(armedIndex[armedExtra.Host], dir)
-				return Vector2.new((bank + armedExtra.Start + frame) * FRAME_W, row * FRAME_H)
-			end
-			local extra = EXTRA_ANIMATIONS[anim]
-			local host = extra and extra.Host or anim
-			local start = extra and extra.Start or 0
-			local index = armedIndex[host] or animIndex[host]
-			local row, bank = location(index, dir)
-			return Vector2.new((bank + start + frame) * FRAME_W, row * FRAME_H)
+			local _, start = locate(anim)
+			return Vector2.new((start + frame) * OUTPUT_W, dirIndex[dir] * OUTPUT_H)
 		end,
 	}
 end

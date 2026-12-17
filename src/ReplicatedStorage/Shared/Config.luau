@@ -40,9 +40,9 @@ Config.Camera = {
 Config.Character = {
 	WalkSpeed = 7, -- studs/s (~3,5 tiles/s)
 	RunSpeed = 12, -- studs/s (~6 tiles/s)
-	FrameWidth = 16, -- px por quadro do sprite
-	FrameHeight = 32,
-	FeetInsetPx = 2, -- linhas transparentes abaixo dos pés dentro do quadro
+	FrameWidth = 32, -- px por quadro do sprite
+	FrameHeight = 64,
+	FeetInsetPx = 4, -- linhas transparentes abaixo dos pés dentro do quadro
 	SpritePixelsPerStud = 32, -- resolução do SurfaceGui (4x o pixel de arte)
 	Clips = {
 		Idle = { Frames = 4, Fps = 4 },

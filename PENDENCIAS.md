@@ -151,10 +151,37 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 - [x] EnemyFamily em atributos (legado EnemyType mantido)
 - [ ] Validação da persistência entre servidores (DataStore indisponível no Studio)
 
-#### Próximos passos:
-1. Validar texturas e avisos na fundação jogável (IDs reais dos tiles aplicados e mapeamento bioma→tile corrigido em `BiomeTerrainGenerator.luau` — antes os decals nunca eram criados)
-2. Revisar `design/world_layout.md` (referência as-built do arquipélago; gaps apontados: `HellReturn` ausente — hoje cai no SpawnLocation — e costura reta entre os 2 biomas de cada ilha)
-3. Validar em Play quando DataStore estiver disponível
+## Status: CORRECOES IMPLEMENTADAS - AGUARDANDO PLAY NO STUDIO
+
+### O que foi implementado (escopo MainMenu + ProfileConfig):
+
+1. **MainMenu.luau**:
+   - Removida obrigatoriedade de escolha de genero - agora direciona direto para personalizacao
+   - Portrait mostra preview da skin mesmo antes da confirmacao
+   - PortraitHint muda de "N/A" para "Prévia da sua aparência"
+
+2. **ProfileConfig.luau**:
+   - BuildSkin agora passa chaves E, B, R, m para CharacterSprites
+   - DefaultSkin.Shirt = 6 (Marrom escura #231B21)
+   - DefaultSkin.Pants = 9 (Cinza-azulado #373A45) - NOVA COR ADICIONADA
+   - Gender default="Masculino" se nao especificado
+   - Alinha com a folha de referencia: camisa escura, calça cinza-azulada
+
+3. **CharacterSprites.luau** (com EightDirections=true):
+   - PALETA base com todas as chaves: E, m, R, B, H, h, T, t, P, p, K, k
+   - 8 direcoes: Down, Up, Left, Right, DownLeft, DownRight, UpLeft, UpRight
+   - Animações: Idle, Walk, Run, Roll, Attack, Pickup, Hurt, Death
+   - Sprites armed com espada
+
+### Lint:
+- stylua: 0 erros
+- selene: 0 erros, 4 warnings pre-existentes
+
+### Próximos passos:
+1. Executar Play no Studio
+2. Validar: menu principal, preview de skin, troca de skin
+3. Verificar: personagem, console, animações
+4. Reportar screenshots e achados
 
 ### Contratos de encontros regionais e Inferno
 

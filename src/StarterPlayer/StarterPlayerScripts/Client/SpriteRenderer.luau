@@ -72,6 +72,7 @@ function SpriteRenderer.new(sheet, characterConfig, studsPerPixel)
 		-- altura do centro do quadro em relacao aos pes (os pes ficam FeetInsetPx acima da borda inferior)
 		CenterAboveFeet = heightStuds / 2 - characterConfig.FeetInsetPx * studsPerPixel,
 		_offset = nil,
+		_frameImage = nil,
 		_armed = false,
 	}, SpriteRenderer)
 end
@@ -82,6 +83,7 @@ function SpriteRenderer:SetSheet(sheet)
 	self.Label.ImageContent = Content.fromObject(sheet.Image)
 	self.ArmedLabel.ImageContent = Content.fromObject(sheet.ArmedImage)
 	self._offset = nil
+	self._frameImage = nil
 	self._armed = false
 	self.Label.Visible = true
 	self.ArmedLabel.Visible = false
@@ -100,12 +102,22 @@ function SpriteRenderer:Render(footPosition, basis, animation, direction, frame)
 		self.Label.Visible = not armed
 		self.ArmedLabel.Visible = armed
 		self._offset = nil
+		self._frameImage = nil
 	end
 	-- As folhas legadas, como a do cavalo, mantêm quatro direções.
 	local direcaoVisual = direction
 	if not self.Sheet.EightDirections then
 		direcaoVisual = ({ UpRight = "Right", UpLeft = "Left", DownRight = "Right", DownLeft = "Left" })[direction]
 			or direction
+	end
+	-- Uma folha paginada retorna a imagem da página correspondente ao quadro.
+	-- Folhas antigas continuam usando Image e ArmedImage.
+	if self.Sheet.GetFrameImage then
+		local imagem = self.Sheet.GetFrameImage(animation, direcaoVisual, frame)
+		if imagem ~= self._frameImage then
+			label.ImageContent = Content.fromObject(imagem)
+			self._frameImage = imagem
+		end
 	end
 	local offset = self.Sheet.GetFrameOffset(animation, direcaoVisual, frame)
 	if offset ~= self._offset then
