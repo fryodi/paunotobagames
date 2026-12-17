@@ -175,7 +175,7 @@ local appearance = mainMenu:Run()
 unparkCharacter()
 inputContext.Enabled = true
 
-local spriteRenderer, animator
+local spriteRenderer, animator, combatHud
 -- Texturas do mundo em segundo plano: se uma parte do mapa foi apagada ou trocada,
 -- o cliente continua e a camera segue o jogador normalmente.
 task.spawn(function()
@@ -203,6 +203,9 @@ local function rebuildSprite()
 		spriteRenderer:SetSheet(sheet)
 	else
 		spriteRenderer = SpriteRenderer.new(sheet, Config.Character, Config.StudsPerPixel)
+	end
+	if combatHud then
+		combatHud:SetPortrait(sheet, Config.Character)
 	end
 	-- contador de reconstrucoes (debug de troca de aparencia)
 	appearanceBuilds += 1
@@ -245,7 +248,10 @@ end
 
 -- Combate ------------------------------------------------------------------
 local combat = CombatController.new(CombatConfig, inputContext, stamina)
-local combatHud = CombatHud.new()
+combatHud = CombatHud.new()
+if spriteRenderer then
+	combatHud:SetPortrait(spriteRenderer.Sheet, Config.Character)
+end
 local staminaHud = StaminaHud.new(Config.Roll.StaminaCost, combatHud.StaminaMount)
 local hitFeedback = HitFeedback.new()
 local enemyRenderer = EnemyRenderer.new()

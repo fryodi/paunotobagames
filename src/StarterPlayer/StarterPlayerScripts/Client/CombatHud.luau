@@ -75,6 +75,21 @@ function CombatHud.new()
 	hud.Name = "Vitals"
 	hud.BackgroundTransparency = 1
 	Theme.art(hud, "Vitals")
+	-- Cobre o retrato fixo da arte e usa a mesma folha da aparência ativa.
+	local portrait = Instance.new("ImageLabel")
+	portrait.Name = "RetratoProtagonista"
+	portrait.Position = UDim2.fromScale(61 / 597, 49 / 228)
+	portrait.Size = UDim2.fromScale(91 / 597, 108 / 228)
+	portrait.BackgroundColor3 = Color3.fromRGB(17, 18, 20)
+	portrait.BorderSizePixel = 0
+	portrait.ResampleMode = Enum.ResamplerMode.Pixelated
+	portrait.ScaleType = Enum.ScaleType.Fit
+	portrait.ZIndex = 2
+	portrait.Parent = hud
+	local portraitCorner = Instance.new("UICorner")
+	portraitCorner.CornerRadius = UDim.new(0.5, 0)
+	portraitCorner.Parent = portrait
+	self.Portrait = portrait
 	local scale = Theme.fit(gui, hud, HUD_WIDTH, HUD_HEIGHT)
 	local healthRegion = artworkRegion(hud, 597, 228, 232, 44, 326, 20)
 	local hpFill = Theme.cover(healthRegion)
@@ -181,7 +196,7 @@ function CombatHud.new()
 	return self
 end
 
-function CombatHud:_createTouchControls(gui, playerGui)
+function CombatHud:_createTouchControls(gui, _playerGui)
 	if not UserInputService.TouchEnabled then
 		return
 	end
@@ -206,7 +221,7 @@ function CombatHud:_createTouchControls(gui, playerGui)
 
 	local attack = makeButton("TouchAttack", "ATK", UDim2.new(1, -80, 1, -120), UDim2.fromOffset(72, 72))
 	local heavy = makeButton("TouchHeavy", "PES", UDim2.new(1, -160, 1, -90), UDim2.fromOffset(60, 60))
-	local parry = makeButton("TouchParry", "PAR", UDim2.new(1, -80, 1, -200), UDim2.fromOffset(64, 64))
+	local botaoParry = makeButton("TouchParry", "PAR", UDim2.new(1, -80, 1, -200), UDim2.fromOffset(64, 64))
 	local block = makeButton("TouchBlock", "DEF", UDim2.new(1, -160, 1, -170), UDim2.fromOffset(60, 60))
 
 	local context = ReplicatedStorage:FindFirstChild("Input")
@@ -225,7 +240,7 @@ function CombatHud:_createTouchControls(gui, playerGui)
 		end
 		bind("Attack", attack)
 		bind("Heavy", heavy)
-		bind("Parry", parry)
+		bind("Parry", botaoParry)
 		bind("Block", block)
 	end
 end
@@ -247,6 +262,16 @@ function CombatHud:_fade(panel, target, duration)
 	end)
 	tween:Play()
 	return tween
+end
+
+function CombatHud:SetPortrait(sheet, characterConfig)
+	if not sheet then
+		return
+	end
+	local image = if sheet.GetFrameImage then sheet.GetFrameImage("Idle", "Down", 0) else sheet.Image
+	self.Portrait.ImageContent = Content.fromObject(image)
+	self.Portrait.ImageRectOffset = sheet.GetFrameOffset("Idle", "Down", 0)
+	self.Portrait.ImageRectSize = Vector2.new(characterConfig.FrameWidth, characterConfig.FrameHeight / 2)
 end
 
 function CombatHud:_notice(panel, label, text, duration)
@@ -305,7 +330,7 @@ function CombatHud:HandleRunState(kind, data)
 	end
 end
 
-function CombatHud:Update(dt, stamina, combatState)
+function CombatHud:Update(_dt, _stamina, combatState)
 	local character = Players.LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
