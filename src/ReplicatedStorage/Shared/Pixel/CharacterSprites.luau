@@ -82,7 +82,7 @@ local DEFAULT_LOOK = {
 	HasCape = false,
 }
 
-local DIRECTIONS = { "Down", "Up", "Left", "Right" }
+local DIRECTIONS = { "Down", "Up", "Left", "Right", "DownLeft", "DownRight", "UpLeft", "UpRight" }
 local ANIMATIONS = { "Idle", "Walk", "Run", "Roll", "Attack", "Pickup", "Hurt", "Death" }
 local EXTRA_ANIMATIONS = {
 	AttackHeavy = { Host = "Attack", Start = 5 },
@@ -215,6 +215,38 @@ local HEAD_LEFT = {
 	".SSsSSHHHHH.",
 	"..SSSSHHHH..",
 	"...sssHHH...",
+}
+
+-- Três quartos frontais e traseiros, desenhados separadamente do perfil.
+local HEAD_DOWNLEFT = {
+	"....HHHH....",
+	"..HHhhHHHH..",
+	".HHhhHhhHHH.",
+	"HHhHHHHhhHHH",
+	"HhHHHHHHHHhH",
+	"HHHHHHHHHHHH",
+	"HSHHHHHHHHHH",
+	"SSSSHHHHHHHH",
+	"SESSSSESHHHH",
+	"SSSSSSSSSHHH",
+	".SSsSSSSSHH.",
+	"..SSSSSSSH..",
+	"...ssssss...",
+}
+local HEAD_UPLEFT = {
+	"....HHHH....",
+	"..HHhhHHHH..",
+	".HHhhHhhHHH.",
+	"HHhHHHHhhHHH",
+	"HhHHHHHHHHhH",
+	"HHHHHHHHHHHH",
+	"HHHHHHHHHHHH",
+	"SSHHHHHHHHHH",
+	"SSHHHHHHHHHH",
+	"SSHHHHHHHHHH",
+	".SHHHHHHHHH.",
+	"..HHHHHHHH..",
+	"...HHHHHH...",
 }
 
 -- CABEÇA SEM CABELO (careca) - para skins sem cabelo
@@ -477,7 +509,9 @@ local function drawHead(c, look, x, y, dir)
 	elseif style == "Raspado" then
 		template = dir == "Down" and BUZZ_DOWN or (dir == "Up" and BUZZ_UP or BUZZ_LEFT)
 	else
-		template = dir == "Down" and HEAD_DOWN or (dir == "Up" and HEAD_UP or HEAD_LEFT)
+		template = (
+			{ Down = HEAD_DOWN, Up = HEAD_UP, Left = HEAD_LEFT, DownLeft = HEAD_DOWNLEFT, UpLeft = HEAD_UPLEFT }
+		)[dir] or HEAD_LEFT
 	end
 	c:Stamp(template, x, y, PAL)
 	if look.HasHair and style ~= "Raspado" and HAIR_EXTRAS[style] then
@@ -807,7 +841,7 @@ local function renderFrame(dir, pose, look, sword)
 	local headY = RIG.HeadY - bob + crouch - headBob
 	local handX, handY
 
-	if dir == "Down" or dir == "Up" then
+	if dir == "Down" or dir == "Up" or dir == "DownLeft" or dir == "UpLeft" then
 		drawLeg(body, RIG.LegLeft, hipY - lift, FOOT - math.max(0, swing) - lift, math.round(knee * 0.6), false, look)
 		drawLeg(
 			body,
@@ -839,7 +873,7 @@ local function renderFrame(dir, pose, look, sword)
 			false,
 			look
 		)
-		drawHead(body, look, RIG.HeadX + lean, headY, dir)
+		drawHead(body, look, RIG.HeadX + lean + ((dir == "DownLeft" or dir == "UpLeft") and -1 or 0), headY, dir)
 	else
 		-- perfil: a passada move as pernas para frente/para tras e a perna que
 		-- avanca sai do chao; sem isso a corrida de lado parecia so deslizar.
@@ -927,22 +961,23 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 		dirIndex[name] = i
 	end
 
-	local function maxFrames(list)
-		local columns = 0
-		for _, anim in ipairs(list) do
-			columns = math.max(columns, clips[anim].Frames)
-		end
-		return columns
+	local function location(animationIndex, direction)
+		local index = dirIndex[direction] - 1
+		return (animationIndex - 1) * 4 + index % 4, (index >= 4 and 32 or 0)
+	end
+	local function directionForDrawing(direction)
+		local mirrored = direction == "Right" or direction == "DownRight" or direction == "UpRight"
+		local drawing = ({ Right = "Left", DownRight = "DownLeft", UpRight = "UpLeft" })[direction] or direction
+		return drawing, mirrored
 	end
 
 	-- Sheet base (desarmado)
-	local sheet = PixelCanvas.new(maxFrames(ANIMATIONS) * FRAME_W, #ANIMATIONS * #DIRECTIONS * FRAME_H)
+	local sheet = PixelCanvas.new(64 * FRAME_W, #ANIMATIONS * 4 * FRAME_H)
 	for _, anim in ipairs(ANIMATIONS) do
 		local frames = clips[anim].Frames
 		for _, dir in ipairs(DIRECTIONS) do
-			local row = (animIndex[anim] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			local mirrored = dir == "Right"
-			local drawDir = mirrored and "Left" or dir
+			local row, bank = location(animIndex[anim], dir)
+			local drawDir, mirrored = directionForDrawing(dir)
 			for f = 0, frames - 1 do
 				local frame
 				if anim == "Walk" then
@@ -952,7 +987,7 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 				else
 					frame = renderFrame(drawDir, poseAt(anim, f), look, false)
 				end
-				sheet:Blit(frame, f * FRAME_W, row * FRAME_H, mirrored)
+				sheet:Blit(frame, (bank + f) * FRAME_W, row * FRAME_H, mirrored)
 			end
 		end
 	end
@@ -961,32 +996,30 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 	for extraAnim, layout in pairs(EXTRA_ANIMATIONS) do
 		local frames = clips[extraAnim].Frames
 		for _, dir in ipairs(DIRECTIONS) do
-			local row = (animIndex[layout.Host] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			local mirrored = dir == "Right"
-			local drawDir = mirrored and "Left" or dir
+			local row, bank = location(animIndex[layout.Host], dir)
+			local drawDir, mirrored = directionForDrawing(dir)
 			for f = 0, frames - 1 do
 				local frame = renderFrame(drawDir, poseAt(extraAnim, f), look, false)
-				sheet:Blit(frame, (layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
+				sheet:Blit(frame, (bank + layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
 			end
 		end
 	end
 
 	-- Sheet armado (com espada)
-	local armedSheet = PixelCanvas.new(maxFrames(ARMED_ANIMATIONS) * FRAME_W, #ARMED_ANIMATIONS * #DIRECTIONS * FRAME_H)
+	local armedSheet = PixelCanvas.new(64 * FRAME_W, #ARMED_ANIMATIONS * 4 * FRAME_H)
 	for _, anim in ipairs(ARMED_ANIMATIONS) do
 		local base = ARMED_BASE[anim] or "Idle"
 		local frames = clips[anim].Frames
 		for _, dir in ipairs(DIRECTIONS) do
-			local row = (armedIndex[anim] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			local mirrored = dir == "Right"
-			local drawDir = mirrored and "Left" or dir
+			local row, bank = location(armedIndex[anim], dir)
+			local drawDir, mirrored = directionForDrawing(dir)
 			for f = 0, frames - 1 do
 				local pose = poseAt(base, f)
 				if pose.ball then
 					pose = {}
 				end
 				local frame = renderFrame(drawDir, pose, look, true)
-				armedSheet:Blit(frame, f * FRAME_W, row * FRAME_H, mirrored)
+				armedSheet:Blit(frame, (bank + f) * FRAME_W, row * FRAME_H, mirrored)
 			end
 		end
 	end
@@ -994,12 +1027,11 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 	for _, layout in pairs(ARMED_EXTRA) do
 		local frames = clips[layout.Pose].Frames
 		for _, dir in ipairs(DIRECTIONS) do
-			local row = (armedIndex[layout.Host] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			local mirrored = dir == "Right"
-			local drawDir = mirrored and "Left" or dir
+			local row, bank = location(armedIndex[layout.Host], dir)
+			local drawDir, mirrored = directionForDrawing(dir)
 			for f = 0, frames - 1 do
 				local frame = renderFrame(drawDir, poseAt(layout.Pose, f), look, true)
-				armedSheet:Blit(frame, (layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
+				armedSheet:Blit(frame, (bank + layout.Start + f) * FRAME_W, row * FRAME_H, mirrored)
 			end
 		end
 	end
@@ -1019,15 +1051,15 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 		GetFrameOffset = function(anim, dir, frame)
 			local armedExtra = ARMED_EXTRA[anim]
 			if armedExtra then
-				local row = (armedIndex[armedExtra.Host] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-				return Vector2.new((armedExtra.Start + frame) * FRAME_W, row * FRAME_H)
+				local row, bank = location(armedIndex[armedExtra.Host], dir)
+				return Vector2.new((bank + armedExtra.Start + frame) * FRAME_W, row * FRAME_H)
 			end
 			local extra = EXTRA_ANIMATIONS[anim]
 			local host = extra and extra.Host or anim
 			local start = extra and extra.Start or 0
 			local index = armedIndex[host] or animIndex[host]
-			local row = (index - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
-			return Vector2.new((start + frame) * FRAME_W, row * FRAME_H)
+			local row, bank = location(index, dir)
+			return Vector2.new((bank + start + frame) * FRAME_W, row * FRAME_H)
 		end,
 	}
 end
