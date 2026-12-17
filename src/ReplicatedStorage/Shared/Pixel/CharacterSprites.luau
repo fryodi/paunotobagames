@@ -56,6 +56,7 @@ local ANIMATIONS = { "Idle", "Walk", "Run", "Roll", "Attack", "Pickup", "Hurt", 
 local EXTRA_ANIMATIONS = {
 	AttackHeavy = { Host = "Attack", Start = 5 },
 	GetUp = { Host = "Death", Start = 8 },
+	Ride = { Host = "Pickup", Start = 5 },
 }
 local ARMED_ANIMATIONS = {
 	"IdleSword",
@@ -502,6 +503,10 @@ local POSES = {
 		{ crouch = 2 },
 		{},
 	},
+	Ride = {
+		{ ride = 0 },
+		{ ride = 1 },
+	},
 }
 
 -- Animacoes armadas reaproveitam as poses base em ciclo.
@@ -615,8 +620,31 @@ local function renderKneel(dir, look)
 	return compose(body, nil)
 end
 
+-- Cavaleiro montado: tronco e cabeca acima da sela, com a perna dobrada sobre o
+-- cavalo. O quadro e desenhado no pe do quadro e posicionado na altura da sela.
+local function renderRider(dir, look, bounce)
+	local body = PixelCanvas.new(FRAME_W, FRAME_H)
+	local top = 11 - (bounce or 0)
+	-- pernas dobradas sobre o cavalo (as duas de frente/costas)
+	if dir == "Down" or dir == "Up" then
+		drawLeg(body, 2, top + 18, top + 20, 3, true, look)
+		drawLeg(body, 10, top + 18, top + 20, -3, false, look)
+	else
+		drawLeg(body, 8, top + 18, top + 20, 3, false, look)
+	end
+	drawTorso(body, 5, 10, top + 12, top + 19, look)
+	drawArm(body, 4, top + 13, 5, -1, 1, true, look)
+	drawArm(body, 9, top + 13, 5, 1, 1, false, look)
+	local headDir = dir == "Down" and "Down" or (dir == "Up" and "Up" or "Left")
+	drawHead(body, look, 2, top, headDir)
+	return compose(body, nil)
+end
+
 local function renderFrame(dir, pose, look, sword)
 	look = look or DEFAULT_LOOK
+	if pose.ride then
+		return renderRider(dir, look, pose.ride)
+	end
 	if pose.ball then
 		return renderBall(dir, pose.ball, lookPalette(look))
 	end

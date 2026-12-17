@@ -44,6 +44,7 @@ local LootMenu = require(Client:WaitForChild("LootMenu"))
 local WallFade = require(Client:WaitForChild("WallFade"))
 local WorldItems = require(Client:WaitForChild("WorldItems"))
 local MainMenu = require(Client:WaitForChild("MainMenu"))
+local HorseController = require(Client:WaitForChild("HorseController"))
 local TarotCards = require(Client:WaitForChild("TarotCards"))
 local AvatarHider = require(Client:WaitForChild("AvatarHider"))
 
@@ -191,6 +192,16 @@ if not built then
 	showSetupNotice()
 end
 
+-- Cavalo: G assobia e ele vem correndo; F monta/desce; montado usa Shift/L3 para
+-- galopar e Espaco/X para pular.
+local horse = HorseController.new(inputContext, player)
+horse.OnMountChanged = function(mounted)
+	playerController:SetMounted(mounted)
+end
+horse.OnWhistle = function()
+	audio:PlayFlyWhoosh()
+end
+
 -- Combate ------------------------------------------------------------------
 local combat = CombatController.new(CombatConfig, inputContext, stamina)
 local combatHud = CombatHud.new()
@@ -211,6 +222,10 @@ remotes.Feedback.OnClientEvent:Connect(function(kind, data)
 	hitFeedback:Handle(kind, data)
 	if kind == "Damaged" or kind == "GuardBroken" then
 		hurtTime = 0.42
+	end
+	if kind == "StaminaGain" and data and data.Amount then
+		-- carta "Folego na Lamina": devolve stamina a cada acerto
+		stamina.Current = math.min(stamina.Max, stamina.Current + data.Amount)
 	end
 	if kind == "Hit" and not armed then
 		-- soco: som de mão + poeira no ponto do impacto (só quando acerta)
@@ -459,6 +474,9 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 		return
 	end
 
+	-- Cavalo: estado (chamado/montado), input de G/F e desenho do proprio cavalo.
+	horse:Update(dt, state, cameraController)
+
 	-- Poeira dos pés: passos, rolamento, investida e aterrissagens.
 	local dustRate = nil
 	if state.Rolling then
@@ -510,7 +528,13 @@ RunService:BindToRenderStep("PixelGameStep", Enum.RenderPriority.Camera.Value + 
 	local centerOffset = cameraController.Up * (spriteRenderer and spriteRenderer.CenterAboveFeet or 1.75)
 	cameraController:Follow(foot + centerOffset)
 
-	if spriteRenderer then
+	if spriteRenderer and horse.Mounted then
+		-- montado: o cavaleiro senta na sela; o cavalo e desenhado pelo HorseController
+		local rideFoot = horse:GetRiderFoot(foot, cameraController)
+		local rideFrame = animator:Update(dt, "Ride", 0, 1)
+		spriteRenderer:SetVisible(true)
+		spriteRenderer:Render(rideFoot, cameraController, "Ride", state.Facing, rideFrame)
+	elseif spriteRenderer then
 		-- a animação acompanha a velocidade real: nada de pé deslizando no chão
 		local speedMul = 1
 		if state.Animation == "Idle" then

@@ -90,6 +90,27 @@ Config.Character = {
 		DeathSword = { Frames = 8, Durations = { 0.08, 0.08, 0.10, 0.12, 0.14, 0.16, 0.20, 0.40 } },
 		-- Levantar depois do respawn (0,6 s)
 		GetUp = { Frames = 6, Durations = { 0.10, 0.10, 0.10, 0.10, 0.10, 0.10 } },
+		-- Cavaleiro sentado no cavalo (compartilha a linha do Pickup)
+		Ride = { Frames = 2, Fps = 2 },
+	},
+}
+
+-- Cavalo: sprite 36 x 28 px, montaria com passo/galope/pulo.
+Config.Horse = {
+	WalkSpeed = 9, -- passo do cavalo montado
+	RunSpeed = 17, -- galope (shift / L3)
+	JumpPower = 44, -- pulo (espaco / X)
+	FrameWidth = 48,
+	FrameHeight = 36,
+	FeetInsetPx = 2,
+	SpritePixelsPerStud = 32,
+	MountRange = 4, -- studs (~1 metro): raio para montar e para desligar o parry
+	CallDistance = 30, -- de onde ele aparece correndo quando assobia (G)
+	Clips = {
+		Idle = { Frames = 2, Fps = 2 },
+		Walk = { Frames = 8, Fps = 10 },
+		Run = { Frames = 8, Fps = 14 },
+		Jump = { Frames = 6, Durations = { 0.08, 0.10, 0.12, 0.14, 0.12, 0.10 } },
 	},
 }
 

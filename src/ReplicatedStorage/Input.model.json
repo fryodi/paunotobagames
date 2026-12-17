@@ -94,6 +94,52 @@
         },
         {
           "ClassName": "InputAction",
+          "Name": "Jump",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "Space"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonX"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
+          "Name": "Call",
+          "Properties": {
+            "Type": "Bool"
+          },
+          "Children": [
+            {
+              "ClassName": "InputBinding",
+              "Name": "Keyboard",
+              "Properties": {
+                "KeyCode": "G"
+              }
+            },
+            {
+              "ClassName": "InputBinding",
+              "Name": "Gamepad",
+              "Properties": {
+                "KeyCode": "ButtonY"
+              }
+            }
+          ]
+        },
+        {
+          "ClassName": "InputAction",
           "Name": "Attack",
           "Properties": {
             "Type": "Bool"

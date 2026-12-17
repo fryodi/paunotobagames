@@ -127,6 +127,10 @@ function CombatController:_tryRiposte()
 end
 
 function CombatController:_tryParry()
+	if self.Player:GetAttribute("NearHorse") then
+		-- perto do cavalo o F e o botao de montar: o parry fica desligado
+		return false
+	end
 	if self.ParryCooldown > 0 then
 		return false
 	end

@@ -24,11 +24,14 @@ function PlayerController.new(config, inputContext, stamina)
 		MoveAction = inputContext:WaitForChild("Move"),
 		RunAction = inputContext:WaitForChild("Run"),
 		RollAction = inputContext:WaitForChild("Roll"),
+		JumpAction = inputContext:FindFirstChild("Jump"),
 		Facing = "Down",
 		Humanoid = nil,
 		Root = nil,
+		Mounted = false,
 		_hiderConnection = nil,
 		_rollWasDown = false,
+		_jumpWasDown = false,
 	}, PlayerController)
 
 	self.Player.CharacterAdded:Connect(function(character)
@@ -74,8 +77,8 @@ function PlayerController:_bindCharacter(character)
 
 	humanoid.AutoRotate = false
 	humanoid.UseJumpPower = true
-	humanoid.JumpPower = 0
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	humanoid.JumpPower = self.Mounted and self.Config.Horse.JumpPower or 0
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, self.Mounted == true)
 	humanoid.WalkSpeed = self.Config.Character.WalkSpeed
 
 	self.Humanoid = humanoid
@@ -106,6 +109,24 @@ local FACING_VECTOR = {
 -- Trava o movimento enquanto uma interface (menu de espólio) está aberta, sem mexer na animação.
 function PlayerController:SetUILock(locked)
 	self.UILocked = locked == true
+end
+
+-- Montaria: no cavalo o rolamento dá lugar ao pulo e a velocidade vem do cavalo.
+function PlayerController:SetMounted(mounted)
+	self.Mounted = mounted == true
+	self._jumpWasDown = false
+	self._rollWasDown = self.RollAction:GetState() == true
+	local humanoid = self.Humanoid
+	if humanoid then
+		if self.Mounted then
+			humanoid.UseJumpPower = true
+			humanoid.JumpPower = self.Config.Horse.JumpPower
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		else
+			humanoid.JumpPower = 0
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+		end
+	end
 end
 
 -- Pequeno dash para frente (investida com a espada), na direção que o personagem encara.
@@ -221,6 +242,38 @@ function PlayerController:Update(dt)
 	local rollPressed = rollDown and not self._rollWasDown
 	self._rollWasDown = rollDown
 
+	-- Montado: sem rolamento; Espaco (teclado) e X (controle) pulam o cavalo.
+	if self.Mounted then
+		local jumpDown = self.JumpAction and self.JumpAction:GetState() == true
+		if jumpDown and not self._jumpWasDown then
+			humanoid.Jump = true
+		end
+		self._jumpWasDown = jumpDown
+		local gallop = shiftHeld
+		local speed = gallop and self.Config.Horse.RunSpeed or self.Config.Horse.WalkSpeed
+		if humanoid.WalkSpeed ~= speed then
+			humanoid.WalkSpeed = speed
+		end
+		if moving then
+			local worldDirection = Vector3.new(move.X, 0, -move.Y)
+			humanoid:Move(worldDirection.Unit * math.min(move.Magnitude, 1), false)
+			self.Facing = self:_resolveFacing(move)
+		else
+			humanoid:Move(Vector3.zero, false)
+		end
+		return {
+			Moving = moving,
+			Running = gallop and moving,
+			Rolling = false,
+			Mounted = true,
+			Speed = planarSpeed,
+			Facing = self.Facing,
+			Animation = "Idle",
+			AnimationTime = 0,
+			FootPosition = foot,
+		}
+	end
+
 	local roll = self.Roll
 	local rollCost = self.Config.Roll.StaminaCost
 
@@ -250,7 +303,8 @@ function PlayerController:Update(dt)
 	-- Corrida: shift + input + deslocamento real (shift parado nunca gasta stamina)
 	local running = self.Stamina:Update(dt, shiftHeld and moving, moving and planarSpeed > MIN_REAL_SPEED, false)
 
-	local speed = running and characterConfig.RunSpeed or characterConfig.WalkSpeed
+	local speed = (running and characterConfig.RunSpeed or characterConfig.WalkSpeed)
+		* (1 + (self.Player:GetAttribute("MoveSpeedMul") or 0))
 	if humanoid.WalkSpeed ~= speed then
 		humanoid.WalkSpeed = speed
 	end
