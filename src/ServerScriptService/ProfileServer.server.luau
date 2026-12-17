@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ProfileConfig = require(ReplicatedStorage.Shared.ProfileConfig)
+local ProgressionService = require(script.Parent.World.ProgressionService)
 
 local STORE_NAME = "PlayerProfile_v1"
 local SCOPE = "v1"
@@ -20,6 +21,7 @@ local saving = {}
 local dirty = {}
 local loadFailed = {}
 local lastSaveRequest = {}
+local pendingExperience = {}
 
 -- Remotes ---------------------------------------------------------------------
 local folder = ReplicatedStorage:FindFirstChild("Profile")
@@ -147,6 +149,27 @@ local function save(player)
 	end)
 end
 
+local function addExperience(profile, points)
+	profile.Xp += points * 40
+	local needed = 100 + (profile.Level - 1) * 100
+	while profile.Xp >= needed and profile.Level < 999 do
+		profile.Xp -= needed
+		profile.Level += 1
+		needed = 100 + (profile.Level - 1) * 100
+	end
+end
+
+ProgressionService.PointsAwarded:Connect(function(player, points)
+	local profile = profiles[player]
+	if profile then
+		addExperience(profile, points)
+		publish(player)
+		save(player)
+	else
+		pendingExperience[player] = (pendingExperience[player] or 0) + points
+	end
+end)
+
 local function load(player)
 	local ok, data = pcall(function()
 		return store:GetAsync("User_" .. player.UserId)
@@ -169,6 +192,11 @@ local function load(player)
 		return
 	end
 	profiles[player] = profile
+	if pendingExperience[player] then
+		addExperience(profile, pendingExperience[player])
+		pendingExperience[player] = nil
+		save(player)
+	end
 	publish(player)
 	player:SetAttribute("ProfileReady", true)
 	ReadyRemote:FireClient(player, {
@@ -192,26 +220,6 @@ local function assign(player)
 	player:SetAttribute("InMenu", true)
 	player:SetAttribute("InvulnUntil", math.huge)
 	task.spawn(load, player)
-
-	-- experiência: cada ponto de habilidade ganho no jogo vira EXP do perfil
-	local lastPoints = player:GetAttribute("SkillPoints") or 0
-	player:GetAttributeChangedSignal("SkillPoints"):Connect(function()
-		local points = player:GetAttribute("SkillPoints") or 0
-		local gained = math.max(0, points - lastPoints)
-		lastPoints = points
-		local profile = profiles[player]
-		if gained <= 0 or not profile then
-			return
-		end
-		profile.Xp += gained * 40
-		local needed = 100 + (profile.Level - 1) * 100
-		while profile.Xp >= needed do
-			profile.Xp -= needed
-			profile.Level += 1
-			needed = 100 + (profile.Level - 1) * 100
-		end
-		publish(player)
-	end)
 end
 
 Players.PlayerAdded:Connect(assign)
@@ -326,6 +334,7 @@ Players.PlayerRemoving:Connect(function(player)
 	save(player)
 	profiles[player] = nil
 	lastSaveRequest[player] = nil
+	pendingExperience[player] = nil
 end)
 
 game:BindToClose(function()

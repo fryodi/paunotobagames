@@ -221,7 +221,7 @@ local function getCharacters()
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if humanoid and root and humanoid.Health > 0 then
+		if humanoid and root and humanoid.Health > 0 and player:GetAttribute("InMenu") ~= true then
 			table.insert(list, { Player = player, Humanoid = humanoid, Root = root })
 		end
 	end
@@ -234,7 +234,8 @@ function EnemyAI:FindTarget(enemy, characters)
 	for _, entry in ipairs(characters or getCharacters()) do
 		local dist = (planar(entry.Root.Position) - planar(pos)).Magnitude
 		if
-			dist < bestDist
+			entry.Player:GetAttribute("InMenu") ~= true
+			and dist < bestDist
 			and dist <= enemy.Def.AggroRange
 			and math.abs(entry.Root.Position.Y - pos.Y) <= 6
 			and self:WithinArena(enemy, entry.Root.Position)
@@ -295,7 +296,12 @@ function EnemyAI:ResolveStrike(enemy, target)
 	if def.Patterns then
 		target = enemy.AimTarget
 	end
-	if target and target.Humanoid.Health > 0 and target.Root:IsDescendantOf(workspace) then
+	if
+		target
+		and target.Player:GetAttribute("InMenu") ~= true
+		and target.Humanoid.Health > 0
+		and target.Root:IsDescendantOf(workspace)
+	then
 		local toTarget = planar(target.Root.Position - center)
 		local dist = toTarget.Magnitude
 		local aim = (def.Patterns and enemy.Aim) or enemy.Facing

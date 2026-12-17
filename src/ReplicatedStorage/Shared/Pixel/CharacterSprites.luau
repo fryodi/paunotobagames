@@ -290,6 +290,10 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 			PAL[key] = value
 		end
 	end
+	local palette = table.clone(PAL)
+	for key in pairs(paletteOverrides or {}) do
+		PAL[key] = previous[key]
+	end
 	local clips = Config.Character.Clips
 
 	local dirIndex = {}
@@ -302,9 +306,10 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 	end
 	-- Cada animação usa uma imagem própria, mantendo ambas as dimensões abaixo de 1024.
 	local canvases = {}
+	local widths = {}
 	local function createAtlas(name, width)
 		assert(width <= 32, "Animação excede a largura máxima da spritesheet")
-		canvases[name] = PixelCanvas.new(width * OUTPUT_W, #DIRECTIONS * OUTPUT_H)
+		widths[name] = width
 	end
 	for _, name in ipairs(ANIMATIONS) do
 		local width = clips[name].Frames
@@ -436,60 +441,81 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 		canvases[name]:Blit(frame, (start + index) * OUTPUT_W, dirIndex[direction] * OUTPUT_H, mirrored)
 	end
 
-	for _, name in ipairs(ANIMATIONS) do
+	local function buildAtlas(name)
+		local old = table.clone(PAL)
+		for key, value in pairs(palette) do
+			PAL[key] = value
+		end
+		canvases[name] = PixelCanvas.new(widths[name] * OUTPUT_W, #DIRECTIONS * OUTPUT_H)
+		local anim = ARMED_BASE[name] or name
+		local sword = ARMED_BASE[name] ~= nil
 		for _, dir in ipairs(DIRECTIONS) do
 			for f = 0, clips[name].Frames - 1 do
-				add(name, name, f, clips[name].Frames, dir, false, 0)
+				add(name, anim, f, clips[name].Frames, dir, sword, 0)
 			end
 		end
-	end
-	for name, extra in pairs(EXTRA_ANIMATIONS) do
-		for _, dir in ipairs(DIRECTIONS) do
-			for f = 0, clips[name].Frames - 1 do
-				add(extra.Host, name, f, clips[name].Frames, dir, false, extra.Start)
+		for extraName, extra in pairs(EXTRA_ANIMATIONS) do
+			if extra.Host == name then
+				for _, dir in ipairs(DIRECTIONS) do
+					for f = 0, clips[extraName].Frames - 1 do
+						add(name, extraName, f, clips[extraName].Frames, dir, false, extra.Start)
+					end
+				end
 			end
 		end
-	end
-	for _, name in ipairs(ARMED_ANIMATIONS) do
-		local anim = ARMED_BASE[name] or "Idle"
-		for _, dir in ipairs(DIRECTIONS) do
-			for f = 0, clips[name].Frames - 1 do
-				add(name, anim, f, clips[name].Frames, dir, true, 0)
+		for _, extra in pairs(ARMED_EXTRA) do
+			if extra.Host == name then
+				for _, dir in ipairs(DIRECTIONS) do
+					for f = 0, clips[extra.Pose].Frames - 1 do
+						add(name, extra.Pose, f, clips[extra.Pose].Frames, dir, true, extra.Start)
+					end
+				end
 			end
 		end
-	end
-	for _, extra in pairs(ARMED_EXTRA) do
-		for _, dir in ipairs(DIRECTIONS) do
-			for f = 0, clips[extra.Pose].Frames - 1 do
-				add(extra.Host, extra.Pose, f, clips[extra.Pose].Frames, dir, true, extra.Start)
-			end
+		for key, value in pairs(old) do
+			PAL[key] = value
 		end
+		local image = canvases[name]:ToEditableImage()
+		canvases[name] = nil
+		assert(image, "Falha ao criar imagem da animação " .. name)
+		return image
 	end
-	if paletteOverrides then
-		for key in pairs(paletteOverrides) do
-			PAL[key] = previous[key]
-		end
-	end
-	local images = {}
-	for name, canvas in pairs(canvases) do
-		images[name] = canvas:ToEditableImage()
-	end
+	local images = { Idle = buildAtlas("Idle") }
+	local lastName
+
 	local function locate(anim)
 		local extra = EXTRA_ANIMATIONS[anim] or ARMED_EXTRA[anim]
 		return extra and extra.Host or anim, extra and extra.Start or 0
 	end
+	local function getFrameImage(first, second)
+		-- Renderer usa ponto; prévia legada usa dois-pontos.
+		local anim = type(first) == "table" and second or first
+		local host = locate(anim)
+		assert(widths[host], "Animação desconhecida: " .. tostring(anim))
+		if images[host] then
+			return images[host]
+		end
+		if lastName and images[lastName] then
+			images[lastName]:Destroy()
+			images[lastName] = nil
+		end
+		lastName = nil
+		local image = buildAtlas(host)
+		images[host] = image
+		lastName = host
+		return image
+	end
 	return {
 		EightDirections = true,
+		FrameWidth = OUTPUT_W,
+		FrameHeight = OUTPUT_H,
 		Images = images,
 		Image = images.Idle,
-		ArmedImage = images.IdleSword,
+		ArmedImage = images.Idle,
 		IsArmed = function(anim)
-			return images[anim] ~= nil and ARMED_BASE[anim] ~= nil or ARMED_EXTRA[anim] ~= nil
+			return ARMED_BASE[anim] ~= nil or ARMED_EXTRA[anim] ~= nil
 		end,
-		GetFrameImage = function(anim)
-			local host = locate(anim)
-			return images[host]
-		end,
+		GetFrameImage = getFrameImage,
 		GetFrameOffset = function(anim, dir, frame)
 			local _, start = locate(anim)
 			return Vector2.new((start + frame) * OUTPUT_W, dirIndex[dir] * OUTPUT_H)

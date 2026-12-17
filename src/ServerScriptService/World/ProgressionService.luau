@@ -8,7 +8,8 @@ local Record = require(script.Parent.ProgressionRecord)
 local studioWithoutDataStore = require(script.Parent.StudioPersistence)
 local Skills = require(ReplicatedStorage.Shared.SkillTreeConfig)
 local changed = Instance.new("BindableEvent")
-local ProgressionService = { Changed = changed.Event }
+local pointsAwarded = Instance.new("BindableEvent")
+local ProgressionService = { Changed = changed.Event, PointsAwarded = pointsAwarded.Event }
 local profiles = {}
 local store
 local closing = false
@@ -139,6 +140,7 @@ local function apply(player, kind, id)
 		return
 	end
 	local profile = join(player)
+	local previousPoints = profile.Visible.Points
 	if not Record.Apply(profile.Visible, kind, id) then
 		return
 	end
@@ -147,6 +149,10 @@ local function apply(player, kind, id)
 		profile.Status = "Pending"
 	end
 	reflect(player, profile)
+	local gained = profile.Visible.Points - previousPoints
+	if gained > 0 then
+		pointsAwarded:Fire(player, gained)
+	end
 	process(player.UserId, profile)
 end
 
