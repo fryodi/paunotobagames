@@ -1118,16 +1118,25 @@ function MainMenu:_previewSkin()
 	-- estourar o limite de memoria do EditableImage
 	if self.PreviewImages then
 		for _, image in ipairs(self.PreviewImages) do
-			pcall(function()
-				image:Destroy()
-			end)
+			if image and image:IsA("Instance") then
+				pcall(function()
+					image:Destroy()
+				end)
+			end
 		end
 	end
+	self.PreviewImages = {}
 
 	-- Usa GetFrameImage se disponivel (nova API multi-imagem), senao usa spritesheet antiga
-	if sheet.GetFrameImage then
-		-- Nova API multi-imagem
-		local idleImage = sheet:GetFrameImage("Idle", "Down", 0)
+	local hasFrameImage, idleImage = pcall(function()
+		if sheet.GetFrameImage then
+			return sheet:GetFrameImage("Idle", "Down", 0)
+		end
+		return nil
+	end)
+
+	if hasFrameImage and idleImage and idleImage:IsA("Instance") then
+		-- Nova API multi-imagem funcional
 		self.PreviewImages = { idleImage }
 		self.BigPreview.ImageContent = Content.fromObject(idleImage)
 		self.BigPreview.ImageRectOffset = Vector2.zero
@@ -1139,17 +1148,22 @@ function MainMenu:_previewSkin()
 		self.Portrait.ImageRectOffset = Vector2.zero
 		self.Portrait.ImageRectSize = Vector2.new(frameW, frameH)
 	else
-		-- API antiga: spritesheet com ImageRectOffset
-		self.PreviewImages = { sheet.Image, sheet.ArmedImage }
-		self.BigPreview.ImageContent = Content.fromObject(sheet.Image)
-		self.BigPreview.ImageRectOffset = Vector2.zero
-		self.BigPreview.ImageRectSize = Vector2.new(frameW, frameH)
-		self.SkinPreview.ImageContent = Content.fromObject(sheet.Image)
-		self.SkinPreview.ImageRectOffset = Vector2.zero
-		self.SkinPreview.ImageRectSize = Vector2.new(frameW, frameH)
-		self.Portrait.ImageContent = Content.fromObject(sheet.Image)
-		self.Portrait.ImageRectOffset = Vector2.zero
-		self.Portrait.ImageRectSize = Vector2.new(frameW, frameH)
+		-- Fallback: API antiga ou falha na multi-imagem - usa spritesheet base
+		if sheet.Image and sheet.Image:IsA("Instance") then
+			self.PreviewImages = { sheet.Image }
+			if sheet.ArmedImage and sheet.ArmedImage:IsA("Instance") then
+				table.insert(self.PreviewImages, sheet.ArmedImage)
+			end
+			self.BigPreview.ImageContent = Content.fromObject(sheet.Image)
+			self.BigPreview.ImageRectOffset = Vector2.zero
+			self.BigPreview.ImageRectSize = Vector2.new(frameW, frameH)
+			self.SkinPreview.ImageContent = Content.fromObject(sheet.Image)
+			self.SkinPreview.ImageRectOffset = Vector2.zero
+			self.SkinPreview.ImageRectSize = Vector2.new(frameW, frameH)
+			self.Portrait.ImageContent = Content.fromObject(sheet.Image)
+			self.Portrait.ImageRectOffset = Vector2.zero
+			self.Portrait.ImageRectSize = Vector2.new(frameW, frameH)
+		end
 	end
 
 	-- prévia animada: o mesmo Idle do jogo em ciclo. Cada troca de opção gera uma
@@ -1162,12 +1176,18 @@ function MainMenu:_previewSkin()
 		while self.PreviewToken == token and self.Gui and self.Gui.Enabled do
 			local offset = sheet.GetFrameOffset("Idle", "Down", frame)
 			for _, label in ipairs(labels) do
-				if label.Parent then
+				if label.Parent and label:IsA("ImageLabel") then
 					if sheet.GetFrameImage then
 						-- Nova API multi-imagem: substitui a imagem a cada quadro
-						local frameImage = sheet:GetFrameImage("Idle", "Down", frame)
-						label.ImageContent = Content.fromObject(frameImage)
-						label.ImageRectOffset = Vector2.zero
+						local frameImage = nil
+						local imgSuccess, result = pcall(function()
+							return sheet:GetFrameImage("Idle", "Down", frame)
+						end)
+						if imgSuccess and result and result:IsA("Instance") then
+							frameImage = result
+							label.ImageContent = Content.fromObject(frameImage)
+							label.ImageRectOffset = Vector2.zero
+						end
 					else
 						-- API antiga: usa ImageRectOffset para cortar a spritesheet
 						label.ImageRectOffset = offset
