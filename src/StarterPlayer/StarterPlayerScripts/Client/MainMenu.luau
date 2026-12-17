@@ -1276,63 +1276,46 @@ function MainMenu:_play()
 	local save = folder and folder:FindFirstChild("Save")
 	local playRemote = folder and folder:FindFirstChild("Play")
 
-	-- Envia a skin para o servidor
+	-- Aguarda o perfil estar pronto no servidor
+	local timeout = 5
+	local elapsed = 0
+	while elapsed < timeout do
+		task.wait(0.1)
+		elapsed += 0.1
+		if self.Player:GetAttribute("ProfileReady") == true then
+			break
+		end
+	end
+
+	-- Salva a skin escolhida
 	if save then
 		save:FireServer({ Skin = self.SkinChoice })
 	end
 
-	-- Aguarda acknowledgment do servidor antes de fechar o menu
-	-- O servidor confirma via RemoteFunction ou eventos de atributos
-	local function waitForServerAck()
-		-- Verifica se o perfil ja esta ready (jogador ja entrou antes)
-		local created = self.Player:GetAttribute("ProfileCreated") == true
-		local started = self.Player:GetAttribute("ProfileStarted") == true
-
-		if created and started then
-			-- Perfil ja existe - aguarda confirmacao rapida
-			if playRemote then
-				local ok = pcall(function()
-					return playRemote:InvokeServer()
-				end)
-				return ok
-			end
-			return true
+	-- Aguarda a confirmacao do servidor (ProfileSaveRevision incrementa)
+	elapsed = 0
+	local initialRevision = self.Player:GetAttribute("ProfileSaveRevision") or 0
+	while elapsed < timeout do
+		task.wait(0.1)
+		elapsed += 0.1
+		local currentRevision = self.Player:GetAttribute("ProfileSaveRevision") or 0
+		if currentRevision > initialRevision then
+			break
 		end
-
-		-- Novo jogador - aguarda servidor inicializar o perfil
-		-- Timeout de 5 segundos para nao travar
-		local timeout = 5
-		local elapsed = 0
-		while elapsed < timeout do
-			task.wait(0.1)
-			elapsed += 0.1
-			local newCreated = self.Player:GetAttribute("ProfileCreated") == true
-			local newStarted = self.Player:GetAttribute("ProfileStarted") == true
-			if newCreated and newStarted then
-				if playRemote then
-					local ok = pcall(function()
-						return playRemote:InvokeServer()
-					end)
-					return ok
-				end
-				return true
-			end
-		end
-		return false
 	end
 
-	local serverReady = waitForServerAck()
+	-- Envia o comando Play somente se estiver no menu
+	if playRemote then
+		playRemote:FireServer({ InMenu = true })
+	end
 
 	if self.Audio then
 		self.Audio:PlayFlyWhoosh()
 		self.Audio:PlayUiConfirm()
 	end
 
-	-- Apenas dispara o evento se o servidor esta ready
-	if serverReady then
-		self.Finished:Fire(ProfileConfig.BuildSkin(self.SkinChoice))
-		self.Gui.Enabled = false
-	end
+	self.Finished:Fire(ProfileConfig.BuildSkin(self.SkinChoice))
+	self.Gui.Enabled = false
 end
 
 ------------------------------------------------------------------------------ perfil
