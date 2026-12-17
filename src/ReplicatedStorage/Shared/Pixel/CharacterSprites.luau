@@ -874,11 +874,29 @@ local function renderFrame(dir, pose, look, sword)
 		local farLift = math.max(0, -swing)
 		-- o rosto aponta para -X: inclinar para frente e -X, nao +X.
 		local sideLean = -lean
-		drawArm(body, 7 + sideLean, RIG.ShoulderY - bob + crouch + math.round(farArm * 0.6), 6, elbowX, elbowY, true, look)
+		drawArm(
+			body,
+			7 + sideLean,
+			RIG.ShoulderY - bob + crouch + math.round(farArm * 0.6),
+			6,
+			elbowX,
+			elbowY,
+			true,
+			look
+		)
 		drawLeg(body, 6 + stride, hipY - lift, FOOT - lift - farLift, math.round(knee * 0.6), true, look)
 		drawLeg(body, 7 - stride, hipY - lift, FOOT - lift - nearLift, -math.round(knee * 0.6), false, look)
 		drawTorso(body, 6 + sideLean, 10 + sideLean, torsoTop, torsoBottom, look)
-		handX, handY = drawArm(body, 8 + sideLean, RIG.ShoulderY - bob + crouch + math.round(arm * 0.6), 6, elbowX, elbowY, false, look)
+		handX, handY = drawArm(
+			body,
+			8 + sideLean,
+			RIG.ShoulderY - bob + crouch + math.round(arm * 0.6),
+			6,
+			elbowX,
+			elbowY,
+			false,
+			look
+		)
 		drawHead(body, look, 2 + sideLean, headY, "Left")
 	end
 
@@ -998,7 +1016,7 @@ function CharacterSprites.Build(paletteOverrides, lookOverrides)
 		end
 	end
 	-- Extras armados (combo 2/3 e carga) nas colunas livres da linha do ataque.
-	for extraAnim, layout in pairs(ARMED_EXTRA) do
+	for _, layout in pairs(ARMED_EXTRA) do
 		local frames = clips[layout.Pose].Frames
 		for _, dir in ipairs(DIRECTIONS) do
 			local row = (armedIndex[layout.Host] - 1) * #DIRECTIONS + (dirIndex[dir] - 1)
