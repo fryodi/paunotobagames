@@ -13,7 +13,9 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
   - Adicionadas chaves faltantes na PAL: `E` (olho), `m` (brilho cabelo), `R` (marca olho), `B` (bochecha)
   - Removida função `drawFoot` não usada (warning selene)
   - Simplificado `drawTorso` removendo branch redundante (erro selene `if_same_then_else`)
+  - Silenciar warning selene: usar `_` para variável não usada extraAnim
   - Arquivo backup salvo em `CharacterSprites.luau.backup`
+  - stylua e selene: 0 erros, 2 warnings inofensivos (manual_table_clone)
 
 - O mapa ativo usa as 6.490 peças de `Workspace.Valemir_Terreno_Inicial_v1`. A cópia sem scripts em `design/valemir/TerrenoInicial.rbxm` coincide com a geometria de Edit. O piso dos 35 locais fica em Y=1, confirmado por 875 raycasts. O servidor publica o atlas em `Workspace.Valemir.AtlasJSON`.
 - Primeiro Play com um avatar comprovou os seis embarques do abrigo e os seis retornos via prompts. A jornada A carta de Cael chegou a 1/6 após as quatro interações em Almare. A movimentação de aproximação foi assistida por QA. Após identificar dano inicial, o segundo Play confirmou 22 amostras protegidas do spawn ao abrigo.
