@@ -19,8 +19,8 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
 
 - Correções ao ProfileConfig.luau (16/12):
   - BuildSkin agora passa chaves E, B, R, m para CharacterSprites
-  - DefaultSkin.Shirt = 6 (Marrom escura #231B21) em vez de Azul
-  - DefaultSkin.Pants = 3 (Cinza-azulado #373A45) em vez de Marrom
+  - DefaultSkin.Shirt = 6 (Marrom escura #231B21)
+  - DefaultSkin.Pants = 9 (Cinza-azulado #373A45) - NOVA COR ADICIONADA
   - Alinha com a folha de referência: camisa escura, calça cinza-azulada
 
 - O mapa ativo usa as 6.490 peças de `Workspace.Valemir_Terreno_Inicial_v1`. A cópia sem scripts em `design/valemir/TerrenoInicial.rbxm` coincide com a geometria de Edit. O piso dos 35 locais fica em Y=1, confirmado por 875 raycasts. O servidor publica o atlas em `Workspace.Valemir.AtlasJSON`.
