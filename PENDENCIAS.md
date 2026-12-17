@@ -17,6 +17,12 @@ Status: `aberto` · `fazendo` · `bloqueado` · `feito` (mova para "Concluido" a
   - Arquivo backup salvo em `CharacterSprites.luau.backup`
   - stylua e selene: 0 erros, 2 warnings inofensivos (manual_table_clone)
 
+- Correções ao ProfileConfig.luau (16/12):
+  - BuildSkin agora passa chaves E, B, R, m para CharacterSprites
+  - DefaultSkin.Shirt = 6 (Marrom escura #231B21) em vez de Azul
+  - DefaultSkin.Pants = 3 (Cinza-azulado #373A45) em vez de Marrom
+  - Alinha com a folha de referência: camisa escura, calça cinza-azulada
+
 - O mapa ativo usa as 6.490 peças de `Workspace.Valemir_Terreno_Inicial_v1`. A cópia sem scripts em `design/valemir/TerrenoInicial.rbxm` coincide com a geometria de Edit. O piso dos 35 locais fica em Y=1, confirmado por 875 raycasts. O servidor publica o atlas em `Workspace.Valemir.AtlasJSON`.
 - Primeiro Play com um avatar comprovou os seis embarques do abrigo e os seis retornos via prompts. A jornada A carta de Cael chegou a 1/6 após as quatro interações em Almare. A movimentação de aproximação foi assistida por QA. Após identificar dano inicial, o segundo Play confirmou 22 amostras protegidas do spawn ao abrigo.
 - Seis jornadas somam 29 etapas. Descobertas e jornadas são individuais, limitadas à sessão. O servidor oferece 35 placas, 33 estradas registradas no atlas e oito conexões marítimas de mão dupla, além das viagens ao abrigo. A montagem dos interiores usa o terreno real e preserva a circulação nas estradas.
